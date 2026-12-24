@@ -6,6 +6,9 @@
 <title>Aesthetic Frame — the camera that looks first</title>
 <meta name="description" content="Aesthetic Frame is an Android camera that reads the scene before you shoot: it marks the crop, tells you where to move, and takes the photo when the moment is clean." />
 <meta name="theme-color" content="#07070a" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Italianno&display=swap" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2307070a'/%3E%3Cpath d='M50 24l6.6 16.9L74 47l-17.4 6.1L50 70l-6.6-16.9L26 47l17.4-6.1z' fill='%23f5c542'/%3E%3C/svg%3E" />
 <style>
   :root{
@@ -18,8 +21,8 @@
   html{scroll-behavior:smooth}
   body{
     margin:0; background:var(--cream); color:var(--body); overflow-x:hidden;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    -webkit-font-smoothing:antialiased; line-height:1.55;
+    font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.6; font-weight:400;
   }
   a{color:inherit}
   .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
@@ -57,8 +60,8 @@
     pointer-events:none}
   @media (max-width:900px){ .hero{grid-template-columns:1fr; gap:26px; padding:30px 0 18px} }
   .eyebrow{margin:0 0 14px; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-ink); font-weight:700}
-  h1{font-size:clamp(33px,5.2vw,58px); line-height:1.02; letter-spacing:-.028em; margin:0 0 16px; font-weight:800}
-  h1 em{font-style:normal; background:linear-gradient(100deg,#d99a10,#a86c05 60%,#c98a0c); -webkit-background-clip:text; background-clip:text; color:transparent}
+  h1{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(40px,6.4vw,74px); line-height:.98; letter-spacing:-.012em; margin:0 0 18px}
+  h1 em{font-style:italic; background:linear-gradient(100deg,#d99a10,#a86c05 60%,#c98a0c); -webkit-background-clip:text; background-clip:text; color:transparent}
   .lede{font-size:17px; color:#4f483d; margin:0 0 24px; max-width:32em}
   .hero-actions{display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px}
   .fineprint{font-size:12.5px; color:var(--muted); margin:0}
@@ -190,7 +193,7 @@
 
   /* ---------- one section per feature ---------- */
   .feat{padding:68px 0 64px; text-align:center; border-top:1px solid rgba(25,21,16,.09)}
-  .feat h2{font-size:clamp(26px,4.2vw,42px); letter-spacing:-.025em; margin:0 auto 12px; max-width:18ch; line-height:1.07}
+  .feat h2{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(30px,4.8vw,50px); letter-spacing:-.008em; margin:0 auto 12px; max-width:18ch; line-height:1.05}
   .feat p{color:#4f483d; margin:0 auto 32px; max-width:36em; font-size:16px}
   .feat-phone{max-width:288px; margin:0 auto}
   .feat .phone{box-shadow:0 40px 90px rgba(60,45,20,.20), 0 0 0 1px rgba(25,21,16,.06)}
@@ -253,14 +256,14 @@
   .privacy{padding:56px 0 34px; border-top:1px solid rgba(25,21,16,.10)}
   .split{display:grid; grid-template-columns:1fr 1fr; gap:34px; align-items:center}
   @media (max-width:900px){ .split{grid-template-columns:1fr; gap:20px} }
-  h2{font-size:clamp(23px,3.3vw,34px); letter-spacing:-.02em; margin:0 0 10px; line-height:1.12}
+  h2{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(28px,4vw,42px); letter-spacing:-.008em; margin:0 0 10px; line-height:1.1}
   .list{margin:16px 0 0; padding:0; list-style:none}
   .list li{display:flex; gap:10px; padding:9px 0; border-top:1px solid rgba(25,21,16,.10); color:#4f483d; font-size:14.5px}
   .list li b{color:#191510; font-weight:650}
   .tick{color:var(--green); flex:none}
   .card{border:1px solid rgba(25,21,16,.11); background:var(--cream-2);
       border-radius:22px; padding:24px; box-shadow:0 14px 34px rgba(70,52,24,.09)}
-  .card h3{margin:0 0 10px; font-size:17px}
+  .card h3{font-family:"Instrument Serif","Iowan Old Style",Georgia,serif; font-weight:400; margin:0 0 10px; font-size:21px}
   .card p{color:#5b5449; margin:0 0 12px; font-size:14.5px}
   .card p:last-child{margin-bottom:0}
 
@@ -275,9 +278,9 @@
 
   .nb{white-space:nowrap}
   .maker{margin:16px 0 0; color:var(--muted); font-size:13.5px; letter-spacing:.02em}
-  .name{font-weight:800; letter-spacing:.01em; color:#c08a12;
-    text-shadow:0 1px 0 rgba(255,255,255,.85), 0 0 1px rgba(74,50,0,.75), 0 2px 8px rgba(176,122,10,.18);
-    -webkit-text-stroke:.35px rgba(84,56,0,.45)}
+  .name{font-family:"Italianno","Segoe Script","Bradley Hand",cursive; font-weight:400; font-size:1.85em; line-height:.9;
+    letter-spacing:.01em; color:#c08a12; padding:0 .04em;
+    text-shadow:0 1px 0 rgba(255,255,255,.9), 0 0 1px rgba(74,50,0,.6), 0 2px 8px rgba(176,122,10,.16)}
   footer{padding:28px 0 calc(var(--cta-h,76px) + 24px); color:var(--muted); font-size:13px}
   html{scroll-padding-bottom:calc(var(--cta-h,76px) + 12px)}
   footer .row{display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between; align-items:center}
@@ -306,7 +309,7 @@
 
   /* ---------- rating ---------- */
   .rating{position:relative; margin:34px auto 0; padding-top:26px; border-top:1px solid rgba(25,21,16,.12); text-align:center; max-width:560px}
-  .rating h2{font-size:clamp(20px,2.9vw,24px); margin:0 0 8px}
+  .rating h2{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(22px,3.2vw,28px); margin:0 0 8px}
   .rating p{color:#4f483d; margin:0 auto 16px; max-width:32em; font-size:14.5px}
   .rate-stars{display:flex; gap:4px; justify-content:center; margin:0 0 12px}
   .rate-stars button{background:none; border:0; padding:4px 3px; font-size:34px; line-height:1; cursor:pointer; color:#d8cebb; transition:color .15s, transform .15s}
