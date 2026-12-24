@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Framed Studio — Owner &amp; Agent Console</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root { --bg:#0e0e11; --surface:#17171b; --surface2:#212127; --border:#2d2d36; --gold:#f5d12c; --green:#4ade80; --red:#ef4444; }
+    html, body { background:var(--bg); color:#f4f4f6; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; margin:0; }
+    ::-webkit-scrollbar { width:6px; height:6px; }
+    ::-webkit-scrollbar-track { background:#131317; }
+    ::-webkit-scrollbar-thumb { background:#34343f; border-radius:6px; }
+    .pulse-dot { box-shadow:0 0 0 0 rgba(74,222,128,.7); animation:pg 1.8s infinite; }
+    @keyframes pg { 0%{box-shadow:0 0 0 0 rgba(74,222,128,.65)} 70%{box-shadow:0 0 0 8px rgba(74,222,128,0)} 100%{box-shadow:0 0 0 0 rgba(74,222,128,0)} }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Owner / AI Agent Access Lock -->
+  <div id="lockScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0a0d]/95 px-4">
+    <div class="w-full max-w-sm rounded-2xl border border-[#2d2d36] bg-[#17171b] p-6 shadow-2xl">
+      <div class="mb-4 flex items-center gap-3">
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f5d12c] text-black">
+          <i data-lucide="shield-check" class="h-6 w-6"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">Framed Studio v2</h1>
+          <p class="text-xs text-zinc-400">Real-Data Owner &amp; Agent Console</p>
+        </div>
+      </div>
+
+      <div class="mb-3 grid grid-cols-2 gap-2">
+        <button id="roleOwnerBtn" type="button" class="rounded-xl border border-[#f5d12c] bg-[#f5d12c]/15 px-3 py-2 text-xs font-semibold text-[#f5d12c]">Owner (Full)</button>
+        <button id="roleAgentBtn" type="button" class="rounded-xl border border-[#2d2d36] bg-[#212127] px-3 py-2 text-xs font-semibold text-zinc-300">AI Agent</button>
+      </div>
+
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="Security PIN (default: 2026)"
+        class="mb-2 w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#f5d12c]" />
+      <p id="pinError" class="mb-3 hidden text-xs text-red-400">Incorrect PIN. Default is 2026.</p>
+
+      <button id="unlockBtn" type="button" class="w-full rounded-xl bg-[#f5d12c] py-2.5 text-sm font-bold text-black hover:bg-[#ffe055]">Unlock Command Center</button>
+      <p class="mt-3 text-center text-[11px] text-zinc-500">Starts honest at zero — import real JSON from FramedClone v59+ or connect your HTTPS API.</p>
+    </div>
+  </div>
+
+  <!-- Import Real JSON Modal -->
+  <div id="importModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/80 px-4">
+    <div class="w-full max-w-lg rounded-2xl border border-[#2d2d36] bg-[#17171b] p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-bold">Import Real Device Stats JSON</h3>
+        <button id="closeImportBtn" type="button" class="rounded-lg p-1 text-zinc-400 hover:text-white"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <p class="mb-2 text-xs text-zinc-400">In <strong>FramedClone v59+</strong>, open <em>Settings → Real Stats &amp; Offline AI Training → Copy Real Stats JSON</em>, then paste it below (single object or JSON array).</p>
+      <textarea id="importJsonInput" rows="7" placeholder='{"appVersion":"3.4.0","deviceModel":"Mi A1","totalShots":24,"keptShots":22,"deletedShots":2,"consentAllowed":true,"trainingSampleCount":12,"topLook":"KODAK_GOLD","lookCounts":{"KODAK_GOLD":16,"PORTRA":8}}'
+        class="mb-3 w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] p-3 font-mono text-[11px] text-emerald-300 outline-none focus:border-[#f5d12c]"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="cursor-pointer rounded-xl border border-[#2d2d36] bg-[#212127] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-[#f5d12c]">
+          Upload .json file
+          <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="applyImportBtn" type="button" class="rounded-xl bg-[#f5d12c] px-4 py-2 text-xs font-bold text-black hover:bg-[#ffe055]">Add Real Device Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden rounded-xl border border-[#f5d12c]/40 bg-[#1e1e24] px-4 py-2.5 text-xs font-semibold text-white shadow-xl"></div>
+
+  <div class="flex min-h-screen flex-col lg:flex-row">
+    <!-- Sidebar -->
+    <aside class="flex flex-col border-b border-[#2d2d36] bg-[#131317] lg:w-64 lg:border-b-0 lg:border-r">
+      <div class="flex items-center justify-between px-4 py-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f5d12c] text-black"><i data-lucide="aperture" class="h-5 w-5"></i></div>
+          <div>
+            <div class="text-sm font-bold leading-tight">Framed Studio</div>
+            <div id="activeRoleBadge" class="text-[11px] font-medium text-[#f5d12c]">Owner • Full Control</div>
+          </div>
+        </div>
+        <button id="lockNowBtn" type="button" title="Lock console" class="rounded-lg border border-[#2d2d36] p-2 text-zinc-400 hover:text-white"><i data-lucide="lock" class="h-4 w-4"></i></button>
+      </div>
+
+      <nav class="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-col lg:px-3 lg:py-2" id="navMenu">
+        <button data-tab="dashboard" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl bg-[#212127] px-3 py-2 text-xs font-semibold text-white"><i data-lucide="layout-dashboard" class="h-4 w-4 text-[#f5d12c]"></i><span>Dashboard</span></button>
+        <button data-tab="devices" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="smartphone" class="h-4 w-4 text-emerald-400"></i><span>Real Devices</span><span id="navDevCount" class="ml-auto rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">0</span></button>
+        <button data-tab="training" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="brain" class="h-4 w-4 text-sky-400"></i><span>Training Pool</span></button>
+        <button data-tab="orders" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="badge-check" class="h-4 w-4 text-amber-400"></i><span>Pro Orders</span><span id="navPendingCount" class="ml-auto rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">0</span></button>
+        <button data-tab="control" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="shield-alert" class="h-4 w-4"></i><span>App Control</span></button>
+        <button data-tab="updates" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="download-cloud" class="h-4 w-4"></i><span>Updates</span></button>
+        <button data-tab="sync" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="globe" class="h-4 w-4"></i><span>Live API Sync</span></button>
+        <button data-tab="audit" class="nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white"><i data-lucide="scroll-text" class="h-4 w-4"></i><span>Agent Log</span></button>
+      </nav>
+
+      <div class="mt-auto hidden border-t border-[#2d2d36] p-4 lg:block">
+        <div class="flex items-center justify-between text-[11px] text-zinc-400"><span>Data Source</span><span id="dataModeBadge" class="font-bold text-emerald-400">Real Local</span></div>
+        <div class="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400"><span>App Status</span><span id="sidebarAppState" class="font-semibold text-emerald-400">Healthy</span></div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 overflow-x-hidden p-4 sm:p-6">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="pageTitle" class="text-xl font-bold tracking-tight">Real-Data Studio Dashboard</h2>
+          <p id="pageSubtitle" class="text-xs text-zinc-400">Accurate aggregated metrics from real FramedClone devices — zero fabricated numbers.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="openImportBtn" type="button" class="flex items-center gap-1.5 rounded-xl bg-[#f5d12c] px-3 py-1.5 text-xs font-bold text-black hover:bg-[#ffe055]">
+            <i data-lucide="upload" class="h-3.5 w-3.5"></i>Import Real JSON
+          </button>
+          <button id="loadSampleBtn" type="button" class="rounded-xl border border-[#2d2d36] bg-[#17171b] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#f5d12c]">
+            Load Demo Data
+          </button>
+          <button id="exportAllBtn" type="button" class="flex items-center gap-1.5 rounded-xl border border-[#2d2d36] bg-[#17171b] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#f5d12c]">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>Export CSV
+          </button>
+        </div>
+      </header>
+
+      <!-- Data Integrity Banner -->
+      <div id="integrityBanner" class="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">
+        <span id="integrityText">No devices imported yet. Metrics show real 0 values until you paste JSON from FramedClone v59+ or sync your HTTPS backend.</span>
+        <button id="clearDataBtn" type="button" class="hidden rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-300 hover:bg-red-500/20">Reset All Data</button>
+      </div>
+
+      <!-- TAB: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel space-y-5">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <div class="text-xs text-zinc-400">Reporting Devices</div>
+            <div id="kpiDevices" class="mt-1 text-2xl font-bold">0</div>
+            <div id="kpiConsentRate" class="mt-1 text-xs text-emerald-400">0% opted in to AI training</div>
+          </div>
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <div class="text-xs text-zinc-400">Total Real Shots</div>
+            <div id="kpiShots" class="mt-1 text-2xl font-bold">0</div>
+            <div id="kpiKeepRate" class="mt-1 text-xs text-zinc-400">Keep rate: —</div>
+          </div>
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <div class="text-xs text-zinc-400">Opted-In Training Samples</div>
+            <div id="kpiSamples" class="mt-1 text-2xl font-bold text-sky-400">0</div>
+            <div class="mt-1 text-xs text-zinc-400">EXIF-stripped ≤512px JPEGs</div>
+          </div>
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <div class="text-xs text-zinc-400">Verified Pro Revenue</div>
+            <div id="kpiRevenue" class="mt-1 text-2xl font-bold text-[#f5d12c]">NPR 0</div>
+            <div id="kpiPendingMini" class="mt-1 text-xs text-amber-300">0 pending orders</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <h3 class="mb-3 text-sm font-bold">Film Look Distribution (Real Counts)</h3>
+            <div class="relative h-72"><canvas id="looksChart"></canvas></div>
+          </div>
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <h3 class="mb-3 text-sm font-bold">Android API / Device Breakdown</h3>
+            <div class="relative h-72"><canvas id="apiChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: REAL DEVICES -->
+      <section id="tab-devices" class="tab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="deviceSearch" type="text" placeholder="Search device model, version, or ID..."
+            class="w-full max-w-xs rounded-xl border border-[#2d2d36] bg-[#17171b] px-3.5 py-2 text-xs text-white outline-none focus:border-[#f5d12c]" />
+        </div>
+        <div class="overflow-x-auto rounded-2xl border border-[#2d2d36] bg-[#17171b]">
+          <table class="w-full min-w-[700px] text-left text-xs">
+            <thead class="border-b border-[#2d2d36] text-[11px] uppercase tracking-wider text-zinc-400">
+              <tr>
+                <th class="px-4 py-3">Device Model</th>
+                <th class="px-4 py-3">App / API</th>
+                <th class="px-4 py-3">AI Consent</th>
+                <th class="px-4 py-3">Shots (Kept/Del)</th>
+                <th class="px-4 py-3">Training Pool</th>
+                <th class="px-4 py-3">Top Look</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="devicesTableBody" class="divide-y divide-[#24242c]"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: TRAINING POOL -->
+      <section id="tab-training" class="tab-panel hidden space-y-4">
+        <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">Offline Model Training Readiness</h3>
+            <span id="poolBadge" class="rounded-full bg-sky-500/20 px-3 py-1 text-[11px] font-bold text-sky-300">0 / 200 target samples</span>
+          </div>
+          <p class="mb-3 text-xs text-zinc-400">Only devices where the user explicitly turned ON <em>Help Improve Offline AI</em> (during setup or camera permissions) contribute EXIF-stripped 512px samples.</p>
+          <div class="h-3 w-full overflow-hidden rounded-full bg-[#24242c]">
+            <div id="poolProgressBar" class="h-full rounded-full bg-[#f5d12c] transition-all" style="width:0%"></div>
+          </div>
+          <div id="poolStatsSummary" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB: PRO ORDERS -->
+      <section id="tab-orders" class="tab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+          <div>
+            <div class="text-sm font-bold">Verified-Only Auto-Approval (eSewa)</div>
+            <div class="text-xs text-zinc-400">Add or sync pending orders. Auto-Approve issues keys ONLY when money transfer is verified.</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="addOrderBtn" type="button" class="rounded-xl border border-[#2d2d36] bg-[#212127] px-3 py-1.5 text-xs font-semibold text-white hover:border-[#f5d12c]">+ Add Order</button>
+            <button id="runAutoApproveBtn" type="button" class="rounded-xl bg-[#f5d12c] px-3 py-1.5 text-xs font-bold text-black hover:bg-[#ffe055]">Auto-Approve Verified</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-2xl border border-[#2d2d36] bg-[#17171b]">
+          <table class="w-full min-w-[700px] text-left text-xs">
+            <thead class="border-b border-[#2d2d36] text-[11px] uppercase tracking-wider text-zinc-400">
+              <tr>
+                <th class="px-4 py-3">Order / Ref</th>
+                <th class="px-4 py-3">User</th>
+                <th class="px-4 py-3">Plan</th>
+                <th class="px-4 py-3">Amount</th>
+                <th class="px-4 py-3">Money Verified</th>
+                <th class="px-4 py-3">Status / Key</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody" class="divide-y divide-[#24242c]"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: APP CONTROL -->
+      <section id="tab-control" class="tab-panel hidden space-y-4">
+        <div id="controlGrid" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+        <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+          <h3 class="mb-2 text-sm font-bold">Change Studio Security PIN</h3>
+          <div class="flex flex-wrap gap-2">
+            <input id="newPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN (min 4 digits)" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white outline-none focus:border-[#f5d12c]" />
+            <button id="savePinBtn" type="button" class="rounded-xl bg-[#f5d12c] px-4 py-2 text-xs font-bold text-black">Update PIN</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: UPDATES -->
+      <section id="tab-updates" class="tab-panel hidden space-y-4">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div class="space-y-3 rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <h3 class="text-sm font-bold">Remote `update.json` Builder</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <input id="updCode" type="number" value="28" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
+              <input id="updName" type="text" value="3.5.2" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
+            </div>
+            <input id="updUrl" type="text" value="https://framedshoot.github.io/app.apk" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
+            <textarea id="updNotes" rows="3" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white">• Opt-in offline AI training consent on setup &amp; camera permissions.
+• Real on-device stats JSON export for Framed Studio.
+• Full uncropped frame capture preserved.</textarea>
+            <label class="flex items-center gap-2 text-xs"><input id="updForce" type="checkbox" class="h-4 w-4 accent-[#f5d12c]" />Force update (blocks Later button)</label>
+            <div class="flex gap-2">
+              <button id="copyJsonBtn" type="button" class="rounded-xl bg-[#f5d12c] px-4 py-2 text-xs font-bold text-black">Copy JSON</button>
+              <button id="downloadJsonBtn" type="button" class="rounded-xl border border-[#2d2d36] bg-[#212127] px-4 py-2 text-xs font-semibold text-white">Download update.json</button>
+            </div>
+          </div>
+          <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+            <h3 class="mb-2 text-sm font-bold">Live Preview</h3>
+            <pre id="updPreview" class="overflow-x-auto rounded-xl border border-[#2d2d36] bg-[#0e0e11] p-3 text-[11px] text-emerald-300"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LIVE API SYNC -->
+      <section id="tab-sync" class="tab-panel hidden space-y-4">
+        <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-5 space-y-3">
+          <h3 class="text-sm font-bold">Connect Public HTTPS Backend (Optional)</h3>
+          <p class="text-xs text-zinc-400">Pre-pointed at the live FramedClone server. It expects a CORS-enabled HTTPS endpoint returning a JSON array of device stat snapshots (same schema as <em>Copy Real Stats JSON</em>). Change it only if you move the server.</p>
+          <input id="apiEndpointInput" type="url" value="" placeholder="https://your-project.supabase.co/rest/v1/framed_stats?select=*" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#f5d12c]" />
+          <div class="flex flex-wrap gap-2">
+            <button id="syncNowBtn" type="button" class="rounded-xl bg-[#f5d12c] px-4 py-2 text-xs font-bold text-black">Fetch Live Data</button>
+            <span id="syncStatusText" class="self-center text-xs text-zinc-400"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: AUDIT LOG -->
+      <section id="tab-audit" class="tab-panel hidden space-y-4">
+        <div class="flex justify-end">
+          <button id="clearLogBtn" type="button" class="rounded-xl border border-[#2d2d36] bg-[#17171b] px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:text-red-300">Clear Log</button>
+        </div>
+        <div id="auditLogList" class="space-y-2"></div>
+      </section>
+    </main>
+  </div>
+
+<script>
+(() => {
+  const LS_KEY = "framed_studio_v2_real";
+  // Live server address, baked in so a first-time visitor needs no setup.
+  const DEFAULT_API_ENDPOINT = "https://framedclone-backend.ankitjpt7.workers.dev/stats";
+  let role = "owner";
+  let looksChart = null;
+  let apiChart = null;
+
+  const emptyState = {
+    pin: "2026",
+    isDemo: false,
+    apiEndpoint: "",
+    devices: [],
+    orders: [],
+    controls: {
+      maintenanceMode: false,
+      allowNewSignups: true,
+      enableCloudAI: true,
+      enablePoseLibrary: true,
+      enableProOrders: true,
+      collectTrainingOptIn: true
+    },
+    audit: [{ time: "Now", actor: "System", action: "Initialized Framed Studio v2 in honest real-data mode (0 fabricated entries)." }]
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) return Object.assign({}, JSON.parse(JSON.stringify(emptyState)), JSON.parse(raw));
+    } catch (_) {}
+    return JSON.parse(JSON.stringify(emptyState));
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => t.classList.add("hidden"), 2800);
+  }
+
+  function logAction(action) {
+    const now = new Date();
+    const ts = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    state.audit.unshift({ time: ts, actor: role === "owner" ? "Owner" : "AI Agent", action });
+    if (state.audit.length > 50) state.audit.pop();
+    saveState();
+    renderAudit();
+  }
+
+  function copyText(text, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+    } else fallbackCopy(text, msg);
+  }
+  function fallbackCopy(text, msg) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); showToast(msg); } catch (_) { showToast("Copy failed"); }
+    ta.remove();
+  }
+
+  function computeAggregates() {
+    const devCount = state.devices.length;
+    const consented = state.devices.filter(d => d.consentAllowed).length;
+    const totalShots = state.devices.reduce((s, d) => s + (Number(d.totalShots) || 0), 0);
+    const keptShots = state.devices.reduce((s, d) => s + (Number(d.keptShots) || 0), 0);
+    const deletedShots = state.devices.reduce((s, d) => s + (Number(d.deletedShots) || 0), 0);
+    const samples = state.devices.reduce((s, d) => s + (Number(d.trainingSampleCount) || 0), 0);
+    const looks = {};
+    const apis = {};
+    state.devices.forEach(d => {
+      if (d.lookCounts && typeof d.lookCounts === "object") {
+        Object.entries(d.lookCounts).forEach(([k, v]) => { looks[k] = (looks[k] || 0) + (Number(v) || 0); });
+      } else if (d.topLook) {
+        looks[d.topLook] = (looks[d.topLook] || 0) + 1;
+      }
+      const apiKey = `API ${d.apiLevel || "?"}`;
+      apis[apiKey] = (apis[apiKey] || 0) + 1;
+    });
+    const pendingOrders = state.orders.filter(o => o.status === "pending").length;
+    const rev = state.orders.filter(o => o.status === "approved").reduce((s, o) => s + (Number(o.amount) || 0), 0);
+    return { devCount, consented, totalShots, keptShots, deletedShots, samples, looks, apis, pendingOrders, rev };
+  }
+
+  function renderAll() {
+    const a = computeAggregates();
+    const consentPct = a.devCount > 0 ? Math.round((a.consented / a.devCount) * 100) : 0;
+    const keepPct = (a.keptShots + a.deletedShots) > 0 ? Math.round((a.keptShots / (a.keptShots + a.deletedShots)) * 100) : null;
+
+    document.getElementById("navDevCount").textContent = String(a.devCount);
+    document.getElementById("navPendingCount").textContent = String(a.pendingOrders);
+    document.getElementById("kpiDevices").textContent = String(a.devCount);
+    document.getElementById("kpiConsentRate").textContent = `${consentPct}% opted in to AI training`;
+    document.getElementById("kpiShots").textContent = a.totalShots.toLocaleString();
+    document.getElementById("kpiKeepRate").textContent = keepPct === null ? "Keep rate: —" : `Keep rate: ${keepPct}% (${a.deletedShots} dropped)`;
+    document.getElementById("kpiSamples").textContent = a.samples.toLocaleString();
+    document.getElementById("kpiRevenue").textContent = `NPR ${a.rev.toLocaleString()}`;
+    document.getElementById("kpiPendingMini").textContent = `${a.pendingOrders} pending orders`;
+
+    const modeEl = document.getElementById("dataModeBadge");
+    const banner = document.getElementById("integrityBanner");
+    const bannerText = document.getElementById("integrityText");
+    const clearBtn = document.getElementById("clearDataBtn");
+
+    if (a.devCount === 0 && state.orders.length === 0) {
+      modeEl.textContent = "Real Local (0)";
+      modeEl.className = "font-bold text-zinc-400";
+      banner.className = "mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200";
+      bannerText.textContent = "Honest zero state: no devices imported yet. Click 'Import Real JSON' and paste from FramedClone v59+ Settings.";
+      clearBtn.classList.add("hidden");
+    } else if (state.isDemo) {
+      modeEl.textContent = "Demo Sample";
+      modeEl.className = "font-bold text-[#f5d12c]";
+      banner.className = "mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f5d12c]/40 bg-[#f5d12c]/10 px-3.5 py-2 text-xs text-amber-100";
+      bannerText.textContent = "Currently showing sample demo data so you can inspect the charts. Click 'Reset All Data' before loading real device JSON.";
+      clearBtn.classList.remove("hidden");
+    } else {
+      modeEl.textContent = "Real Data";
+      modeEl.className = "font-bold text-emerald-400";
+      banner.className = "mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200";
+      bannerText.textContent = `Showing real aggregated data from ${a.devCount} device(s) (${a.samples} EXIF-free training samples ready).`;
+      clearBtn.classList.remove("hidden");
+    }
+
+    const st = document.getElementById("sidebarAppState");
+    st.textContent = state.controls.maintenanceMode ? "Maintenance" : "Healthy";
+    st.className = state.controls.maintenanceMode ? "font-semibold text-red-400" : "font-semibold text-emerald-400";
+
+    renderCharts(a);
+    renderDevices();
+    renderTrainingPool(a);
+    renderOrders();
+    renderControls();
+    renderUpdatePreview();
+    renderAudit();
+  }
+
+  function renderCharts(a) {
+    const lookEntries = Object.entries(a.looks).sort((x, y) => y[1] - x[1]);
+    if (looksChart) looksChart.destroy();
+    looksChart = new Chart(document.getElementById("looksChart"), {
+      type: "bar",
+      data: {
+        labels: lookEntries.length ? lookEntries.map(x => x[0]) : ["No data yet"],
+        datasets: [{ data: lookEntries.length ? lookEntries.map(x => x[1]) : [0], backgroundColor: ["#f5d12c","#fbbf24","#4ade80","#60a5fa","#a78bfa","#f97316"], borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: "#d4d4d8" } }, y: { beginAtZero: true, grid: { color: "#24242c" }, ticks: { color: "#9ca3af", precision: 0 } } } }
+    });
+
+    const apiEntries = Object.entries(a.apis).sort((x, y) => y[1] - x[1]);
+    if (apiChart) apiChart.destroy();
+    apiChart = new Chart(document.getElementById("apiChart"), {
+      type: "doughnut",
+      data: {
+        labels: apiEntries.length ? apiEntries.map(x => x[0]) : ["No devices yet"],
+        datasets: [{ data: apiEntries.length ? apiEntries.map(x => x[1]) : [1], backgroundColor: apiEntries.length ? ["#4ade80","#f5d12c","#60a5fa","#a78bfa","#f97316"] : ["#2d2d36"], borderColor: "#17171b", borderWidth: 2 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8" } } } }
+    });
+  }
+
+  function renderDevices() {
+    const q = document.getElementById("deviceSearch").value.trim().toLowerCase();
+    const list = state.devices.filter(d => !q || `${d.deviceModel} ${d.appVersion} ${d.apiLevel}`.toLowerCase().includes(q));
+    const tbody = document.getElementById("devicesTableBody");
+    tbody.innerHTML = list.map((d, idx) => `
+      <tr class="hover:bg-[#1e1e24]">
+        <td class="px-4 py-3 font-semibold text-white">${d.deviceModel || "Unknown"}</td>
+        <td class="px-4 py-3 text-zinc-300">v${d.appVersion || "?"} • API ${d.apiLevel || "?"}</td>
+        <td class="px-4 py-3">${d.consentAllowed ? '<span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">OPTED IN</span>' : '<span class="rounded-full bg-zinc-700 px-2 py-0.5 text-[10px] font-bold text-zinc-300">OFF</span>'}</td>
+        <td class="px-4 py-3 font-mono">${d.totalShots || 0} (${d.keptShots || 0}/${d.deletedShots || 0})</td>
+        <td class="px-4 py-3 font-mono text-sky-300">${d.trainingSampleCount || 0} / ${d.maxSamples || 40}</td>
+        <td class="px-4 py-3 text-[#f5d12c] font-semibold">${d.topLook || "—"}</td>
+        <td class="px-4 py-3 text-right"><button data-rm="${idx}" class="rm-dev rounded-lg border border-[#2d2d36] px-2 py-1 text-[10px] text-red-400 hover:border-red-400">Remove</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" class="px-4 py-6 text-center text-zinc-500">No devices yet. Import real JSON from FramedClone v59+.</td></tr>`;
+    tbody.querySelectorAll(".rm-dev").forEach(b => b.addEventListener("click", () => {
+      const removed = state.devices.splice(Number(b.dataset.rm), 1)[0];
+      logAction(`Removed device snapshot: ${removed?.deviceModel || "device"}.`);
+      saveState(); renderAll();
+    }));
+  }
+
+  function renderTrainingPool(a) {
+    const target = 200;
+    const pct = Math.min(100, Math.round((a.samples / target) * 100));
+    document.getElementById("poolBadge").textContent = `${a.samples} / ${target} target samples`;
+    document.getElementById("poolProgressBar").style.width = `${pct}%`;
+    document.getElementById("poolStatsSummary").innerHTML = `
+      <div class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] p-3"><div class="text-zinc-400">Opted-In Devices</div><div class="mt-1 text-lg font-bold text-emerald-400">${a.consented}</div></div>
+      <div class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] p-3"><div class="text-zinc-400">Samples Available</div><div class="mt-1 text-lg font-bold text-sky-400">${a.samples}</div></div>
+      <div class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] p-3"><div class="text-zinc-400">Readiness</div><div class="mt-1 text-lg font-bold text-[#f5d12c]">${a.samples >= target ? "Ready to Train" : `${pct}% Collected`}</div></div>
+    `;
+  }
+
+  function renderOrders() {
+    const tbody = document.getElementById("ordersTableBody");
+    tbody.innerHTML = state.orders.map(o => `
+      <tr class="hover:bg-[#1e1e24]">
+        <td class="px-4 py-3 font-mono">${o.id}<div class="text-[10px] text-zinc-500">${o.ref}</div></td>
+        <td class="px-4 py-3 font-semibold">${o.user}</td>
+        <td class="px-4 py-3 font-bold text-[#f5d12c]">${o.plan}</td>
+        <td class="px-4 py-3 font-mono">NPR ${o.amount}</td>
+        <td class="px-4 py-3"><button data-oact="verify" data-id="${o.id}" class="oact rounded-full px-2.5 py-0.5 text-[10px] font-bold ${o.verified ? "bg-emerald-500/20 text-emerald-400" : "bg-zinc-700 text-zinc-300"}">${o.verified ? "Verified" : "Unverified"}</button></td>
+        <td class="px-4 py-3 font-mono">${o.status === "approved" ? `<span class="text-emerald-400">${o.key}</span>` : `<span class="text-amber-300">Waiting</span>`}</td>
+        <td class="px-4 py-3 text-right">${o.status === "pending" ? `<button data-oact="approve" data-id="${o.id}" class="oact rounded-lg bg-[#f5d12c] px-2.5 py-1 text-[10px] font-bold text-black">Approve</button>` : `<button data-oact="copy" data-id="${o.id}" class="oact rounded-lg border border-[#2d2d36] px-2.5 py-1 text-[10px] text-zinc-200">Copy Key</button>`}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" class="px-4 py-6 text-center text-zinc-500">No Pro orders yet.</td></tr>`;
+
+    tbody.querySelectorAll(".oact").forEach(btn => btn.addEventListener("click", () => {
+      const o = state.orders.find(x => x.id === btn.dataset.id); if (!o) return;
+      if (btn.dataset.oact === "verify") { o.verified = !o.verified; logAction(`Order ${o.id} verified=${o.verified}.`); }
+      else if (btn.dataset.oact === "approve") {
+        if (!o.verified) { showToast("Verify money transfer first."); return; }
+        o.status = "approved"; o.key = `${o.plan}-${Math.random().toString(16).slice(2,6).toUpperCase()}-${Math.random().toString(16).slice(2,6).toUpperCase()}`;
+        logAction(`Approved ${o.id} → ${o.key}.`); showToast(`Issued ${o.key}`);
+      } else copyText(o.key, `Copied ${o.key}`);
+      saveState(); renderAll();
+    }));
+  }
+
+  function renderControls() {
+    const defs = [
+      { key: "maintenanceMode", title: "Emergency Maintenance Mode", desc: "Pauses app usage for incidents.", danger: true },
+      { key: "allowNewSignups", title: "Allow New Users", desc: "Disable during spam spikes." },
+      { key: "enableCloudAI", title: "Cloud Vision AI", desc: "OFF forces 100% offline mode." },
+      { key: "enablePoseLibrary", title: "Framed POSES Sheet", desc: "Remote toggle for pose library." },
+      { key: "enableProOrders", title: "Accept Pro Orders", desc: "Pause eSewa order submissions." },
+      { key: "collectTrainingOptIn", title: "Offer AI Training Opt-In", desc: "Shows consent toggle on setup & permissions." }
+    ];
+    const g = document.getElementById("controlGrid");
+    g.innerHTML = defs.map(d => {
+      const on = !!state.controls[d.key];
+      const cls = d.danger ? (on ? "bg-red-500 text-white" : "bg-zinc-700 text-zinc-200") : (on ? "bg-emerald-500 text-black" : "bg-zinc-700 text-zinc-200");
+      return `<div class="flex items-center justify-between gap-3 rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4"><div><div class="text-sm font-bold">${d.title}</div><div class="text-xs text-zinc-400">${d.desc}</div></div><button data-ckey="${d.key}" class="ctrl-t shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${cls}">${on ? "ON" : "OFF"}</button></div>`;
+    }).join("");
+    g.querySelectorAll(".ctrl-t").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.ckey; state.controls[k] = !state.controls[k];
+      logAction(`Control ${k} → ${state.controls[k] ? "ON" : "OFF"}.`); saveState(); renderAll();
+    }));
+  }
+
+  function renderUpdatePreview() {
+    const json = JSON.stringify({
+      latestVersionCode: Number(document.getElementById("updCode").value) || 28,
+      latestVersionName: document.getElementById("updName").value.trim() || "3.5.2",
+      releaseNotes: document.getElementById("updNotes").value.trim(),
+      downloadUrl: document.getElementById("updUrl").value.trim(),
+      forceUpdate: document.getElementById("updForce").checked
+    }, null, 2);
+    document.getElementById("updPreview").textContent = json;
+    return json;
+  }
+
+  function renderAudit() {
+    document.getElementById("auditLogList").innerHTML = state.audit.map(a => `
+      <div class="flex items-start justify-between gap-3 rounded-xl border border-[#2d2d36] bg-[#17171b] px-4 py-2.5 text-xs">
+        <div><span class="mr-2 rounded bg-[#f5d12c]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#f5d12c]">${a.actor}</span><span class="text-zinc-200">${a.action}</span></div>
+        <span class="font-mono text-[10px] text-zinc-500">${a.time}</span>
+      </div>
+    `).join("") || `<div class="rounded-xl border border-[#2d2d36] bg-[#17171b] p-4 text-center text-xs text-zinc-500">Log is empty.</div>`;
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+    document.getElementById(`tab-${tab}`).classList.remove("hidden");
+    document.querySelectorAll(".nav-btn").forEach(b => {
+      b.className = b.dataset.tab === tab
+        ? "nav-btn flex shrink-0 items-center gap-2.5 rounded-xl bg-[#212127] px-3 py-2 text-xs font-semibold text-white"
+        : "nav-btn flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-[#1c1c22] hover:text-white";
+    });
+  }
+
+  function ingestJson(raw) {
+    const parsed = JSON.parse(raw);
+    const items = Array.isArray(parsed) ? parsed : [parsed];
+    items.forEach(item => {
+      if (item && typeof item === "object") state.devices.push(item);
+    });
+    state.isDemo = false;
+    logAction(`Imported ${items.length} real device stat snapshot(s).`);
+    saveState(); renderAll();
+    showToast(`Imported ${items.length} real device(s)!`);
+  }
+
+  // Events
+  document.getElementById("roleOwnerBtn").addEventListener("click", () => { role = "owner"; });
+  document.getElementById("roleAgentBtn").addEventListener("click", () => { role = "agent"; });
+  document.getElementById("unlockBtn").addEventListener("click", () => {
+    if (document.getElementById("pinInput").value.trim() === state.pin) {
+      document.getElementById("lockScreen").classList.add("hidden");
+      document.getElementById("pinError").classList.add("hidden");
+      document.getElementById("activeRoleBadge").textContent = role === "owner" ? "Owner • Full Control" : "AI Agent • Active";
+      logAction("Unlocked Framed Studio v2.");
+      syncFromEndpoint();
+    } else document.getElementById("pinError").classList.remove("hidden");
+  });
+  document.getElementById("pinInput").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("unlockBtn").click(); });
+  document.getElementById("lockNowBtn").addEventListener("click", () => { document.getElementById("pinInput").value = ""; document.getElementById("lockScreen").classList.remove("hidden"); });
+  document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+  const importModal = document.getElementById("importModal");
+  document.getElementById("openImportBtn").addEventListener("click", () => { importModal.classList.remove("hidden"); importModal.classList.add("flex"); });
+  document.getElementById("closeImportBtn").addEventListener("click", () => { importModal.classList.add("hidden"); importModal.classList.remove("flex"); });
+  document.getElementById("applyImportBtn").addEventListener("click", () => {
+    try { ingestJson(document.getElementById("importJsonInput").value.trim()); document.getElementById("importJsonInput").value = ""; importModal.classList.add("hidden"); importModal.classList.remove("flex"); }
+    catch (e) { showToast("Invalid JSON format."); }
+  });
+  document.getElementById("importFileInput").addEventListener("change", e => {
+    const f = e.target.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => { document.getElementById("importJsonInput").value = String(reader.result || ""); };
+    reader.readAsText(f);
+  });
+
+  document.getElementById("loadSampleBtn").addEventListener("click", () => {
+    state.isDemo = true;
+    state.devices = [
+      { appVersion:"3.4.0", deviceModel:"Xiaomi Mi A1", apiLevel:28, consentAllowed:true, totalShots:48, keptShots:44, deletedShots:4, trainingSampleCount:32, maxSamples:40, topLook:"KODAK_GOLD", lookCounts:{ KODAK_GOLD:28, PORTRA:12, CINESTILL:8 } },
+      { appVersion:"3.4.0", deviceModel:"Pixel 7a", apiLevel:35, consentAllowed:true, totalShots:62, keptShots:59, deletedShots:3, trainingSampleCount:40, maxSamples:40, topLook:"PORTRA", lookCounts:{ PORTRA:30, KODAK_GOLD:22, FUJI_PRO:10 } },
+      { appVersion:"3.4.0", deviceModel:"Redmi Note 12", apiLevel:34, consentAllowed:false, totalShots:19, keptShots:17, deletedShots:2, trainingSampleCount:0, maxSamples:40, topLook:"KODAK_GOLD", lookCounts:{ KODAK_GOLD:14, TRI_X:5 } }
+    ];
+    state.orders = [
+      { id:"ORD-101", ref:"ESW-99210", user:"Sample User A", plan:"MO", amount:199, verified:true, status:"pending", key:"" },
+      { id:"ORD-102", ref:"ESW-99211", user:"Sample User B", plan:"YR", amount:1499, verified:false, status:"pending", key:"" }
+    ];
+    logAction("Loaded temporary demo sample data.");
+    saveState(); renderAll(); showToast("Loaded demo sample data.");
+  });
+
+  document.getElementById("clearDataBtn").addEventListener("click", () => {
+    state.devices = []; state.orders = []; state.isDemo = false;
+    logAction("Reset all data back to clean zero state.");
+    saveState(); renderAll(); showToast("Reset to clean zero state.");
+  });
+
+  document.getElementById("deviceSearch").addEventListener("input", renderDevices);
+  document.getElementById("addOrderBtn").addEventListener("click", () => {
+    const id = "ORD-" + (100 + state.orders.length + 1);
+    state.orders.unshift({ id, ref:"ESW-MANUAL", user:"New Customer", plan:"MO", amount:199, verified:false, status:"pending", key:"" });
+    logAction(`Added manual order ${id}.`); saveState(); renderAll();
+  });
+  document.getElementById("runAutoApproveBtn").addEventListener("click", () => {
+    let n = 0;
+    state.orders.forEach(o => {
+      if (o.status === "pending" && o.verified) {
+        o.status = "approved"; o.key = `${o.plan}-${Math.random().toString(16).slice(2,6).toUpperCase()}-${Math.random().toString(16).slice(2,6).toUpperCase()}`; n++;
+      }
+    });
+    logAction(`Auto-approved ${n} verified order(s).`); saveState(); renderAll();
+    showToast(n ? `Approved ${n} verified order(s)!` : "No verified waiting orders.");
+  });
+  document.getElementById("savePinBtn").addEventListener("click", () => {
+    const np = document.getElementById("newPinInput").value.trim();
+    if (np.length < 4) { showToast("Use at least 4 digits."); return; }
+    state.pin = np; document.getElementById("newPinInput").value = "";
+    logAction("Updated security PIN."); saveState(); showToast("PIN updated.");
+  });
+  ["updCode","updName","updUrl","updNotes","updForce"].forEach(id => {
+    document.getElementById(id).addEventListener("input", renderUpdatePreview);
+    document.getElementById(id).addEventListener("change", renderUpdatePreview);
+  });
+  document.getElementById("copyJsonBtn").addEventListener("click", () => copyText(renderUpdatePreview(), "Copied update.json!"));
+  document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([renderUpdatePreview()], { type:"application/json" }));
+    a.download = "update.json"; a.click();
+  });
+  async function syncFromEndpoint() {
+    const url = (document.getElementById("apiEndpointInput").value.trim() || DEFAULT_API_ENDPOINT);
+    const st = document.getElementById("syncStatusText");
+    if (!url.startsWith("https://")) { st.textContent = "Enter a valid https:// URL."; return; }
+    st.textContent = "Fetching...";
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const parsed = JSON.parse(text);
+      const rawList = Array.isArray(parsed) ? parsed
+        : Array.isArray(parsed.devices) ? parsed.devices
+        : Array.isArray(parsed.items) ? parsed.items
+        : Array.isArray(parsed.stats) ? parsed.stats
+        : Array.isArray(parsed.data) ? parsed.data : [parsed];
+      const items = rawList.filter(x => x && typeof x === "object");
+      if (items.length === 0) { state.devices = []; state.orders = []; state.isDemo = false; saveState(); renderAll(); st.textContent = "Endpoint reachable. No device stats posted yet."; return; }
+      state.devices = items;
+      state.isDemo = false;
+      logAction(`Synced ${items.length} device stat snapshot(s) from the live endpoint.`);
+      saveState(); renderAll();
+      st.textContent = `Synced live data (${items.length} device(s)).`;
+    } catch (e) {
+      st.textContent = `Could not reach endpoint (${e.message}).`;
+    }
+  }
+  document.getElementById("syncNowBtn").addEventListener("click", () => syncFromEndpoint());
+  document.getElementById("exportAllBtn").addEventListener("click", () => {
+    const rows = [["Device","AppVersion","API","Consent","TotalShots","Kept","Deleted","TrainingSamples","TopLook"]];
+    state.devices.forEach(d => rows.push([d.deviceModel, d.appVersion, d.apiLevel, d.consentAllowed, d.totalShots, d.keptShots, d.deletedShots, d.trainingSampleCount, d.topLook]));
+    const csv = rows.map(r => r.map(x => `"${String(x ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" })); a.download = "framed_real_devices.csv"; a.click();
+    showToast("Exported real device CSV");
+  });
+  document.getElementById("clearLogBtn").addEventListener("click", () => { state.audit = []; saveState(); renderAudit(); });
+
+  (function initEndpoint() {
+    const el = document.getElementById("apiEndpointInput");
+    if (el && !el.value.trim()) el.value = DEFAULT_API_ENDPOINT;
+  })();
+
+  renderAll();
+  if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+})();
+</script>
+</body>
+</html>
