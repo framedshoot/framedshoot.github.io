@@ -250,10 +250,10 @@
           <div class="space-y-3 rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
             <h3 class="text-sm font-bold">Remote `update.json` Builder</h3>
             <div class="grid grid-cols-2 gap-3">
-              <input id="updCode" type="number" value="24" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
-              <input id="updName" type="text" value="3.4.0" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
+              <input id="updCode" type="number" value="28" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
+              <input id="updName" type="text" value="3.5.2" class="rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
             </div>
-            <input id="updUrl" type="text" value="https://yourdomain.com/releases/FramedClone-latest.apk" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
+            <input id="updUrl" type="text" value="https://framedshoot.github.io/app.apk" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white" />
             <textarea id="updNotes" rows="3" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3 py-2 text-xs text-white">• Opt-in offline AI training consent on setup &amp; camera permissions.
 • Real on-device stats JSON export for Framed Studio.
 • Full uncropped frame capture preserved.</textarea>
@@ -274,8 +274,8 @@
       <section id="tab-sync" class="tab-panel hidden space-y-4">
         <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-5 space-y-3">
           <h3 class="text-sm font-bold">Connect Public HTTPS Backend (Optional)</h3>
-          <p class="text-xs text-zinc-400">Point this to a CORS-enabled HTTPS endpoint returning a JSON array of device stat snapshots (same schema as <em>Copy Real Stats JSON</em>) to pull live telemetry automatically.</p>
-          <input id="apiEndpointInput" type="url" value="https://mantledb.sh/v2/framedshoot-live/stats" placeholder="https://your-project.supabase.co/rest/v1/framed_stats?select=*" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#f5d12c]" />
+          <p class="text-xs text-zinc-400">Pre-pointed at the live FramedClone server. It expects a CORS-enabled HTTPS endpoint returning a JSON array of device stat snapshots (same schema as <em>Copy Real Stats JSON</em>). Change it only if you move the server.</p>
+          <input id="apiEndpointInput" type="url" value="" placeholder="https://your-project.supabase.co/rest/v1/framed_stats?select=*" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#f5d12c]" />
           <div class="flex flex-wrap gap-2">
             <button id="syncNowBtn" type="button" class="rounded-xl bg-[#f5d12c] px-4 py-2 text-xs font-bold text-black">Fetch Live Data</button>
             <span id="syncStatusText" class="self-center text-xs text-zinc-400"></span>
@@ -296,6 +296,8 @@
 <script>
 (() => {
   const LS_KEY = "framed_studio_v2_real";
+  // Live server address, baked in so a first-time visitor needs no setup.
+  const DEFAULT_API_ENDPOINT = "https://framedclone-backend.ankitjpt7.workers.dev/stats";
   let role = "owner";
   let looksChart = null;
   let apiChart = null;
@@ -372,6 +374,8 @@
     state.devices.forEach(d => {
       if (d.lookCounts && typeof d.lookCounts === "object") {
         Object.entries(d.lookCounts).forEach(([k, v]) => { looks[k] = (looks[k] || 0) + (Number(v) || 0); });
+      } else if (d.topLook) {
+        looks[d.topLook] = (looks[d.topLook] || 0) + 1;
       }
       const apiKey = `API ${d.apiLevel || "?"}`;
       apis[apiKey] = (apis[apiKey] || 0) + 1;
@@ -541,8 +545,8 @@
 
   function renderUpdatePreview() {
     const json = JSON.stringify({
-      latestVersionCode: Number(document.getElementById("updCode").value) || 24,
-      latestVersionName: document.getElementById("updName").value.trim() || "3.4.0",
+      latestVersionCode: Number(document.getElementById("updCode").value) || 28,
+      latestVersionName: document.getElementById("updName").value.trim() || "3.5.2",
       releaseNotes: document.getElementById("updNotes").value.trim(),
       downloadUrl: document.getElementById("updUrl").value.trim(),
       forceUpdate: document.getElementById("updForce").checked
@@ -666,7 +670,7 @@
     a.download = "update.json"; a.click();
   });
   async function syncFromEndpoint() {
-    const url = document.getElementById("apiEndpointInput").value.trim();
+    const url = (document.getElementById("apiEndpointInput").value.trim() || DEFAULT_API_ENDPOINT);
     const st = document.getElementById("syncStatusText");
     if (!url.startsWith("https://")) { st.textContent = "Enter a valid https:// URL."; return; }
     st.textContent = "Fetching...";
@@ -675,7 +679,12 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       const parsed = JSON.parse(text);
-      const items = (Array.isArray(parsed) ? parsed : [parsed]).filter(x => x && typeof x === "object");
+      const rawList = Array.isArray(parsed) ? parsed
+        : Array.isArray(parsed.devices) ? parsed.devices
+        : Array.isArray(parsed.items) ? parsed.items
+        : Array.isArray(parsed.stats) ? parsed.stats
+        : Array.isArray(parsed.data) ? parsed.data : [parsed];
+      const items = rawList.filter(x => x && typeof x === "object");
       if (items.length === 0) { state.devices = []; state.orders = []; state.isDemo = false; saveState(); renderAll(); st.textContent = "Endpoint reachable. No device stats posted yet."; return; }
       state.devices = items;
       state.isDemo = false;
@@ -695,6 +704,11 @@
     showToast("Exported real device CSV");
   });
   document.getElementById("clearLogBtn").addEventListener("click", () => { state.audit = []; saveState(); renderAudit(); });
+
+  (function initEndpoint() {
+    const el = document.getElementById("apiEndpointInput");
+    if (el && !el.value.trim()) el.value = DEFAULT_API_ENDPOINT;
+  })();
 
   renderAll();
   if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
