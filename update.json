@@ -5,6 +5,6 @@
   "versionName": "3.5.3",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "The app now tells you when a new build is out, and Settings shows the version you are running.",
+  "releaseNotes": "Settings now has a switch for the anonymous usage stats: turn it off and the app stops sending them and asks the server to delete that phone's record.",
   "forceUpdate": false
 }
