@@ -619,7 +619,10 @@
       clearTimeout(timer);
       var a = aggregate(d);
       if (mine) { if (a) lineEl.textContent = "You rated it " + mine + " out of 5. " + a; }
-      else show(d, "");
+      else {
+        show(d, "");
+        if (d && d.votes > 0 && typeof d.average === "number") paint(Math.round(d.average));
+      }
     })
     .catch(function () {
       clearTimeout(timer);
