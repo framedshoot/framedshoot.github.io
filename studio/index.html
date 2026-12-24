@@ -151,6 +151,31 @@
           </div>
         </div>
 
+        <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">Site visits</h3>
+            <span id="visitsUpdated" class="text-[10px] text-zinc-500"></span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div class="rounded-xl bg-[#0e0e11] p-3">
+              <div class="text-[10px] uppercase tracking-wide text-zinc-500">Today</div>
+              <div id="visitsToday" class="mt-1 text-xl font-bold text-[#f5d12c]">&mdash;</div>
+            </div>
+            <div class="rounded-xl bg-[#0e0e11] p-3">
+              <div class="text-[10px] uppercase tracking-wide text-zinc-500">Yesterday</div>
+              <div id="visitsYesterday" class="mt-1 text-xl font-bold">&mdash;</div>
+            </div>
+            <div class="rounded-xl bg-[#0e0e11] p-3">
+              <div class="text-[10px] uppercase tracking-wide text-zinc-500">Last 7 days</div>
+              <div id="visits7" class="mt-1 text-xl font-bold">&mdash;</div>
+            </div>
+            <div class="rounded-xl bg-[#0e0e11] p-3">
+              <div class="text-[10px] uppercase tracking-wide text-zinc-500">All-time</div>
+              <div id="visitsTotal" class="mt-1 text-xl font-bold">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
             <h3 class="mb-3 text-sm font-bold">Film Look Distribution (Real Counts)</h3>
@@ -298,6 +323,7 @@
   const LS_KEY = "framed_studio_v2_real";
   // Live server address, baked in so a first-time visitor needs no setup.
   const DEFAULT_API_ENDPOINT = "https://framedclone-backend.ankitjpt7.workers.dev/stats";
+  const VISITS_API = "https://framedclone-backend.ankitjpt7.workers.dev/visits";
   let role = "owner";
   let looksChart = null;
   let apiChart = null;
@@ -399,6 +425,33 @@
     const pendingOrders = state.orders.filter(o => o.status === "pending").length;
     const rev = state.orders.filter(o => o.status === "approved").reduce((s, o) => s + (Number(o.amount) || 0), 0);
     return { devCount, consented, totalShots, keptShots, deletedShots, samples, looks, apis, pendingOrders, rev };
+  }
+
+  function setVisit(id, v) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = (v === null || v === undefined || (typeof v === "number" && isNaN(v))) ? "\u2014" : String(v);
+  }
+
+  function loadVisits() {
+    const stamp = document.getElementById("visitsUpdated");
+    if (stamp) stamp.textContent = "loading\u2026";
+    fetch(VISITS_API, { cache: "no-store" })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+      .then(d => {
+        const week = Array.isArray(d.last7)
+          ? d.last7.reduce((s, x) => s + (Number(x && x.count) || 0), 0)
+          : null;
+        setVisit("visitsToday", typeof d.today === "number" ? d.today : null);
+        setVisit("visitsYesterday", typeof d.yesterday === "number" ? d.yesterday : null);
+        setVisit("visits7", week);
+        setVisit("visitsTotal", typeof d.total === "number" ? d.total : null);
+        if (stamp) stamp.textContent = d.timezone ? "counted in " + d.timezone : "";
+      })
+      .catch(() => {
+        ["visitsToday", "visitsYesterday", "visits7", "visitsTotal"].forEach(id => setVisit(id, null));
+        if (stamp) stamp.textContent = "visits not available";
+      });
   }
 
   function renderAll() {
@@ -614,6 +667,7 @@
       document.getElementById("activeRoleBadge").textContent = role === "owner" ? "Owner • Full Control" : "AI Agent • Active";
       logAction("Unlocked Framed Studio v2.");
       syncFromEndpoint();
+      loadVisits();
     } else document.getElementById("pinError").classList.remove("hidden");
   });
   document.getElementById("pinInput").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("unlockBtn").click(); });
@@ -722,7 +776,7 @@
       st.textContent = `Could not reach endpoint (${e.message}).`;
     }
   }
-  document.getElementById("syncNowBtn").addEventListener("click", () => syncFromEndpoint());
+  document.getElementById("syncNowBtn").addEventListener("click", () => { syncFromEndpoint(); loadVisits(); });
   document.getElementById("exportAllBtn").addEventListener("click", () => {
     const rows = [["Device","AppVersion","API","Consent","TotalShots","Kept","Deleted","TrainingSamples","TopLook"]];
     state.devices.forEach(d => rows.push([d.deviceModel, d.appVersion, d.apiLevel, d.consentAllowed, d.totalShots, d.keptShots, d.deletedShots, d.trainingSampleCount, d.topLook]));
