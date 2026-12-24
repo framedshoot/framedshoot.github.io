@@ -306,6 +306,7 @@
     pin: "2026",
     isDemo: false,
     apiEndpoint: "",
+    aggregate: null,
     devices: [],
     orders: [],
     controls: {
@@ -363,6 +364,21 @@
   }
 
   function computeAggregates() {
+    const agg = state.aggregate;
+    if (agg && typeof agg.devices === "number") {
+      const pendingOrders = state.orders.filter(o => o.status === "pending").length;
+      const rev = state.orders.filter(o => o.status === "approved").reduce((s, o) => s + (Number(o.amount) || 0), 0);
+      return {
+        devCount: Number(agg.devices) || 0,
+        consented: null,
+        totalShots: Number(agg.totalShots) || 0,
+        keptShots: Number(agg.keptShots) || 0,
+        deletedShots: Number(agg.deletedShots) || 0,
+        samples: Number(agg.trainingSamples) || 0,
+        looks: {}, apis: {},
+        pendingOrders, rev, serverAggregate: true
+      };
+    }
     const devCount = state.devices.length;
     const consented = state.devices.filter(d => d.consentAllowed).length;
     const totalShots = state.devices.reduce((s, d) => s + (Number(d.totalShots) || 0), 0);
@@ -393,7 +409,9 @@
     document.getElementById("navDevCount").textContent = String(a.devCount);
     document.getElementById("navPendingCount").textContent = String(a.pendingOrders);
     document.getElementById("kpiDevices").textContent = String(a.devCount);
-    document.getElementById("kpiConsentRate").textContent = `${consentPct}% opted in to AI training`;
+    document.getElementById("kpiConsentRate").textContent = a.serverAggregate
+      ? "Per-device consent is not published"
+      : `${consentPct}% opted in to AI training`;
     document.getElementById("kpiShots").textContent = a.totalShots.toLocaleString();
     document.getElementById("kpiKeepRate").textContent = keepPct === null ? "Keep rate: —" : `Keep rate: ${keepPct}% (${a.deletedShots} dropped)`;
     document.getElementById("kpiSamples").textContent = a.samples.toLocaleString();
@@ -679,6 +697,15 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       const parsed = JSON.parse(text);
+      if (parsed && !Array.isArray(parsed) && typeof parsed.devices === "number") {
+        state.aggregate = parsed;
+        state.devices = [];
+        state.isDemo = false;
+        saveState(); renderAll();
+        st.textContent = `Synced server totals: ${parsed.devices} device(s), ${Number(parsed.totalShots) || 0} shots. Per-device rows are not published.`;
+        return;
+      }
+      state.aggregate = null;
       const rawList = Array.isArray(parsed) ? parsed
         : Array.isArray(parsed.devices) ? parsed.devices
         : Array.isArray(parsed.items) ? parsed.items
