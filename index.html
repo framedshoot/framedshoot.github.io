@@ -188,6 +188,20 @@
     100%{opacity:0}
   }
 
+  /* ---------- one section per feature ---------- */
+  .feat{padding:68px 0 64px; text-align:center; border-top:1px solid rgba(25,21,16,.09)}
+  .feat h2{font-size:clamp(26px,4.2vw,42px); letter-spacing:-.025em; margin:0 auto 12px; max-width:18ch; line-height:1.07}
+  .feat p{color:#4f483d; margin:0 auto 32px; max-width:36em; font-size:16px}
+  .feat-phone{max-width:288px; margin:0 auto}
+  .feat .phone{box-shadow:0 40px 90px rgba(60,45,20,.20), 0 0 0 1px rgba(25,21,16,.06)}
+  .phone.static .box,.phone.static .hint,.phone.static .lbl,.phone.static .filmstrip,.phone.static .pose,.phone.static .grade{animation:none !important; opacity:1 !important}
+  .phone.static .box{transform:translate(0,0) scale(1)}
+  .phone.static .hint{transform:translateX(-50%)}
+  .phone.static .grade{opacity:.72 !important}
+  .phone.static .lbl{bottom:112px}
+  .quiet{padding:40px 0 6px; text-align:center}
+  .quiet p{max-width:38em; margin:0 auto; color:#5b5449; font-size:15px}
+
   /* ---------- story: sticky phone that changes with scroll ---------- */
   .story{position:relative; padding:40px 0 30px}
   .story-grid{display:grid; grid-template-columns:.9fr 1.1fr; gap:40px; align-items:start}
@@ -311,8 +325,7 @@
   <div class="wrap nav-in">
     <div class="brand"><span class="star">✦</span> Aesthetic Frame</div>
     <nav>
-      <a class="hide" href="#how">How it works</a>
-      <a class="hide" href="#privacy">Your photos</a>
+      <a class="hide" href="#features">How it works</a>
       <a class="hide" href="/studio">Studio</a>
       <a class="btn small" href="#download">Download</a>
     </nav>
@@ -365,33 +378,22 @@
     </section>
   </div>
 
-  <section id="how" class="story">
-    <div class="wrap story-grid">
-      <div class="story-phone-wrap">
-        <div class="phone story-phone" aria-hidden="true">
+  <section id="features" class="feat">
+    <div class="wrap">
+      <h2>It picks the crop.</h2>
+      <p>Tap the star. It scans the scene, draws the crop it would use and scores it, so all you do is nudge the phone until the box sits right.</p>
+      <div class="feat-phone">
+        <div class="phone static" aria-hidden="true">
           <div class="screen">
             <div class="scene">
               <div class="sky"></div><div class="sun"></div>
               <div class="hill"></div><div class="hill b"></div>
               <div class="subject"></div>
             </div>
+            <div class="vignette"></div>
             <div class="vf"><i></i><i></i><i></i><i></i></div>
-
-            <div class="layer on" data-screen="hunt">
-              <div class="lockbox"><span class="tag">89%</span></div>
-              <div class="lbl">frame <b>locked</b></div>
-            </div>
-
-            <div class="layer" data-screen="moment">
-              <div class="pose"><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="lbl">hold still — <b>eyes open</b></div>
-            </div>
-
-            <div class="layer" data-screen="develop">
-              <div class="filmstrip"><span></span><span></span><span></span><span></span></div>
-              <div class="lbl"><b>KODAK GOLD</b> · grain 12</div>
-            </div>
-
+            <div class="box"><span class="tag">89%</span></div>
+            <div class="hint">move <b>left</b> a little</div>
             <div class="bar">
               <div class="chip">9:16</div>
               <div class="shutter"></div>
@@ -400,44 +402,67 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div class="blocks">
-        <article class="block active" data-screen="hunt">
-          <div class="num">01</div>
-          <h3>It picks the crop</h3>
-          <p>Tap the star. The app scans the scene, draws the crop it would use, and shows a score. Nudge the phone until the box sits where it wants.</p>
-        </article>
-        <article class="block" data-screen="moment">
-          <div class="num">02</div>
-          <h3>It waits for the moment</h3>
-          <p>With a person in frame it shows a pose line and waits for a clean shot instead of firing on a blink or a blur.</p>
-        </article>
-        <article class="block" data-screen="develop">
-          <div class="num">03</div>
-          <h3>It develops it after</h3>
-          <p>Film looks, grain and date stamps are chosen after the shot, not baked in. The original stays as it was.</p>
-        </article>
+  <section class="feat">
+    <div class="wrap">
+      <h2>It waits for a clean moment.</h2>
+      <p>With a person in the frame it draws a pose line and holds the shutter until the shot is clear, instead of firing on a blink or a blur.</p>
+      <div class="feat-phone">
+        <div class="phone static" aria-hidden="true">
+          <div class="screen">
+            <div class="scene">
+              <div class="sky"></div><div class="sun"></div>
+              <div class="hill"></div><div class="hill b"></div>
+              <div class="subject"></div>
+            </div>
+            <div class="vignette"></div>
+            <div class="vf"><i></i><i></i><i></i><i></i></div>
+            <div class="pose"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="lbl">hold still &mdash; <b>eyes open</b></div>
+            <div class="bar">
+              <div class="chip">9:16</div>
+              <div class="shutter"></div>
+              <div class="chip">POSE</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="privacy" class="privacy">
-    <div class="wrap split">
-      <div>
-        <h2>Your photos stay on your phone.</h2>
-        <p class="lede" style="margin-bottom:0">Everything the app decides, it decides on the device. Nothing is uploaded unless you switch on an optional cloud feature and add your own key.</p>
-        <ul class="list">
-          <li><span class="tick">✓</span><span><b>Saved where your camera saves.</b> Every shot lands in the phone's own Camera folder, next to everything else.</span></li>
-          <li><span class="tick">✓</span><span><b>Scoring runs on the device.</b> The look model is a small file on the phone, not a service.</span></li>
-          <li><span class="tick">✓</span><span><b>Nothing to sign up for.</b> No login, no profile, no feed.</span></li>
-        </ul>
+  <section class="feat">
+    <div class="wrap">
+      <h2>The look comes after.</h2>
+      <p>Film looks, grain and a date stamp are chosen once the photo is taken. The original stays exactly as it was.</p>
+      <div class="feat-phone">
+        <div class="phone static" aria-hidden="true">
+          <div class="screen">
+            <div class="scene">
+              <div class="sky"></div><div class="sun"></div>
+              <div class="hill"></div><div class="hill b"></div>
+              <div class="subject"></div>
+            </div>
+            <div class="vignette"></div>
+            <div class="vf"><i></i><i></i><i></i><i></i></div>
+            <div class="grade"></div>
+            <div class="filmstrip"><span></span><span></span><span></span><span></span></div>
+            <div class="lbl"><b>KODAK GOLD</b> &middot; grain 12</div>
+            <div class="bar">
+              <div class="chip">9:16</div>
+              <div class="shutter"></div>
+              <div class="chip">POSE</div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="card">
-        <h3>What it is, honestly</h3>
-        <p>A beta build, shared as an installable file while it is being tested. It is made for a phone from 2018 as much as a new one, so it stays light.</p>
-        <p>If something breaks, that is useful to hear — the build number is on the download.</p>
-        <p class="maker">Made by <span class="name">Ankit Nayak</span>.</p>
-      </div>
+    </div>
+  </section>
+
+  <section class="quiet">
+    <div class="wrap">
+      <p>Everything it decides, it decides on the phone. Photos land in your own Camera folder, and nothing is uploaded unless you turn on a cloud feature with your own key.</p>
     </div>
   </section>
 
@@ -473,7 +498,7 @@
 <footer>
   <div class="wrap row">
     <div>Aesthetic Frame · Made by <span class="name">Ankit Nayak</span> · <span class="nb">tested on a Xiaomi Mi A1</span></div>
-    <div><a href="/studio">Studio</a> · <a href="#how">How it works</a> · <a href="#download">Download</a></div>
+    <div><a href="/studio">Studio</a> · <a href="#features">How it works</a> · <a href="#download">Download</a></div>
   </div>
 </footer>
 
