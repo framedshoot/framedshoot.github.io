@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aesthetic Frame — the camera that finds the shot</title>
+<meta name="description" content="Aesthetic Frame is an Android camera that finds the picture inside the scene: it marks the crop, tells you where to move, and takes the photo at the right moment." />
+<meta name="theme-color" content="#07070a" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2307070a'/%3E%3Cpath d='M50 24l6.6 16.9L74 47l-17.4 6.1L50 70l-6.6-16.9L26 47l17.4-6.1z' fill='%23f5c542'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --ink:#07070a; --ink-2:#0d0d12; --line:rgba(255,255,255,.10);
+    --paper:#f7f3ea; --muted:#a09d98; --gold:#f5c542; --green:#7ee2a8;
+    --max:1140px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--ink); color:var(--paper); overflow-x:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.55;
+  }
+  a{color:inherit}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  /* film grain over everything, one tiny tiled svg */
+  .grain{position:fixed; inset:0; z-index:60; pointer-events:none; opacity:.055; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .nav{position:sticky; top:0; z-index:40; backdrop-filter:blur(16px); background:rgba(7,7,10,.66); border-bottom:1px solid rgba(255,255,255,.07)}
+  .nav-in{display:flex; align-items:center; justify-content:space-between; gap:16px; height:62px}
+  .brand{display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:.2px; font-size:15px}
+  .brand .star{width:26px;height:26px;border-radius:8px;background:linear-gradient(160deg,#ffd968,#f0b429);color:#191307;display:grid;place-items:center;font-size:14px; box-shadow:0 4px 18px rgba(245,197,66,.35)}
+  .nav nav{display:flex; align-items:center; gap:22px; font-size:14px}
+  .nav nav a{color:#cfccc6; text-decoration:none}
+  .nav nav a:hover{color:#fff}
+  @media (max-width:760px){ .nav nav a.hide{display:none} }
+
+  .btn{position:relative; display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    background:linear-gradient(165deg,#ffd968,#f2b52b); color:#191307; font-weight:800; text-decoration:none;
+    padding:14px 22px; border-radius:14px; border:0; font-size:16px;
+    box-shadow:0 10px 30px rgba(245,197,66,.22), inset 0 1px 0 rgba(255,255,255,.45);
+    transition:transform .16s ease, box-shadow .16s ease}
+  .btn:hover{transform:translateY(-1px); box-shadow:0 16px 40px rgba(245,197,66,.3), inset 0 1px 0 rgba(255,255,255,.5)}
+  .btn.small{padding:9px 15px; border-radius:11px; font-size:13.5px}
+  .btn.big{padding:20px 34px; font-size:19px; border-radius:18px; width:100%; max-width:430px}
+  .ghost{display:inline-flex; align-items:center; gap:8px; color:#eae6de; text-decoration:none;
+    padding:14px 18px; border-radius:14px; border:1px solid rgba(255,255,255,.14); font-size:15px;
+    background:rgba(255,255,255,.03)}
+  .ghost:hover{border-color:rgba(255,255,255,.3)}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative; padding:54px 0 30px; display:grid; grid-template-columns:1.02fr .98fr; gap:44px; align-items:center}
+  .hero:before{content:""; position:absolute; inset:-120px -10% auto -10%; height:620px; z-index:-1;
+    background:radial-gradient(60% 60% at 70% 20%, rgba(245,197,66,.16), rgba(245,197,66,0) 70%),
+               radial-gradient(50% 50% at 20% 0%, rgba(86,160,255,.10), rgba(86,160,255,0) 70%);
+    pointer-events:none}
+  @media (max-width:900px){ .hero{grid-template-columns:1fr; gap:26px; padding:30px 0 18px} }
+  .eyebrow{margin:0 0 14px; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold)}
+  h1{font-size:clamp(33px,5.2vw,58px); line-height:1.02; letter-spacing:-.028em; margin:0 0 16px; font-weight:800}
+  h1 em{font-style:normal; background:linear-gradient(100deg,#ffe089,#f2b52b 60%,#ffd968); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .lede{font-size:17px; color:#c9c5bd; margin:0 0 24px; max-width:32em}
+  .hero-actions{display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px}
+  .fineprint{font-size:12.5px; color:var(--muted); margin:0}
+
+  /* ---------- the phone ---------- */
+  .phone{position:relative; justify-self:center; width:min(322px,86vw); aspect-ratio:9/19.2; border-radius:42px; padding:9px;
+    background:linear-gradient(160deg,#2a2a31,#0c0c10 55%);
+    border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 50px 110px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.03) inset,
+               0 0 90px rgba(245,197,66,.10)}
+  .phone:before{content:""; position:absolute; left:50%; top:16px; transform:translateX(-50%); width:74px; height:18px; border-radius:12px; background:#000; z-index:8}
+  .screen{position:relative; height:100%; border-radius:34px; overflow:hidden; background:#05070b}
+
+  /* scene: pure CSS landscape */
+  .scene{position:absolute; inset:0; overflow:hidden}
+  .sky{position:absolute; inset:0; background:
+      radial-gradient(75% 55% at 72% 22%, #ffd9a0 0%, rgba(255,217,160,0) 55%),
+      radial-gradient(90% 70% at 20% 5%, #3f6f9e 0%, rgba(63,111,158,0) 60%),
+      linear-gradient(180deg,#1b3a55 0%, #2b4c63 38%, #6b6a5c 62%, #2a2a25 100%)}
+  .sun{position:absolute; width:120px; height:120px; right:16%; top:16%; border-radius:50%;
+      background:radial-gradient(circle,#fff3cf 0%, #ffce7a 38%, rgba(255,180,90,0) 70%); filter:blur(2px); opacity:.9}
+  .hill{position:absolute; bottom:-6%; width:150%; height:46%; left:-25%;
+      background:linear-gradient(180deg,#3c4a3a,#141813); border-radius:50% 50% 0 0 / 60% 60% 0 0; filter:blur(.3px)}
+  .hill.b{height:34%; left:-40%; bottom:-4%; background:linear-gradient(180deg,#2b3529,#0b0f0b); border-radius:56% 44% 0 0 / 70% 60% 0 0}
+  .subject{position:absolute; left:47%; top:44%; width:46px; height:88px; border-radius:22px 22px 14px 14px;
+      background:linear-gradient(180deg,#f6e7cf,#c99e73); box-shadow:0 12px 30px rgba(0,0,0,.4)}
+  .subject:after{content:""; position:absolute; left:50%; top:-24px; transform:translateX(-50%); width:30px; height:30px; border-radius:50%; background:#f6e7cf}
+
+  /* viewfinder chrome */
+  .vf{position:absolute; inset:14px; z-index:4; border-radius:22px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+  .vf i{position:absolute; width:20px; height:20px; border:2px solid rgba(255,255,255,.9)}
+  .vf i:nth-child(1){top:-1px;left:-1px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+  .vf i:nth-child(2){top:-1px;right:-1px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+  .vf i:nth-child(3){bottom:-1px;left:-1px;border-right:0;border-top:0;border-radius:0 0 0 8px}
+  .vf i:nth-child(4){bottom:-1px;right:-1px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+
+  /* hunting box */
+  .box{position:absolute; z-index:5; left:50%; top:50%; width:120px; height:150px; margin:-75px 0 0 -60px;
+      border:2.5px solid var(--gold); border-radius:12px; opacity:0;
+      box-shadow:0 0 0 9999px rgba(0,0,0,.22), 0 0 22px rgba(245,197,66,.45)}
+  .box .tag{position:absolute; top:-14px; left:-2px; background:var(--gold); color:#1a1405; font-weight:800;
+      font-size:10.5px; padding:2px 6px; border-radius:6px; letter-spacing:.02em}
+  .ring{position:absolute; z-index:5; left:50%; top:50%; width:120px; height:150px; margin:-75px 0 0 -60px;
+      border:2px solid var(--gold); border-radius:12px; opacity:0}
+  .scan{position:absolute; z-index:5; left:14px; right:14px; height:2px; top:18%;
+      background:linear-gradient(90deg,transparent,rgba(245,197,66,.9),transparent); opacity:0; filter:blur(.4px)}
+
+  .flash{position:absolute; inset:0; z-index:6; background:#fff; opacity:0}
+  .grade{position:absolute; inset:0; z-index:3; opacity:0; mix-blend-mode:soft-light;
+      background:linear-gradient(180deg,#ffcf8a 0%, #e8a86b 45%, #6d5a3f 100%)}
+  .vignette{position:absolute; inset:0; z-index:3; opacity:1; pointer-events:none;
+      background:radial-gradient(75% 65% at 50% 45%, rgba(0,0,0,0) 40%, rgba(0,0,0,.45) 100%)}
+
+  .hud{position:absolute; z-index:7; left:14px; right:14px; bottom:64px; display:flex; align-items:flex-end; justify-content:space-between; gap:8px}
+  .looks{display:flex; gap:5px; overflow:hidden}
+  .look{font-size:9.5px; letter-spacing:.05em; padding:5px 8px; border-radius:8px; white-space:nowrap;
+      background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); color:#f0ede7}
+  .look.on{background:var(--gold); color:#1a1405; border-color:var(--gold); font-weight:800}
+  .hint{position:absolute; z-index:7; left:50%; transform:translateX(-50%); bottom:110px;
+      background:rgba(6,6,9,.7); border:1px solid rgba(255,255,255,.16); color:#fff; font-size:11px;
+      padding:6px 11px; border-radius:999px; white-space:nowrap; opacity:0; backdrop-filter:blur(6px)}
+  .hint b{color:var(--gold)}
+  .bar{position:absolute; z-index:7; left:0; right:0; bottom:0; height:54px; display:flex; align-items:center; justify-content:space-between; padding:0 20px;
+      background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.7))}
+  .shutter{width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+  .chip{font-size:10px;color:#eee;border:1px solid rgba(255,255,255,.28);border-radius:7px;padding:3px 7px; background:rgba(0,0,0,.25)}
+
+  /* hero loop, 4.6s */
+  .hero .phone .box{animation:boxHunt 4.6s cubic-bezier(.4,.1,.3,1) infinite}
+  .hero .phone .scan{animation:scanRun 4.6s ease-in-out infinite}
+  .hero .phone .ring{animation:lockRing 4.6s ease-out infinite}
+  .hero .phone .flash{animation:shutterFlash 4.6s linear infinite}
+  .hero .phone .grade{animation:gradeIn 4.6s ease-in-out infinite}
+  .hero .phone .scene{animation:developScene 4.6s ease-in-out infinite}
+  .hero .phone .hint{animation:hintIn 4.6s ease-in-out infinite}
+
+  @keyframes scanRun{
+    0%{opacity:0; transform:translateY(0)}
+    6%{opacity:.9}
+    26%{opacity:.9; transform:translateY(180px)}
+    34%{opacity:0; transform:translateY(220px)}
+    100%{opacity:0}
+  }
+  @keyframes boxHunt{
+    0%,4%{opacity:0; transform:translate(0,0) scale(1.25)}
+    10%{opacity:1; transform:translate(-34px,-10px) scale(1.18)}
+    18%{opacity:1; transform:translate(26px,14px) scale(1.1)}
+    26%{opacity:1; transform:translate(-12px,-6px) scale(1.04)}
+    34%,46%{opacity:1; transform:translate(0,0) scale(1)}
+    52%{opacity:1; transform:translate(0,0) scale(.96)}
+    60%{opacity:0; transform:translate(0,0) scale(.94)}
+    100%{opacity:0}
+  }
+  @keyframes lockRing{
+    0%,32%{opacity:0; transform:scale(1)}
+    36%{opacity:.85; transform:scale(1.02)}
+    46%{opacity:0; transform:scale(1.35)}
+    100%{opacity:0}
+  }
+  @keyframes shutterFlash{
+    0%,50%{opacity:0}
+    53%{opacity:.92}
+    57%{opacity:.75}
+    63%{opacity:0}
+    100%{opacity:0}
+  }
+  @keyframes gradeIn{
+    0%,54%{opacity:0}
+    66%{opacity:.85}
+    78%,92%{opacity:.62}
+    100%{opacity:0}
+  }
+  @keyframes developScene{
+    0%,52%{filter:saturate(.9) contrast(1.02) brightness(1.03)}
+    66%{filter:saturate(1.05) contrast(1.06) brightness(1.06)}
+    78%,92%{filter:saturate(1.18) contrast(1.1) brightness(1.02)}
+    100%{filter:saturate(.9) contrast(1.02) brightness(1.03)}
+  }
+  @keyframes hintIn{
+    0%,14%{opacity:0; transform:translate(-50%,8px)}
+    22%,34%{opacity:1; transform:translate(-50%,0)}
+    40%,100%{opacity:0; transform:translate(-50%,0)}
+  }
+  @keyframes chipIn{
+    0%,74%{opacity:0; transform:translateY(6px)}
+    82%,94%{opacity:1; transform:translateY(0)}
+    100%{opacity:0}
+  }
+
+  /* ---------- story: sticky phone that changes with scroll ---------- */
+  .story{position:relative; padding:40px 0 30px}
+  .story-grid{display:grid; grid-template-columns:.9fr 1.1fr; gap:40px; align-items:start}
+  @media (max-width:900px){ .story-grid{grid-template-columns:1fr; gap:8px} }
+  .story-phone-wrap{position:sticky; top:88px; align-self:start}
+  .story-phone{width:min(300px,80vw); margin:0 auto}
+  @media (max-width:900px){
+    /* phones are small screens: keep the hero loop, drop the sticky one and let the cards read */
+    .story-phone-wrap{display:none}
+    .story-grid{grid-template-columns:1fr}
+    .block{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015))}
+  }
+  .story-phone .phone{box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 60px rgba(245,197,66,.08)}
+
+  .layer{position:absolute; inset:0; z-index:6; opacity:0; transition:opacity .5s ease, transform .5s ease; transform:scale(1.02)}
+  .layer.on{opacity:1; transform:scale(1)}
+  .layer .k{position:absolute; left:16px; right:16px}
+  .lockbox{position:absolute; left:26%; top:26%; width:48%; height:34%; border:2.5px solid var(--gold); border-radius:10px;
+      box-shadow:0 0 0 9999px rgba(0,0,0,.26), 0 0 20px rgba(245,197,66,.4)}
+  .lockbox .tag{position:absolute; top:-13px; left:-2px; background:var(--gold); color:#1a1405; font-weight:800; font-size:10px; padding:2px 6px; border-radius:5px}
+  .pose{position:absolute; left:50%; top:30%; width:70px; height:130px; transform:translateX(-50%); opacity:.9}
+  .pose i{position:absolute; background:rgba(255,255,255,.85); border-radius:3px}
+  .pose i:nth-child(1){left:50%; top:0; width:22px; height:22px; margin-left:-11px; border-radius:50%}
+  .pose i:nth-child(2){left:50%; top:24px; width:3px; height:52px; margin-left:-1.5px}
+  .pose i:nth-child(3){left:50%; top:30px; width:46px; height:3px; margin-left:-23px; transform:rotate(-8deg)}
+  .pose i:nth-child(4){left:50%; top:76px; width:3px; height:46px; margin-left:-1.5px; transform:rotate(6deg)}
+  .pose i:nth-child(5){left:50%; top:120px; width:40px; height:3px; margin-left:-20px}
+  .lbl{position:absolute; left:50%; transform:translateX(-50%); bottom:74px; font-size:10.5px; letter-spacing:.06em;
+      background:rgba(6,6,9,.75); border:1px solid rgba(255,255,255,.18); padding:5px 10px; border-radius:999px; white-space:nowrap; color:#f2efe9}
+  .lbl b{color:var(--gold)}
+  .filmstrip{position:absolute; left:12px; right:12px; bottom:66px; display:flex; gap:6px}
+  .filmstrip span{flex:1; height:32px; border-radius:8px; border:1px solid rgba(255,255,255,.16); opacity:.85}
+  .filmstrip span:nth-child(1){background:linear-gradient(160deg,#c9a06a,#6b4f33)}
+  .filmstrip span:nth-child(2){background:linear-gradient(160deg,#8fb3c9,#3d5566)}
+  .filmstrip span:nth-child(3){background:linear-gradient(160deg,#b7c9a0,#4a5a3c)}
+  .filmstrip span:nth-child(4){background:linear-gradient(160deg,#c9a0a0,#5a3c3c)}
+
+  .blocks{display:flex; flex-direction:column; gap:22px}
+  .block{border:1px solid rgba(255,255,255,.09); border-radius:22px; padding:24px 24px 26px;
+      background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
+      box-shadow:0 20px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+      transition:border-color .4s ease, box-shadow .4s ease, transform .4s ease}
+  .block.active{border-color:rgba(245,197,66,.35); box-shadow:0 26px 70px rgba(0,0,0,.45), 0 0 0 1px rgba(245,197,66,.12) inset}
+  .block .num{font-size:11.5px; color:var(--gold); font-weight:800; letter-spacing:.16em}
+  .block h3{margin:9px 0 8px; font-size:19px; letter-spacing:-.01em}
+  .block p{margin:0; color:#b6b2aa; font-size:14.5px}
+
+  /* ---------- privacy ---------- */
+  .privacy{padding:56px 0 34px; border-top:1px solid rgba(255,255,255,.06)}
+  .split{display:grid; grid-template-columns:1fr 1fr; gap:34px; align-items:center}
+  @media (max-width:900px){ .split{grid-template-columns:1fr; gap:20px} }
+  h2{font-size:clamp(23px,3.3vw,34px); letter-spacing:-.02em; margin:0 0 10px; line-height:1.12}
+  .list{margin:16px 0 0; padding:0; list-style:none}
+  .list li{display:flex; gap:10px; padding:9px 0; border-top:1px solid rgba(255,255,255,.08); color:#c9c5bd; font-size:14.5px}
+  .list li b{color:#fff; font-weight:650}
+  .tick{color:var(--green); flex:none}
+  .card{border:1px solid rgba(255,255,255,.09); background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
+      border-radius:22px; padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .card h3{margin:0 0 10px; font-size:17px}
+  .card p{color:#b6b2aa; margin:0 0 12px; font-size:14.5px}
+  .card p:last-child{margin-bottom:0}
+
+  /* ---------- download ---------- */
+  .download{position:relative; padding:56px 0 60px; text-align:center; border-top:1px solid rgba(255,255,255,.07); overflow:hidden}
+  .download:before{content:""; position:absolute; inset:-40% -10% auto; height:520px;
+    background:radial-gradient(50% 60% at 50% 40%, rgba(245,197,66,.22), rgba(245,197,66,0) 70%); pointer-events:none}
+  .download .inner{position:relative; max-width:660px; margin:0 auto}
+  .download p{color:#b6b2aa; margin:0 auto 24px; max-width:34em}
+  .dl-meta{display:flex; flex-wrap:wrap; gap:9px; justify-content:center; margin-top:18px; font-size:12.5px; color:var(--muted)}
+  .dl-meta span{border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:6px 12px; background:rgba(255,255,255,.03)}
+
+  .nb{white-space:nowrap}
+  .maker{margin:16px 0 0; color:#f5c542; font-size:13.5px; letter-spacing:.02em}
+  footer{padding:28px 0 calc(var(--cta-h,76px) + 24px); color:var(--muted); font-size:13px}
+  html{scroll-padding-bottom:calc(var(--cta-h,76px) + 12px)}
+  footer .row{display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between; align-items:center}
+  footer a{color:#cfccc6; text-decoration:none}
+  footer a:hover{color:#fff}
+
+  .sticky-cta{position:fixed; left:0; right:0; bottom:0; z-index:50; transform:translateY(110%);
+    transition:transform .3s cubic-bezier(.3,.8,.3,1); background:rgba(9,9,12,.93); backdrop-filter:blur(16px);
+    border-top:1px solid rgba(255,255,255,.12); padding:11px 18px calc(11px + env(safe-area-inset-bottom))}
+  .sticky-cta.show{transform:translateY(0)}
+  .sticky-in{max-width:var(--max); margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:14px}
+  .sticky-in span{font-size:14px; color:#d6d2ca}
+  @media (max-width:560px){ .sticky-in span{display:none} .sticky-cta .btn{width:100%} }
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .hero .phone .box,.hero .phone .scan,.hero .phone .ring,.hero .phone .flash,
+    .hero .phone .grade,.hero .phone .scene,.hero .phone .hint,.hero .phone .look.on{animation:none}
+    .hero .phone .box{opacity:1; transform:none}
+    .hero .phone .grade{opacity:.6}
+    .hero .phone .hint{opacity:1; transform:translate(-50%,0)}
+    .hero .phone .look.on{opacity:1}
+    .layer{transition:none}
+    .block{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="star">✦</span> Aesthetic Frame</div>
+    <nav>
+      <a class="hide" href="#how">How it works</a>
+      <a class="hide" href="#privacy">Your photos</a>
+      <a class="hide" href="/studio">Studio</a>
+      <a class="btn small" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Android · free beta</p>
+        <h1>Point it at the world.<br><em>It finds the frame.</em></h1>
+        <p class="lede">A camera that looks for the picture before you take it. Tap the star and it marks the crop, tells you which way to move, and shoots when the moment lands.</p>
+        <div class="hero-actions">
+          <a class="btn" href="https://framedapp-dl.surge.sh/app.apk" rel="noopener">Download the app</a>
+          <a class="ghost" href="#how">Watch it work ↓</a>
+        </div>
+        <p class="fineprint">Free while it is in beta · Android 9 and up · installs from a file, no store needed</p>
+      </div>
+
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="scene">
+            <div class="sky"></div><div class="sun"></div>
+            <div class="hill"></div><div class="hill b"></div>
+            <div class="subject"></div>
+          </div>
+          <div class="grade"></div>
+          <div class="vignette"></div>
+          <div class="vf"><i></i><i></i><i></i><i></i></div>
+          <div class="scan"></div>
+          <div class="box"><span class="tag" id="score">0%</span></div>
+          <div class="ring"></div>
+          <div class="flash"></div>
+          <div class="hint">move <b>left</b> a little · step <b>back</b></div>
+          <div class="hud">
+            <div class="looks">
+              <div class="look on">KODAK GOLD</div>
+              <div class="look">PORTRA</div>
+              <div class="look">CINESTILL</div>
+            </div>
+          </div>
+          <div class="bar">
+            <div class="chip">9:16</div>
+            <div class="shutter"></div>
+            <div class="chip">POSE</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section id="how" class="story">
+    <div class="wrap story-grid">
+      <div class="story-phone-wrap">
+        <div class="phone story-phone" aria-hidden="true">
+          <div class="screen">
+            <div class="scene">
+              <div class="sky"></div><div class="sun"></div>
+              <div class="hill"></div><div class="hill b"></div>
+              <div class="subject"></div>
+            </div>
+            <div class="vf"><i></i><i></i><i></i><i></i></div>
+
+            <div class="layer on" data-screen="hunt">
+              <div class="lockbox"><span class="tag">89%</span></div>
+              <div class="lbl">frame <b>locked</b></div>
+            </div>
+
+            <div class="layer" data-screen="moment">
+              <div class="pose"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="lbl">hold still — <b>eyes open</b></div>
+            </div>
+
+            <div class="layer" data-screen="develop">
+              <div class="filmstrip"><span></span><span></span><span></span><span></span></div>
+              <div class="lbl"><b>KODAK GOLD</b> · grain 12</div>
+            </div>
+
+            <div class="bar">
+              <div class="chip">9:16</div>
+              <div class="shutter"></div>
+              <div class="chip">POSE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="blocks">
+        <article class="block active" data-screen="hunt">
+          <div class="num">01</div>
+          <h3>It finds the frame</h3>
+          <p>Tap the star. The app scans the scene, draws the crop it would use, and shows a score. Nudge the phone until the box sits where it wants.</p>
+        </article>
+        <article class="block" data-screen="moment">
+          <div class="num">02</div>
+          <h3>It waits for the moment</h3>
+          <p>With a person in frame it shows a pose line and waits for a clean shot instead of firing on a blink or a blur.</p>
+        </article>
+        <article class="block" data-screen="develop">
+          <div class="num">03</div>
+          <h3>It develops it after</h3>
+          <p>Film looks, grain and date stamps are chosen after the shot, not baked in. The original stays as it was.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" class="privacy">
+    <div class="wrap split">
+      <div>
+        <h2>Your photos stay on your phone.</h2>
+        <p class="lede" style="margin-bottom:0">Everything the app decides, it decides on the device. Nothing is uploaded unless you switch on an optional cloud feature and add your own key.</p>
+        <ul class="list">
+          <li><span class="tick">✓</span><span><b>Saved where your camera saves.</b> Every shot lands in the phone's own Camera folder, next to everything else.</span></li>
+          <li><span class="tick">✓</span><span><b>Scoring runs on the device.</b> The look model is a small file on the phone, not a service.</span></li>
+          <li><span class="tick">✓</span><span><b>Nothing to sign up for.</b> No login, no profile, no feed.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>What it is, honestly</h3>
+        <p>A beta build, shared as an installable file while it is being tested. It is made for a phone from 2018 as much as a new one, so it stays light.</p>
+        <p>If something breaks, that is useful to hear — the build number is on the download.</p>
+        <p class="maker">Made by Ankit Nayak.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="download">
+    <div class="wrap inner">
+      <h2>Take better photos on the phone you already have.</h2>
+      <p>Install it in a minute. Android will ask you to allow installs from this source, because the app does not come from the Play Store.</p>
+      <a class="btn big" href="https://framedapp-dl.surge.sh/app.apk" rel="noopener">Download for Android</a>
+      <div class="dl-meta">
+        <span>Android 9+</span>
+        <span>Version 3.5.0 · build 26</span>
+        <span>56 MB</span>
+        <span>Free beta</span>
+        <span>No account</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>Aesthetic Frame · Made by Ankit Nayak · <span class="nb">tested on a Xiaomi Mi A1</span></div>
+    <div><a href="/studio">Studio</a> · <a href="#how">How it works</a> · <a href="#download">Download</a></div>
+  </div>
+</footer>
+
+<div class="sticky-cta" id="stickyCta">
+  <div class="sticky-in">
+    <span>Try it on your own phone — free beta.</span>
+    <a class="btn" href="https://framedapp-dl.surge.sh/app.apk" rel="noopener">Download the app</a>
+  </div>
+</div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* score ticking with the hero loop: 0 -> 89 between 0.9s and 2.1s of a 4.6s cycle */
+  var scoreEl = document.getElementById("score");
+  if (scoreEl && !reduce) {
+    var CYCLE = 4600, START = 900, END = 2100, TARGET = 89;
+    var t0 = performance.now();
+    var raf = function (now) {
+      var t = (now - t0) % CYCLE;
+      var p = t <= START ? 0 : t >= END ? 1 : (t - START) / (END - START);
+      var eased = 1 - Math.pow(1 - p, 3);
+      scoreEl.textContent = Math.round(eased * TARGET) + "%";
+      requestAnimationFrame(raf);
+    };
+    requestAnimationFrame(raf);
+  }
+
+  /* scroll: which screen the sticky phone shows */
+  var layers = Array.prototype.slice.call(document.querySelectorAll(".layer"));
+  var blocks = Array.prototype.slice.call(document.querySelectorAll(".block"));
+  var current = "hunt";
+  function setScreen(name) {
+    if (name === current) return;
+    current = name;
+    layers.forEach(function (l) { l.classList.toggle("on", l.getAttribute("data-screen") === name); });
+    blocks.forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-screen") === name); });
+  }
+  if ("IntersectionObserver" in window && layers.length) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) setScreen(e.target.getAttribute("data-screen"));
+      });
+    }, { rootMargin: "-45% 0px -45% 0px", threshold: 0 });
+    blocks.forEach(function (b) { io.observe(b); });
+  }
+
+  /* sticky download bar */
+  var bar = document.getElementById("stickyCta");
+  var stop = document.getElementById("privacy") || document.getElementById("download");
+  function reserve() {
+    document.documentElement.style.setProperty("--cta-h", bar.offsetHeight + "px");
+  }
+  function onScroll() {
+    var y = window.scrollY || document.documentElement.scrollTop;
+    var top = stop.getBoundingClientRect().top;
+    bar.classList.toggle("show", y > 300 && top > window.innerHeight);
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", function () { reserve(); onScroll(); }, { passive: true });
+  reserve();
+  onScroll();
+})();
+</script>
+</body>
+</html>
