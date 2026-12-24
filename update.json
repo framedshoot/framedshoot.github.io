@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 29,
-  "latestVersionName": "3.5.3",
-  "versionCode": 29,
-  "versionName": "3.5.3",
+  "latestVersionCode": 30,
+  "latestVersionName": "3.5.4",
+  "versionCode": 30,
+  "versionName": "3.5.4",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "Settings now has a switch for the anonymous usage stats: turn it off and the app stops sending them and asks the server to delete that phone's record.",
+  "releaseNotes": "The camera now tells you to step back or step closer instead of guessing, and the build number in the corner is the real one.",
   "forceUpdate": false
 }
