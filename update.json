@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 28,
-  "latestVersionName": "3.5.2",
-  "versionCode": 28,
-  "versionName": "3.5.2",
+  "latestVersionCode": 29,
+  "latestVersionName": "3.5.3",
+  "versionCode": 29,
+  "versionName": "3.5.3",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
   "releaseNotes": "The app now tells you when a new build is out, and Settings shows the version you are running.",
