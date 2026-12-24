@@ -509,29 +509,56 @@
     renderAudit();
   }
 
+  function chartEmpty(id, isEmpty) {
+    const c = document.getElementById(id);
+    if (!c) return;
+    const box = c.parentElement;
+    if (!box) return;
+    let msg = box.querySelector(".chart-empty");
+    if (isEmpty) {
+      c.style.display = "none";
+      if (!msg) {
+        msg = document.createElement("div");
+        msg.className = "chart-empty flex h-full items-center justify-center text-xs text-zinc-500";
+        msg.textContent = "No data yet.";
+        box.appendChild(msg);
+      }
+    } else {
+      c.style.display = "";
+      if (msg) msg.remove();
+    }
+  }
+
   function renderCharts(a) {
     const lookEntries = Object.entries(a.looks).sort((x, y) => y[1] - x[1]);
-    if (looksChart) looksChart.destroy();
-    looksChart = new Chart(document.getElementById("looksChart"), {
-      type: "bar",
-      data: {
-        labels: lookEntries.length ? lookEntries.map(x => x[0]) : ["No data yet"],
-        datasets: [{ data: lookEntries.length ? lookEntries.map(x => x[1]) : [0], backgroundColor: ["#f5d12c","#fbbf24","#4ade80","#60a5fa","#a78bfa","#f97316"], borderRadius: 6 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: "#d4d4d8" } }, y: { beginAtZero: true, grid: { color: "#24242c" }, ticks: { color: "#9ca3af", precision: 0 } } } }
-    });
+    if (looksChart) { looksChart.destroy(); looksChart = null; }
+    chartEmpty("looksChart", lookEntries.length === 0);
+    if (lookEntries.length) {
+      looksChart = new Chart(document.getElementById("looksChart"), {
+        type: "bar",
+        data: {
+          labels: lookEntries.map(x => x[0]),
+          datasets: [{ data: lookEntries.map(x => x[1]), backgroundColor: ["#f5d12c","#fbbf24","#4ade80","#60a5fa","#a78bfa","#f97316"], borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: "#d4d4d8" } }, y: { beginAtZero: true, grid: { color: "#24242c" }, ticks: { color: "#9ca3af", precision: 0 } } } }
+      });
+    }
 
     const apiEntries = Object.entries(a.apis).sort((x, y) => y[1] - x[1]);
-    if (apiChart) apiChart.destroy();
-    apiChart = new Chart(document.getElementById("apiChart"), {
-      type: "doughnut",
-      data: {
-        labels: apiEntries.length ? apiEntries.map(x => x[0]) : ["No devices yet"],
-        datasets: [{ data: apiEntries.length ? apiEntries.map(x => x[1]) : [1], backgroundColor: apiEntries.length ? ["#4ade80","#f5d12c","#60a5fa","#a78bfa","#f97316"] : ["#2d2d36"], borderColor: "#17171b", borderWidth: 2 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8" } } } }
-    });
+    if (apiChart) { apiChart.destroy(); apiChart = null; }
+    chartEmpty("apiChart", apiEntries.length === 0);
+    if (apiEntries.length) {
+      apiChart = new Chart(document.getElementById("apiChart"), {
+        type: "doughnut",
+        data: {
+          labels: apiEntries.map(x => x[0]),
+          datasets: [{ data: apiEntries.map(x => x[1]), backgroundColor: ["#4ade80","#f5d12c","#60a5fa","#a78bfa","#f97316"], borderColor: "#17171b", borderWidth: 2 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8" } } } }
+      });
+    }
   }
+
 
   function renderDevices() {
     const q = document.getElementById("deviceSearch").value.trim().toLowerCase();
