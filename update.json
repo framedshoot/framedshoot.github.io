@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 26,
-  "latestVersionName": "3.5.0",
-  "versionCode": 26,
-  "versionName": "3.5.0",
+  "latestVersionCode": 28,
+  "latestVersionName": "3.5.2",
+  "versionCode": 28,
+  "versionName": "3.5.2",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "Real device stats, offline AI training opt-in, and the camera flow from build 26.",
+  "releaseNotes": "The app now tells you when a new build is out, and Settings shows the version you are running.",
   "forceUpdate": false
 }
