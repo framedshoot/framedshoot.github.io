@@ -1,0 +1,10 @@
+{
+  "latestVersionCode": 26,
+  "latestVersionName": "3.5.0",
+  "versionCode": 26,
+  "versionName": "3.5.0",
+  "downloadUrl": "https://framedshoot.github.io/app.apk",
+  "apkUrl": "https://framedshoot.github.io/app.apk",
+  "releaseNotes": "Real device stats, offline AI training opt-in, and the camera flow from build 26.",
+  "forceUpdate": false
+}
