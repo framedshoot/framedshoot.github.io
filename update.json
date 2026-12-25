@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 30,
-  "latestVersionName": "3.5.4",
-  "versionCode": 30,
-  "versionName": "3.5.4",
+  "latestVersionCode": 31,
+  "latestVersionName": "3.5.5",
+  "versionCode": 31,
+  "versionName": "3.5.5",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "The camera now tells you to step back or step closer instead of guessing, and the build number in the corner is the real one.",
+  "releaseNotes": "The anonymous usage count now always runs, and a one-time notice on first launch explains it. The camera tells you to step back or step closer, and the build number in the corner is the real one.",
   "forceUpdate": false
 }
