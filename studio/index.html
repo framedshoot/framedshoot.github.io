@@ -190,25 +190,42 @@
 
       <!-- TAB: REAL DEVICES -->
       <section id="tab-devices" class="tab-panel hidden space-y-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="deviceSearch" type="text" placeholder="Search device model, version, or ID..."
-            class="w-full max-w-xs rounded-xl border border-[#2d2d36] bg-[#17171b] px-3.5 py-2 text-xs text-white outline-none focus:border-[#f5d12c]" />
+        <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-4">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">Devices by phone model</h3>
+            <span id="devicesSourceStamp" class="text-[10px] text-zinc-500"></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead id="modelTableHead" class="border-b border-[#2d2d36] text-[11px] uppercase tracking-wider text-zinc-400"></thead>
+              <tbody id="modelTableBody" class="divide-y divide-[#24242c]"></tbody>
+            </table>
+          </div>
+          <p class="mt-3 text-[11px] leading-relaxed text-zinc-500">Counts by phone model only: no install IDs, no per-device records.</p>
         </div>
-        <div class="overflow-x-auto rounded-2xl border border-[#2d2d36] bg-[#17171b]">
-          <table class="w-full min-w-[700px] text-left text-xs">
-            <thead class="border-b border-[#2d2d36] text-[11px] uppercase tracking-wider text-zinc-400">
-              <tr>
-                <th class="px-4 py-3">Device Model</th>
-                <th class="px-4 py-3">App / API</th>
-                <th class="px-4 py-3">AI Consent</th>
-                <th class="px-4 py-3">Shots (Kept/Del)</th>
-                <th class="px-4 py-3">Training Pool</th>
-                <th class="px-4 py-3">Top Look</th>
-                <th class="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody id="devicesTableBody" class="divide-y divide-[#24242c]"></tbody>
-          </table>
+
+        <div id="localDevicesWrap" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">Imported snapshots <span class="text-[11px] font-normal text-zinc-500">(this browser only)</span></h3>
+            <input id="deviceSearch" type="text" placeholder="Search imported model, version, or ID..."
+              class="w-full max-w-xs rounded-xl border border-[#2d2d36] bg-[#17171b] px-3.5 py-2 text-xs text-white outline-none focus:border-[#f5d12c]" />
+          </div>
+          <div class="overflow-x-auto rounded-2xl border border-[#2d2d36] bg-[#17171b]">
+            <table class="w-full min-w-[700px] text-left text-xs">
+              <thead class="border-b border-[#2d2d36] text-[11px] uppercase tracking-wider text-zinc-400">
+                <tr>
+                  <th class="px-4 py-3">Device Model</th>
+                  <th class="px-4 py-3">App / API</th>
+                  <th class="px-4 py-3">AI Consent</th>
+                  <th class="px-4 py-3">Shots (Kept/Del)</th>
+                  <th class="px-4 py-3">Training Pool</th>
+                  <th class="px-4 py-3">Top Look</th>
+                  <th class="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="devicesTableBody" class="divide-y divide-[#24242c]"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -299,7 +316,7 @@
       <section id="tab-sync" class="tab-panel hidden space-y-4">
         <div class="rounded-2xl border border-[#2d2d36] bg-[#17171b] p-5 space-y-3">
           <h3 class="text-sm font-bold">Connect Public HTTPS Backend (Optional)</h3>
-          <p class="text-xs text-zinc-400">Pre-pointed at the live FramedClone server. It expects a CORS-enabled HTTPS endpoint returning a JSON array of device stat snapshots (same schema as <em>Copy Real Stats JSON</em>). Change it only if you move the server.</p>
+          <p class="text-xs text-zinc-400">Pre-pointed at the live FramedClone server, which returns the aggregate counts and the per-model device list this page shows. Change it only if you move the server. An endpoint returning an array of per-device snapshots (same schema as <em>Copy Real Stats JSON</em>) still works.</p>
           <input id="apiEndpointInput" type="url" value="" placeholder="https://your-project.supabase.co/rest/v1/framed_stats?select=*" class="w-full rounded-xl border border-[#2d2d36] bg-[#0e0e11] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#f5d12c]" />
           <div class="flex flex-wrap gap-2">
             <button id="syncNowBtn" type="button" class="rounded-xl bg-[#f5d12c] px-4 py-2 text-xs font-bold text-black">Fetch Live Data</button>
@@ -325,6 +342,7 @@
   const DEFAULT_API_ENDPOINT = "https://framedclone-backend.ankitjpt7.workers.dev/stats";
   const VISITS_API = "https://framedclone-backend.ankitjpt7.workers.dev/visits";
   let role = "owner";
+  let statsError = null;
   let looksChart = null;
   let apiChart = null;
 
@@ -480,7 +498,9 @@
       modeEl.textContent = "Real Local (0)";
       modeEl.className = "font-bold text-zinc-400";
       banner.className = "mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200";
-      bannerText.textContent = "Honest zero state: no devices imported yet. Click 'Import Real JSON' and paste from FramedClone v59+ Settings.";
+      bannerText.textContent = statsError
+        ? `Could not reach the live server (${statsError}). Showing real zeros, nothing filled in.`
+        : "No devices yet. The server is reachable and has no phones in it so far.";
       clearBtn.classList.add("hidden");
     } else if (state.isDemo) {
       modeEl.textContent = "Demo Sample";
@@ -501,6 +521,7 @@
     st.className = state.controls.maintenanceMode ? "font-semibold text-red-400" : "font-semibold text-emerald-400";
 
     renderCharts(a);
+    renderModelTable();
     renderDevices();
     renderTrainingPool(a);
     renderOrders();
@@ -560,7 +581,66 @@
   }
 
 
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  // Server aggregate -> one row per phone model. A column only appears when the
+  // aggregate actually carries that field; nothing is invented for a blank one.
+  function renderModelTable() {
+    const agg = state.aggregate;
+    const head = document.getElementById("modelTableHead");
+    const tbody = document.getElementById("modelTableBody");
+    const stamp = document.getElementById("devicesSourceStamp");
+    if (!head || !tbody) return;
+    const models = (agg && Array.isArray(agg.models)) ? agg.models.filter(m => m && m.deviceModel) : [];
+
+    if (stamp) {
+      let txt = "";
+      if (agg && agg.generatedAt) {
+        const d = new Date(agg.generatedAt);
+        if (!isNaN(d.getTime())) txt = "counts as of " + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      }
+      if (statsError) txt = (txt ? txt + " \u00b7 " : "") + "server not reachable now";
+      stamp.textContent = txt;
+    }
+
+    if (!models.length) {
+      head.innerHTML = `<tr><th class="px-3 py-3 sm:px-4">Device model</th><th class="px-4 py-3">Devices</th></tr>`;
+      tbody.innerHTML = `<tr><td colspan="2" class="px-3 py-6 sm:px-4 text-center text-zinc-500">${agg ? "The server has no phone models to show yet." : "Nothing from the server yet."}</td></tr>`;
+      return;
+    }
+
+    const cols = [{ key: "devices", label: "Devices" }];
+    [
+      { key: "shots", label: "Shots", alt: ["shots", "totalShots", "shotCount"] },
+      { key: "appVersion", label: "App version", alt: ["appVersion", "versionName", "latestVersionName"] },
+      { key: "lastSeen", label: "Last reported", alt: ["lastSeen", "lastReportedAt", "updatedAt", "lastReportAt"] }
+    ].forEach(o => {
+      if (models.some(m => o.alt.some(k => m[k] !== undefined && m[k] !== null && m[k] !== ""))) cols.push(o);
+    });
+
+    const thClass = c => (c.key === "devices" || c.key === "shots") ? "px-3 py-3 sm:px-4 w-16 sm:w-24 text-right" : "px-3 py-3 sm:px-4";
+    head.innerHTML = `<tr><th class="px-3 py-3 sm:px-4">Device model</th>${cols.map(c => `<th class="${thClass(c)}">${c.label}</th>`).join("")}</tr>`;
+    tbody.innerHTML = models.map(m => {
+      const cells = cols.map(c => {
+        if (c.key === "devices") return `<td class="px-3 py-3 sm:px-4 w-16 sm:w-24 text-right font-mono">${Number(m.devices) || 0}</td>`;
+        const k = c.alt.find(x => m[x] !== undefined && m[x] !== null && m[x] !== "");
+        const raw = k ? m[k] : null;
+        if (raw === null) return `<td class="${thClass(c)} text-zinc-500">&mdash;</td>`;
+        let val = String(raw);
+        if (c.key === "lastSeen" && !isNaN(new Date(raw).getTime())) {
+          val = new Date(raw).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        }
+        return `<td class="${thClass(c)} ${c.key === "appVersion" ? "text-zinc-300" : "font-mono"}">${esc(val)}</td>`;
+      }).join("");
+      return `<tr class="hover:bg-[#1e1e24]"><td class="px-3 py-3 sm:px-4 font-semibold text-white">${esc(m.deviceModel)}</td>${cells}</tr>`;
+    }).join("");
+  }
+
   function renderDevices() {
+    const wrap = document.getElementById("localDevicesWrap");
+    if (wrap) wrap.classList.toggle("hidden", state.devices.length === 0);
     const q = document.getElementById("deviceSearch").value.trim().toLowerCase();
     const list = state.devices.filter(d => !q || `${d.deviceModel} ${d.appVersion} ${d.apiLevel}`.toLowerCase().includes(q));
     const tbody = document.getElementById("devicesTableBody");
@@ -780,10 +860,10 @@
       const parsed = JSON.parse(text);
       if (parsed && !Array.isArray(parsed) && typeof parsed.devices === "number") {
         state.aggregate = parsed;
-        state.devices = [];
         state.isDemo = false;
+        statsError = null;
         saveState(); renderAll();
-        st.textContent = `Synced server totals: ${parsed.devices} device(s), ${Number(parsed.totalShots) || 0} shots. Per-device rows are not published.`;
+        st.textContent = `Synced server totals: ${parsed.devices} device(s), ${Number(parsed.totalShots) || 0} shots. Per-model counts are in Real Devices.`;
         return;
       }
       state.aggregate = null;
@@ -800,7 +880,9 @@
       saveState(); renderAll();
       st.textContent = `Synced live data (${items.length} device(s)).`;
     } catch (e) {
-      st.textContent = `Could not reach endpoint (${e.message}).`;
+      statsError = e.message || "fetch failed";
+      st.textContent = `Could not reach endpoint (${statsError}).`;
+      renderModelTable();
     }
   }
   document.getElementById("syncNowBtn").addEventListener("click", () => { syncFromEndpoint(); loadVisits(); });
