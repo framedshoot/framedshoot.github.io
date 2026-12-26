@@ -601,8 +601,13 @@
       new THREE.MeshBasicMaterial({ color: 0xc0392b }));
     var halo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xd8452f, transparent: true, opacity: 0.26, depthWrite: false }));
-    g.add(bulb, halo);
-    g.position.set(p.x + b.w / 2, h + 0.78, p.y + b.d / 2);
+    // a short mast so the light clears the roofline and reads from the default
+    // camera, where a bulb sitting on the roof would be hidden behind the block
+    var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 8),
+      new THREE.MeshBasicMaterial({ color: 0x8a2b1e }));
+    mast.position.set(0, -0.55, 0);
+    g.add(mast, bulb, halo);
+    g.position.set(p.x + b.w / 2, h + 1.15, p.y + b.d / 2);
     g.userData.waiting = worst.waiting;
     scene.add(g);
     bottleneck = g;
