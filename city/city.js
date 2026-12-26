@@ -99,8 +99,10 @@
     var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
     var bw = bb.x1 - bb.x0, bh = bb.y1 - bb.y0;
     // scale is set by the unrotated fit: spinning the diorama must not shrink the
-    // city, so the plate's far corners crop instead
-    var s = Math.min(availW / bw, availH / bh) * ZOOM;
+    // city, so the plate's far corners crop instead. On a phone the plate is wider
+    // than it is tall and the screen is the opposite way round, so 1x fills the
+    // frame and runs off the edges - you stand at the table, you don't hold a photo.
+    var s = (vw < 700 ? Math.max(availW / bw, availH / bh) : Math.min(availW / bw, availH / bh)) * ZOOM;
 
     cam.scale = s;
     cam.ox = padX + (availW - bw * s) / 2 - bb.x0 * s;
@@ -678,6 +680,8 @@
 
   function drawPerson(p, t) {
     var s = iso(p.x, p.y, 0), x = s[0], y = s[1];
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(1.22, 1.22); ctx.translate(-x, -y);
     var moving = p.moving && p.leg < (p.path ? p.path.length : 0);
     var sw = moving ? Math.sin(p.phase) : 0;
     var bob = moving ? Math.abs(Math.sin(p.phase)) * 1.5 : Math.sin(t / 780 + p.seed) * 0.55;
@@ -708,9 +712,10 @@
     ctx.fillStyle = '#40302a'; ctx.fill();
     // state pip
     var pip = p.state === 'working' ? '#4f8a52' : p.state === 'waiting' ? '#d99a1f' : p.state === 'blocked' ? '#c0392b' : '#9a8264';
-    ctx.beginPath(); ctx.arc(x, baseY - 31.5, 2.1, 0, 7);
+    ctx.beginPath(); ctx.arc(x, baseY - 31.5, 1.6, 0, 7);
     ctx.fillStyle = pip; ctx.fill();
     ctx.strokeStyle = 'rgba(255,252,244,.9)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
   }
 
   var LABELS = {
@@ -740,7 +745,18 @@
     sales: 'SALES', analysis: 'ANALYSIS'
   };
 
+  var RESERVE = null;
+  function reserveRect() {
+    var el = document.getElementById('counts');
+    if (!el) return null;
+    var a = el.getBoundingClientRect(), b = canvas.getBoundingClientRect();
+    if (!a.width || !a.height) return null;
+    if (a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom) return null;
+    return { left: a.left - b.left, top: a.top - b.top, right: a.right - b.left, bottom: a.bottom - b.top };
+  }
+
   function drawLabels() {
+    RESERVE = reserveRect();
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -784,6 +800,19 @@
       var Y = by + bh * 0.55;
       if (Y + ph / 2 > by + bh) Y = by + bh - ph / 2;
       if (Y - ph / 2 < by) Y = by + ph / 2;
+      // the stat chips float over the scene; a label must never sit under them
+      if (RESERVE) {
+        var l = X - pw / 2, r = X + pw / 2, tp = Y - ph / 2, bt = Y + ph / 2;
+        if (r > RESERVE.left - 4 && l < RESERVE.right + 4 && bt > RESERVE.top - 4 && tp < RESERVE.bottom + 4) {
+          var down = RESERVE.bottom + 4 + ph / 2;
+          if (down + ph / 2 <= by + bh) Y = down;
+          else {
+            var left = RESERVE.left - 4 - pw / 2;
+            if (left - pw / 2 >= 3) X = left;
+            else Y = RESERVE.bottom + 4 + ph / 2;
+          }
+        }
+      }
       var rp = rotPt(X, Y);
       ctx.save();
       ctx.translate(rp[0], rp[1]);
@@ -1134,7 +1163,7 @@
     if (ptrCount() >= 2) {
       var d = ptrDist();
       if (pinch0 > 8 && d > 8) {
-        ZOOM = Math.max(1, Math.min(2.6, zoom0 * (d / pinch0)));
+        ZOOM = Math.max(0.5, Math.min(2.6, zoom0 * (d / pinch0)));
         fit();
       }
       return;
@@ -1172,7 +1201,7 @@
   cv.addEventListener('wheel', function (e) {
     if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
       e.preventDefault();
-      ZOOM = Math.max(1, Math.min(2.6, ZOOM * (e.deltaY < 0 ? 1.06 : 0.94)));
+      ZOOM = Math.max(0.5, Math.min(2.6, ZOOM * (e.deltaY < 0 ? 1.06 : 0.94)));
       fit();
     }
   }, { passive: false });
