@@ -263,7 +263,7 @@
   var treeSpots = [];
   (function () {
     var seed = 7, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    for (var n = 0; n < 64; n++) {
+    for (var n = 0; n < 110; n++) {
       var x = -20 + rnd() * (W + 40), z = -20 + rnd() * (H + 40);
       var inside = x > -MARGIN - 1 && x < W + MARGIN + 1 && z > -MARGIN - 1 && z < H + MARGIN + 1;
       if (inside) continue;
@@ -417,7 +417,7 @@
     var d = 30, k, f, r;
     for (k = 0; k < 3; k++) {
       f = onScreen(d);
-      r = cover ? Math.min(f.w / fitW, f.h / band) * OVERSCAN : Math.max(f.w / fitW, f.h / band);
+      r = cover ? Math.min(f.w / fitW, f.h / band) * OVERSCAN : Math.max(f.w / fitW, f.h / band) * 0.92;
       window.__trace = (window.__trace || []).concat([[Math.round(d * 100) / 100, Math.round(r * 1000) / 1000, Math.round(f.w), Math.round(f.h), band]]);
       if (Math.abs(r - 1) < 0.005) break;
       d = Math.max(3, Math.min(400, d * r));
