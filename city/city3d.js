@@ -1058,6 +1058,26 @@
     bottleneck = g;
   }
 
+  // the header clock is the wall clock, and it ticks: a live board with a stopped
+  // clock is the cheapest possible tell that it is not live. The age under it counts
+  // from the state file's own timestamp, so a stale reading stays visibly stale even
+  // while the clock keeps moving.
+  var stateAt = null;
+  function paintClock() {
+    var clock = document.getElementById('hudClock');
+    if (clock) {
+      var n = new Date(), hh = n.getHours(), ap = hh < 12 ? 'am' : 'pm';
+      hh = hh % 12; if (hh === 0) hh = 12;
+      clock.textContent = hh + ':' + ('0' + n.getMinutes()).slice(-2) + ' ' + ap;
+    }
+    var age = document.getElementById('hudAge');
+    if (!age) return;
+    if (!stateAt || isNaN(stateAt.getTime())) { age.textContent = 'no reading'; return; }
+    var mins = Math.max(0, Math.floor((Date.now() - stateAt.getTime()) / 60000));
+    age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
+  }
+  setInterval(paintClock, 15000);
+
   function hud() {
     fetch('state.json?cb=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
@@ -1072,18 +1092,8 @@
         lastState = st;
         buildPeople(st);
         markBottleneck(st);
-        var d = new Date(st.generated_at);
-        var clock = document.getElementById('hudClock');
-        if (clock) {
-          var hh = d.getHours(), ap2 = hh < 12 ? 'am' : 'pm';
-          hh = hh % 12; if (hh === 0) hh = 12;
-          clock.textContent = hh + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap2;
-        }
-        var age = document.getElementById('hudAge');
-        if (age) {
-          var mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
-          age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
-        }
+        stateAt = new Date(st.generated_at);
+        paintClock();
       })
       .catch(function () {
         // a later blip must not wipe a good reading: keep the last one on screen
