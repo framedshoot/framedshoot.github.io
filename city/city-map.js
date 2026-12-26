@@ -95,8 +95,21 @@
     if (!w) { live.style.visibility = 'hidden'; return; }
     var stage = document.getElementById('stage');
     var r = stage.getBoundingClientRect();
-    var x = w.x - r.left, y = w.y - r.top - 42;
     var bw = live.offsetWidth || 120, bh = live.offsetHeight || 28;
+    // in the 3D view the worker coordinates are the 2D map's, which put the bubble
+    // over the middle of the towers. Ask the renderer where the building actually is
+    // and hang the bubble just above its roof, where there is open ground behind it.
+    var p3 = window.CITY3D && window.CITY3D.buildingPoint ? window.CITY3D.buildingPoint(live.dataset.company) : null;
+    var x, y;
+    if (p3) {
+      x = p3.x;
+      // the building's own roof, but never lower than just above the town skyline:
+      // over the towers is exactly what this bubble must not do
+      y = Math.min(p3.y - 14, p3.skyline - 12);
+    } else {
+      x = w.x - r.left;
+      y = w.y - r.top - 42;
+    }
     x = Math.max(bw / 2 + 4, Math.min(r.width - bw / 2 - 4, x));
     y = Math.max(bh + 6, y);
     live.style.transform = 'translate(' + Math.round(x - bw / 2) + 'px,' + Math.round(y - bh) + 'px)';

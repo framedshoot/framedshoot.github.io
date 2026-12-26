@@ -364,12 +364,40 @@
   var labelLayer = document.createElement('div');
   labelLayer.className = 'lab-layer';
   stage.appendChild(labelLayer);
+  // a label the layout has to move off its building keeps a leader line back to the
+  // point it names, so a name is never floating in open ground with nothing joining
+  // it to what it labels. Drawn under the pills, in the same space they are placed in.
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var leaderSvg = document.createElementNS(SVGNS, 'svg');
+  leaderSvg.setAttribute('class', 'lab-leaders');
+  stage.appendChild(leaderSvg);
+  (function () {
+    var st = document.createElement('style');
+    st.textContent =
+      '.lab-leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}' +
+      '.lab-leaders line{stroke:rgba(112,84,52,.55);stroke-width:1;stroke-linecap:round}' +
+      '.lab-leaders circle{fill:rgba(112,84,52,.7)}' +
+      'html[data-city-hour="late"] .lab-leaders line,html[data-city-hour="blue"] .lab-leaders line{stroke:rgba(255,234,196,.55)}' +
+      'html[data-city-hour="late"] .lab-leaders circle,html[data-city-hour="blue"] .lab-leaders circle{fill:rgba(255,234,196,.7)}';
+    document.head.appendChild(st);
+  })();
+  function makeLeader() {
+    var g = document.createElementNS(SVGNS, 'g');
+    var ln = document.createElementNS(SVGNS, 'line');
+    var dot = document.createElementNS(SVGNS, 'circle');
+    dot.setAttribute('r', '2.2');
+    g.appendChild(ln); g.appendChild(dot);
+    g.style.display = 'none';
+    leaderSvg.appendChild(g);
+    return { g: g, line: ln, dot: dot };
+  }
   var labels = [];
   function makeLabel(text) {
     var d = document.createElement('div');
     d.className = 'lab3d';
     d.textContent = text;
     labelLayer.appendChild(d);
+    d._lead = makeLeader();
     return d;
   }
 
@@ -378,9 +406,21 @@
   var v = new THREE.Vector3();
   var lastKey = '', stageW = 1, stageH = 1;
   function layoutLabels() {
-    // one pass per camera change, not per frame
+    // project against the camera as it is now, not as it was on the previous frame.
+    // three.js only refreshes matrixWorldInverse inside render(), so a pass that runs
+    // in the same frame the camera was moved (the arch fit does exactly that) projects
+    // through the old matrix, and the key then says nothing changed so it never
+    // corrects itself. That is what left every label ~300px right of its building.
+    camera.updateMatrixWorld();
+    if (camera.matrixWorldInverse && camera.matrixWorldInverse.copy) {
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    }
+    // one pass per camera change, not per frame. The camera's own position is in the
+    // key because the arch module and the camera presets move it without touching
+    // az/pol/dist, and a label laid out for the previous frame is a label in the grass
     var key = az.toFixed(4) + '|' + pol.toFixed(4) + '|' + dist.toFixed(3) + '|' +
-              pan.x.toFixed(3) + '|' + pan.z.toFixed(3) + '|' + stageW + 'x' + stageH;
+              pan.x.toFixed(3) + '|' + pan.z.toFixed(3) + '|' + stageW + 'x' + stageH + '|' +
+              camera.position.x.toFixed(3) + ',' + camera.position.y.toFixed(3) + ',' + camera.position.z.toFixed(3);
     if (key === lastKey) return;
     lastKey = key;
     var r = { width: stageW, height: stageH };
@@ -390,6 +430,7 @@
       if (v.z > 1) { l.el.style.visibility = 'hidden'; return; }
       var x = (v.x * 0.5 + 0.5) * r.width;
       var y = (-v.y * 0.5 + 0.5) * r.height;
+      l.ax = x; l.ay = y;                // the point on the building this name belongs to
       if (l.w == null) { l.w = l.el.offsetWidth || 60; l.h = l.el.offsetHeight || 18; }
       var w = l.w, h = l.h;
       l.box = { x: x - w / 2, y: y - h / 2, w: w, h: h, cx: x, cy: y };
@@ -412,7 +453,7 @@
       placed.sort(function (a, b) {
         return (per[b.id] || 0) - (per[a.id] || 0) || (b.size || 0) - (a.size || 0);
       });
-      placed.forEach(function (l, i) { if (i >= 4) l.el.style.visibility = 'hidden'; });
+      placed.forEach(function (l, i) { l.capRank = i; if (i >= 4) l.el.style.visibility = 'hidden'; });
       placed = placed.slice(0, 4);
     }
     var taken = [], dropped = [];
@@ -461,6 +502,40 @@
         }
       }
       l.el.style.visibility = 'hidden';
+    });
+    // a phone names four floors. If one of those four cannot be placed, the next
+    // floor by desks takes the slot: the map keeps four names rather than three and
+    // a hole where a name should be
+    if (stageW <= 420) {
+      var shown = labels.filter(function (l) { return l.el.style.visibility !== 'hidden'; }).length;
+      if (shown < 4) {
+        labels.filter(function (l) {
+          return l.el.style.visibility === 'hidden' && l.capRank != null && l.capRank >= 4 && l.ax != null && l.box;
+        }).sort(function (a, b) { return a.capRank - b.capRank; }).forEach(function (l) {
+          if (shown >= 4) return;
+          var b3 = tryPlace(l, 0) || tryPlace(l, 1.5 * l.box.h) || tryPlace(l, -1.5 * l.box.h);
+          if (!b3) return;
+          taken.push(b3); l.box = b3;
+          l.el.style.visibility = 'visible';
+          l.el.style.transform = 'translate(' + Math.round(b3.x) + 'px,' + Math.round(b3.y) + 'px)';
+          shown++;
+        });
+      }
+    }
+    // leaders last, so they read off the final boxes rather than the intended ones
+    labels.forEach(function (l) {
+      var L = l.el._lead;
+      if (!L) return;
+      if (l.el.style.visibility === 'hidden' || !l.box || l.ax == null) { L.g.style.display = 'none'; return; }
+      var b = l.box, t = 2;
+      var inside = l.ax > b.x - t && l.ax < b.x + b.w + t && l.ay > b.y - t && l.ay < b.y + b.h + t;
+      if (inside) { L.g.style.display = 'none'; return; }
+      var sx = Math.max(b.x, Math.min(l.ax, b.x + b.w));
+      var sy = Math.max(b.y, Math.min(l.ay, b.y + b.h));
+      L.line.setAttribute('x1', Math.round(sx)); L.line.setAttribute('y1', Math.round(sy));
+      L.line.setAttribute('x2', Math.round(l.ax)); L.line.setAttribute('y2', Math.round(l.ay));
+      L.dot.setAttribute('cx', Math.round(l.ax)); L.dot.setAttribute('cy', Math.round(l.ay));
+      L.g.style.display = '';
     });
   }
 
@@ -1650,10 +1725,30 @@
     target.set(mx, 1.2, mz);
     dist = fitDistance();
     if (window.CITY_CAM && window.CITY_CAM.home) window.CITY_CAM.home();
+    lastKey = '';                     // the fit just moved the camera: lay out again now
+  }
+
+  // where a building is on screen right now: the bubble is about a company, so it
+  // hangs over that company's roof instead of over the middle of the town
+  function buildingPoint(id) {
+    if (!id) return null;
+    var r = stage.getBoundingClientRect();
+    var mine = null, topY = null;
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      if (l.ax == null) continue;
+      if (l.id === id) mine = l;
+      if (topY === null || l.ay < topY) topY = l.ay;
+    }
+    if (!mine) return null;
+    // topY is the highest name in the town: the skyline. A bubble placed above it is
+    // over open sky instead of over the towers behind the building it is about.
+    return { x: mine.ax, y: mine.ay, skyline: topY, w: r.width, h: r.height };
   }
 
   window.CITY3D = {
     THREE: THREE, scene: scene, camera: camera, renderer: renderer,
+    buildingPoint: buildingPoint,
     onLight: function (l) { LIGHT = l; },
     onArch: function (a) { ARCH = a; },
     _unusedOnArch: function (a) {
