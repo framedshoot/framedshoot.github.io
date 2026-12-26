@@ -63,7 +63,7 @@
       if (p[1] > maxY) maxY = p[1];
     }
     var m = MARGIN;
-    if (vw >= 700) { add(-m, -m, 0); add(W + m, -m, 0); add(-m, H + m, 0); add(W + m, H + m, 0); }
+    add(-m, -m, 0); add(W + m, -m, 0); add(-m, H + m, 0); add(W + m, H + m, 0);
     for (var i = 0; i < BUILDINGS.length; i++) {
       var b = BUILDINGS[i];
       var top = (b.base || 0) + b.h + (b.founder ? 66 : 30);
@@ -75,14 +75,14 @@
 
   function fit() {
     var bb = sceneBBox();
-    var padX = vw < 700 ? 8 : 16, padT = vw < 700 ? 96 : 66, padB = vw < 700 ? 16 : 24;
+    var padX = vw < 700 ? 6 : 16, padT = vw < 700 ? 96 : 66, padB = vw < 700 ? 16 : 24;
     var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
     var sW = availW / (bb.x1 - bb.x0), sH = availH / (bb.y1 - bb.y0);
     var s = Math.min(sW, sH);
-    if (vw < 700) s = Math.max(sW, Math.min(sH, sW * 1.15));
+    
     cam.scale = s;
     cam.ox = padX + (availW - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s;
-    var vAlign = vw < 700 ? 0.42 : 0.5;
+    var vAlign = 0.5;
     cam.oy = padT + (availH - (bb.y1 - bb.y0) * s) * vAlign - bb.y0 * s;
     groundCache = null;
   }
@@ -993,6 +993,86 @@
       '<p class="why" style="margin:0">This section only shows money that has actually been recorded somewhere we can read. ' +
       'No sale has completed and no purchase has been made, so there is nothing to show. It will not display a zero as if it were a result.</p></div>';
   }
+
+
+  // ------------------------------------------------------------ tap to open
+  var OPEN = null;
+  var ROOMS = {
+    head: ['Direction', "Founder's room", 'Operations'],
+    research: ['Research floor', 'Lab bench'],
+    production: ['Studio floor', 'Edit bay', 'Render room'],
+    publishing: ['Packaging floor', 'Upload desk'],
+    community: ['Front desk', 'Replies'],
+    learning: ['Classroom', 'Study'],
+    testing: ['Test lab', 'Bench'],
+    infra: ['Server room', 'Build line'],
+    sales: ['Sales floor'],
+    analysis: ['Analysis room', 'Review']
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function hitBuilding(x, y) {
+    var best = null, bestD = -1e9;
+    for (var i = 0; i < BUILDINGS.length; i++) {
+      var b = BUILDINGS[i];
+      if (!b._s) continue;
+      var pad = b._pad / dpr;
+      var bx = b._bx * cam.scale + cam.ox + pad, by = b._by * cam.scale + cam.oy + pad;
+      var bw = b._s.width / dpr - 2 * pad, bh = b._s.height / dpr - 2 * pad;
+      if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) {
+        var d = (b.x + b.w) + (b.y + b.d);
+        if (d > bestD) { bestD = d; best = b; }
+      }
+    }
+    return best;
+  }
+
+  function openCompany(b) {
+    if (!b || !state) return;
+    OPEN = b.id;
+    var comp = (state.companies || []).filter(function (c) { return c.id === b.id; })[0] || { name: b.id, purpose: '' };
+    var ws = (state.workers || []).filter(function (w) { return w.company === b.id; });
+    document.getElementById('sheetKicker').textContent = 'Inside';
+    document.getElementById('sheetName').textContent = comp.name;
+    document.getElementById('sheetPurpose').textContent = comp.purpose || '';
+    var t = { working: 0, waiting: 0, idle: 0, blocked: 0 };
+    ws.forEach(function (w) { t[w.state] = (t[w.state] || 0) + 1; });
+    document.getElementById('sheetStats').innerHTML = ['working', 'waiting', 'idle', 'blocked'].map(function (k) {
+      return '<span class="chip st-' + k + '">' + t[k] + ' ' + k + '</span>';
+    }).join('');
+    var per = 3, rooms = ROOMS[b.id] || ['Floor'], html = '';
+    var floors = Math.max(1, Math.ceil(ws.length / per));
+    for (var f = 0; f < floors; f++) {
+      var chunk = ws.slice(f * per, (f + 1) * per);
+      html += '<div class="flr"><div class="flr-hd"><span>Floor ' + (f + 1) + '</span><em>' + esc(rooms[f % rooms.length]) + '</em></div>';
+      if (!chunk.length) html += '<div class="desk empty"><span class="role">No desk here</span></div>';
+      chunk.forEach(function (w) {
+        html += '<div class="desk st-' + esc(w.state) + '"><i></i><span class="role">' + esc(w.role) + '</span>' +
+                '<span class="chip">' + esc(w.state) + '</span></div>';
+      });
+      html += '</div>';
+    }
+    document.getElementById('sheetList').innerHTML = html;
+    document.getElementById('sheet').hidden = false;
+  }
+
+  function closeSheet() {
+    OPEN = null;
+    document.getElementById('sheet').hidden = true;
+  }
+
+  document.getElementById('city').addEventListener('pointerdown', function (e) {
+    var r = this.getBoundingClientRect();
+    var b = hitBuilding(e.clientX - r.left, e.clientY - r.top);
+    if (b) openCompany(b); else closeSheet();
+  });
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  window.__open = openCompany;
 
   document.getElementById('rail').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.rail-btn') : null;
