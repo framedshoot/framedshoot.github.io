@@ -1,0 +1,107 @@
+/* Panels added on 26 Dec: Analysis charts, Vote, Settings. Every colour and size
+   the new sections use lives here, so none of it is typed into panels.js.
+   Loaded after city.css and reads that file's palette. */
+:root{
+  --ch-1:#1f6f8b;                     /* first channel */
+  --ch-2:#c9762f;                     /* second channel */
+  --ch-3:#2f8a86;                     /* both channels together */
+  --track:rgba(120,92,58,.10);
+  --hair:rgba(120,92,58,.16);
+}
+
+/* ---------- the two new sections scroll like Work and Money ---------- */
+#p-vote,#p-settings{overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(126px + var(--safe-t)) 16px calc(60px + var(--safe-b))}
+
+/* ---------- Analysis: headline, chart, films ---------- */
+.an-plain{background:none;border:0;padding:0;margin:0 0 18px}
+.an-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.an-chip{border:1px solid var(--line-2);background:var(--panel-2);color:var(--muted);
+  border-radius:999px;padding:6px 11px;font:inherit;font-size:11px;font-weight:600;
+  letter-spacing:.01em;cursor:pointer;white-space:nowrap}
+.an-chip.is-on{background:var(--amber);border-color:rgba(180,86,42,.38);color:#2f2418}
+.an-big{font-size:36px;font-weight:700;line-height:1.02;letter-spacing:-.025em;
+  color:var(--text);font-variant-numeric:tabular-nums}
+.an-delta{margin-top:3px;font-size:12px;font-weight:600;color:var(--muted)}
+.an-sub{margin-top:6px;font-size:11px;color:var(--muted)}
+.an-plabel{margin:0 0 2px;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.an-plot{position:relative;height:190px}
+.an-svg{display:block;width:100%;height:100%;overflow:visible}
+.an-grid{stroke:rgba(120,92,58,.13);stroke-width:1}
+.an-xlab{font-size:9px;fill:#9a8264}
+.an-cursor{stroke:rgba(120,92,58,.35);stroke-width:1;stroke-dasharray:3 3}
+.an-hdot{stroke:#fffdf7;stroke-width:1.6}
+.an-last{stroke:#fffdf7;stroke-width:1.4}
+.an-empty{font-size:10px;fill:#9a8264}
+.an-zero{font-size:9px;fill:#b6a389}
+.an-tip{position:absolute;z-index:3;transform:translate(-50%,-100%);pointer-events:none;
+  background:#2f2418;color:#f7efe1;border-radius:7px;padding:5px 8px;font-size:10.5px;
+  line-height:1.3;white-space:nowrap;box-shadow:0 4px 14px rgba(47,36,24,.22)}
+.an-tip b{font-weight:650}
+.an-tip span{color:#c9b79b}
+.an-h{margin:10px 0 6px;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.an-bar{display:flex;align-items:center;gap:8px;padding:3px 0}
+.an-bar-t{flex:0 0 44%;min-width:0;font-size:11px;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-track{flex:1 1 auto;height:9px;background:var(--track);border-radius:5px;overflow:hidden}
+.an-fill{display:block;height:100%;border-radius:5px}
+.an-v{flex:0 0 auto;min-width:40px;text-align:right;font-size:10.5px;color:var(--muted);
+  font-variant-numeric:tabular-nums}
+.an-film{padding:6px 0;border-bottom:1px dashed var(--hair)}
+.an-film:last-child{border-bottom:0;padding-bottom:0}
+.an-film-m{margin-top:1px;font-size:10px;color:var(--dim)}
+
+/* ---------- Vote ---------- */
+#p-vote .card,#p-settings .card{max-width:780px}
+.vote-row{display:flex;align-items:center;gap:8px;padding:9px 0 2px;border-top:1px solid var(--hair)}
+.vote-row:first-of-type{border-top:0;padding-top:2px}
+.vote-name{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--text)}
+.vote-row.is-win .vote-name{font-weight:700}
+.vote-flag{margin-left:7px;padding:2px 7px;border-radius:99px;background:rgba(245,209,44,.30);
+  color:#7a5205;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:1px}
+.vote-n{flex:0 0 auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vote-agents{margin:2px 0 8px;font-size:10px;line-height:1.4;color:var(--dim)}
+
+/* ---------- Settings ---------- */
+.set-p{margin:0 0 10px;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.set-lab{display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--dim);margin-bottom:4px}
+.set-in{width:100%;padding:10px 11px;border-radius:9px;border:1px solid var(--line-2);
+  background:var(--panel-2);color:var(--text);font:inherit;font-size:13px;letter-spacing:.04em}
+.set-in:focus{outline:2px solid rgba(245,209,44,.55);outline-offset:1px}
+.set-out{margin-top:10px}
+.set-code{margin:0 0 8px;padding:9px 10px;border-radius:9px;background:rgba(120,92,58,.07);
+  border:1px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10.5px;line-height:1.5;word-break:break-all;color:var(--text);user-select:all}
+.set-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn-copy{margin-top:8px;padding:8px 12px;border:0;border-radius:9px;background:var(--amber);
+  color:#2f2418;font:inherit;font-size:11.5px;font-weight:650;letter-spacing:.02em;cursor:pointer}
+.btn-copy:active{transform:translateY(1px)}
+.set-actions .btn-copy{margin-top:0}
+
+/* the gear sits at the foot of the rail, apart from the sections: it is a setting,
+   not another place to go. The rail scrolls rather than clipping if it ever runs out
+   of height on a short screen. */
+#rail{overflow-y:auto;overflow-x:hidden}
+#rail .rail-btn[data-section="settings"]{margin-top:auto;border-top:1px solid var(--line-2);
+  border-radius:0 0 12px 12px;padding-top:12px}
+
+/* ---------- wider screens ---------- */
+@media (min-width:860px){
+  #p-vote,#p-settings{padding:150px 28px 70px}
+  .an-big{font-size:46px}
+  .an-plot{height:212px}
+  .an-bar-t{flex-basis:34%}
+}
+/* ---------- narrow phones: the title is never cut, the bar gives way ---------- */
+@media (max-width:520px){
+  .an-big{font-size:34px}
+  .an-bar{flex-wrap:wrap;gap:4px 8px}
+  .an-bar-t{flex:0 0 100%;white-space:normal;overflow:visible;text-overflow:clip;
+    font-size:11.5px;line-height:1.25}
+  .an-track{flex:1 1 auto;height:8px}
+  .an-v{flex:0 0 auto;min-width:0;font-size:10.5px}
+  .an-chip{font-size:10.5px;padding:5px 9px}
+  .an-chips{gap:5px}
+  .an-plot{height:120px}
+}

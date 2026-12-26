@@ -8,6 +8,7 @@
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="city.css?v=2">
+<link rel="stylesheet" href="panels.css?v=1">
 <style>html.gated body > :not(#cityGate){visibility:hidden}</style>
 <script src="gate.js?v=1"></script>
 </head>
@@ -30,6 +31,14 @@
     <button class="rail-btn" data-section="analytics" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 19v-6M12 19v-9M16 19v-4"/></svg>
       <span>Analysis</span>
+    </button>
+    <button class="rail-btn" data-section="vote" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h6M15 16l2.2 2.2L21 14"/></svg>
+      <span>Vote</span>
+    </button>
+    <button class="rail-btn" data-section="settings" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.2M12 18.2v2.2M3.6 12h2.2M18.2 12h2.2M6.6 6.6l1.6 1.6M15.8 15.8l1.6 1.6M6.6 17.4l1.6-1.6M15.8 8.2l1.6-1.6"/></svg>
+      <span>Settings</span>
     </button>
   </nav>
 
@@ -77,6 +86,19 @@
       <div id="anBody"></div>
     </section>
 
+    <section id="p-vote" class="panel">
+      <h2 class="p-title">Vote</h2>
+      <p class="p-note" id="voteNote">The agents vote, the winner is marked here, and nothing builds until you say.</p>
+      <div id="voteBody"></div>
+    </section>
+
+    <section id="p-settings" class="panel">
+      <h2 class="p-title">Settings</h2>
+      <p class="p-note">The password, and the tablet's key when it exists.</p>
+      <div id="setBody"></div>
+    </section>
+
+
   </div>
 
 </div>
@@ -102,7 +124,7 @@
   window.CITY_PROPS = createPropKit(window.THREE);
   window.dispatchEvent(new Event('cityprops'));
 </script>
-<script src="panels.js?v=4"></script>
+<script src="panels.js?v=5"></script>
 <script src="city3d.js?v=66"></script>
 </body>
 </html>
