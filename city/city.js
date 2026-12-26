@@ -63,7 +63,7 @@
       if (p[1] > maxY) maxY = p[1];
     }
     var m = MARGIN;
-    add(-m, -m, 0); add(W + m, -m, 0); add(-m, H + m, 0); add(W + m, H + m, 0);
+    if (vw >= 700) { add(-m, -m, 0); add(W + m, -m, 0); add(-m, H + m, 0); add(W + m, H + m, 0); }
     for (var i = 0; i < BUILDINGS.length; i++) {
       var b = BUILDINGS[i];
       var top = (b.base || 0) + b.h + (b.founder ? 66 : 30);
@@ -75,9 +75,11 @@
 
   function fit() {
     var bb = sceneBBox();
-    var padX = 16, padT = vw < 700 ? 92 : 66, padB = 24;
+    var padX = vw < 700 ? 8 : 16, padT = vw < 700 ? 96 : 66, padB = vw < 700 ? 16 : 24;
     var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
-    var s = Math.min(availW / (bb.x1 - bb.x0), availH / (bb.y1 - bb.y0));
+    var sW = availW / (bb.x1 - bb.x0), sH = availH / (bb.y1 - bb.y0);
+    var s = Math.min(sW, sH);
+    if (vw < 700) s = Math.max(sW, Math.min(sH, sW * 1.15));
     cam.scale = s;
     cam.ox = padX + (availW - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s;
     var vAlign = vw < 700 ? 0.42 : 0.5;
@@ -707,6 +709,12 @@
     return false;
   }
 
+  var SHORT = {
+    head: 'HEAD', research: 'RESEARCH', production: 'PRODUCE', publishing: 'PUBLISH',
+    community: 'COMMUNITY', learning: 'LEARN', testing: 'TEST', infra: 'INFRA',
+    sales: 'SALES', analysis: 'ANALYSIS'
+  };
+
   function drawLabels() {
     ctx.save();
     ctx.textAlign = 'center';
@@ -727,6 +735,10 @@
       if (bw < 12 || bh < 12) continue;
       var size = base, lines = [txt], widest = 0, t;
       ctx.font = '600 ' + size.toFixed(1) + 'px Inter, -apple-system, "Segoe UI", Roboto, sans-serif';
+      if (vw < 700 && ctx.measureText(txt).width > bw - 6) {
+        var sh = SHORT[b.id];
+        if (sh) { txt = sh; lines = [sh]; }
+      }
       if (ctx.measureText(txt).width > bw - 6 && txt.indexOf(' ') > 0) {
         var parts = txt.split(' ');
         var cut = Math.ceil(parts.length / 2);
@@ -742,6 +754,8 @@
       var pw = Math.min(widest + 7, bw);
       var ph = lines.length * (size + 1.3) + 4.5;
       var X = bx + bw / 2;
+      if (X - pw / 2 < 3) X = 3 + pw / 2;
+      if (X + pw / 2 > vw - 3) X = vw - 3 - pw / 2;
       var Y = by + bh * 0.55;
       if (Y + ph / 2 > by + bh) Y = by + bh - ph / 2;
       if (Y - ph / 2 < by) Y = by + ph / 2;
