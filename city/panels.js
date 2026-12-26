@@ -21,14 +21,21 @@
     stateWanted = true;
     fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
-      .then(function (j) { state = j; if (SECTION === 'work') renderWork(); })
+      .then(function (j) {
+        state = j;
+        if (j && j.generated_at) {
+          var t0 = new Date(j.generated_at).getTime();
+          if (!isNaN(t0)) stateAge = Math.max(0, Math.round((Date.now() - t0) / 60000));
+        }
+        if (SECTION === 'work') renderWork();
+      })
       .catch(function () { stateWanted = false; });
   }
 
   function renderAnalytics() {
     var note = document.getElementById('anNote'), body = document.getElementById('anBody');
     if (!body) return;
-    note.textContent = 'Per-video numbers for both channels, read from analytics.json beside this page.';
+    note.textContent = 'What anyone can see on the channels: views, likes and comments per video. The deeper numbers need a private server, which this page does not have.';
     fetch('analytics.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
       .then(function (j) {
@@ -41,10 +48,11 @@
           vids.forEach(function (v) {
             html += '<div style="padding:8px 0;border-bottom:1px dashed rgba(120,92,58,.16)">' +
               '<div style="font-size:12.5px;font-weight:600;margin-bottom:2px">' + esc(v.title || 'Untitled') + '</div>' +
-              '<div style="font-size:11px;color:#7c6448">views ' + (v.views == null ? 'unavailable' : v.views) +
-              ' · impressions ' + (v.impressions == null ? 'unavailable' : v.impressions) +
-              ' · CTR ' + (v.ctr == null ? 'unavailable' : v.ctr + '%') +
-              ' · avg view ' + (v.avd_seconds == null ? 'unavailable' : v.avd_seconds + 's') + '</div></div>';
+              '<div style="font-size:11px;color:#7c6448">' +
+              (v.published ? esc(v.published) + ' · ' : '') +
+              'views ' + (v.views == null ? 'unavailable' : v.views) +
+              ' · likes ' + (v.likes == null ? 'unavailable' : v.likes) +
+              ' · comments ' + (v.comments == null ? 'unavailable' : v.comments) + '</div></div>';
           });
           html += '</div>';
         });
@@ -55,14 +63,29 @@
         note.textContent = 'No analytics feed has been published yet, so nothing here is measured.';
         body.innerHTML = '<div class="card"><h3>Both channels</h3>' +
           metricRow('Views per video', null, 'The desk that owns the numbers has not published a feed to city/analytics.json yet.') +
-          metricRow('Views per day', null, 'Same feed.') +
-          metricRow('Thumbnail impressions', null, 'Same feed.') +
-          metricRow('Click-through rate', null, 'Same feed.') +
-          metricRow('Average view duration', null, 'Same feed.') +
+          metricRow('Likes', null, 'Same feed.') +
+          metricRow('Comments', null, 'Same feed.') +
           '</div><div class="card"><p class="why" style="margin:0">This section shows unavailable rather than a zero, ' +
           'because a zero would be a claim we have not measured.</p></div>';
       });
   }
+
+  // the same 12-hour style and the same age wording as the header, so the table
+  // does not invent its own way of saying when the numbers were read
+  function fmtClock(d) {
+    if (!d || isNaN(d.getTime())) return 'an unknown time';
+    var h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'am' : 'pm';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+  }
+  function agoText(min) {
+    if (min == null || isNaN(min)) return 'at an unknown time';
+    if (min < 1) return 'just now';
+    if (min < 60) return min + ' min ago';
+    var h = Math.floor(min / 60);
+    return h + (h === 1 ? ' hr ago' : ' hrs ago');
+  }
+  var stateAge = null;
 
   var ACCENT = { head: '#c9762f', research: '#2f8a86', production: '#c05a44', publishing: '#3f6fae',
     community: '#b5557f', learning: '#7a58a8', testing: '#4f8a52', infra: '#4a5f86',
@@ -81,13 +104,48 @@
       metricRow('Desks working', (t.working || 0) + ' of ' + (t.workers || 0)) +
       metricRow('Waiting on someone else', t.waiting || 0) +
       metricRow('Nothing assigned', t.idle || 0) +
-      metricRow('Blocked', t.blocked || 0) + '</div><div class="card"><h3>By company</h3>';
-    state.companies.forEach(function (c) {
-      var st = c.blocked ? 'blocked' : (c.working ? 'working' : (c.waiting ? 'waiting' : 'idle'));
-      html += '<div class="drow"><i style="background:' + (ACCENT[c.id] || '#8a7357') + '"></i>' +
-        '<span class="nm">' + esc(c.name) + '</span><span class="st">' + st + '</span>' +
-        '<span class="n">' + c.workers + '</span></div>';
+      metricRow('Blocked', t.blocked || 0) + '</div>';
+    // two different problems, so two groups. A company with desks waiting is short
+    // of hands; a company with idle desks and nothing waiting has spare hands. A
+    // company with neither is working flat out and is left out rather than padded
+    // into the table as a row of zeros.
+    var wait = state.companies.filter(function (c) { return (c.waiting || 0) + (c.blocked || 0) > 0; })
+      .sort(function (a, b) {
+        return ((b.waiting || 0) - (a.waiting || 0)) || ((b.blocked || 0) - (a.blocked || 0));
+      });
+    var spare = state.companies.filter(function (c) {
+      return (c.idle || 0) > 0 && !(c.waiting || 0) && !(c.blocked || 0);
+    }).sort(function (a, b) { return (b.idle || 0) - (a.idle || 0); });
+    function group(title, rows, cols, gap) {
+      var out = '<h3' + (gap ? ' class="grp-gap"' : '') + '>' + esc(title) + '</h3>';
+      if (!rows.length) return out + '<p class="why">None right now.</p>';
+      out += '<div class="drow dhead"><span class="nm">Company</span>' +
+        cols.map(function (c) { return '<span class="n">' + esc(c) + '</span>'; }).join('') + '</div>';
+      rows.forEach(function (c) {
+        out += '<div class="drow"><i style="background:' + (ACCENT[c.id] || '#8a7357') + '"></i>' +
+          '<span class="nm">' + esc(c.name) + '</span>' +
+          '<span class="n">' + (c.workers || 0) + '</span>' +
+          cols.slice(1).map(function (k) {
+            var key = k.toLowerCase() === 'wait' ? 'waiting' : k.toLowerCase() === 'work' ? 'working' :
+                      k.toLowerCase() === 'idle' ? 'idle' : 'blocked';
+            return '<span class="n">' + (c[key] || 0) + '</span>';
+          }).join('') + '</div>';
+      });
+      return out;
+    }
+    var quiet = state.companies.filter(function (c) {
+      return c.workers > 0 && !c.working && !c.waiting && !c.blocked;
     });
+    html += '<div class="card">' +
+      group('Waiting on something', wait, ['Desks', 'Work', 'Wait', 'Idle', 'Blk']) +
+      group('Spare hands', spare, ['Desks', 'Work', 'Wait', 'Idle', 'Blk'], true) +
+      '<p class="why" style="margin:8px 0 0">' + (quiet.length
+        ? 'Doing nothing at all right now: ' + quiet.map(function (c) { return esc(c.name); }).join(', ') + '.'
+        : 'Every company has someone at work right now.') + '</p>';
+    if (state.generated_at) {
+      html += '<p class="why" style="margin:4px 0 0">Counts read ' + esc(agoText(stateAge)) +
+        ', from a snapshot built at ' + esc(fmtClock(new Date(state.generated_at))) + '.</p>';
+    }
     body.innerHTML = html + '</div>';
   }
 

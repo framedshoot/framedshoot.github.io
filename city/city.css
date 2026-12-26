@@ -181,6 +181,12 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);
 .drow .nm{flex:1 1 auto;font-size:12.5px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drow .st{font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
 .drow .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);width:18px;text-align:right}
+.drow .n{width:34px;flex:0 0 auto}
+.drow .nm{flex:1 1 auto}
+/* the hands-short table: five narrow number columns need room for their headings */
+.card h3.grp-gap{margin-top:18px;padding-top:14px;border-top:1px solid rgba(120,92,58,.16)}
+.drow.dhead{padding-bottom:5px;border-bottom:1px solid rgba(120,92,58,.28)}
+.drow.dhead .nm,.drow.dhead .n{font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);font-weight:600}
 .big{font-size:15px;font-weight:650;color:var(--text);margin:0 0 6px}
 @media (min-width:860px){
   #rail{flex-basis:184px;padding:calc(16px + var(--safe-t)) 10px 16px;gap:4px}

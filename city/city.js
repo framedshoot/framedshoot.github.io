@@ -1092,7 +1092,7 @@
   function renderAnalytics() {
     var note = document.getElementById('anNote');
     var body = document.getElementById('anBody');
-    note.textContent = 'Per-video numbers for both channels, read from analytics.json beside this page.';
+    note.textContent = 'What anyone can see on the channels: views, likes and comments per video. The deeper numbers need a private server, which this page does not have.';
     fetch('analytics.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
       .then(function (j) {
@@ -1106,10 +1106,10 @@
             html += '<div style="padding:8px 0;border-bottom:1px dashed rgba(120,92,58,.16)">' +
               '<div style="font-size:12.5px;font-weight:600;margin-bottom:2px">' + esc(v.title || 'Untitled') + '</div>' +
               '<div style="font-size:11px;color:#7c6448">' +
+              (v.published ? esc(v.published) + ' · ' : '') +
               'views ' + (v.views == null ? 'unavailable' : v.views) +
-              ' · impressions ' + (v.impressions == null ? 'unavailable' : v.impressions) +
-              ' · CTR ' + (v.ctr == null ? 'unavailable' : v.ctr + '%') +
-              ' · avg view ' + (v.avd_seconds == null ? 'unavailable' : v.avd_seconds + 's') +
+              ' · likes ' + (v.likes == null ? 'unavailable' : v.likes) +
+              ' · comments ' + (v.comments == null ? 'unavailable' : v.comments) +
               '</div></div>';
           });
           html += '</div>';
@@ -1121,10 +1121,8 @@
         note.textContent = 'No analytics feed has been published yet, so nothing here is measured.';
         body.innerHTML = '<div class="card"><h3>Both channels</h3>' +
           metricRow('Views per video', null, 'The desk that owns the numbers has not published a feed to city/analytics.json yet.') +
-          metricRow('Views per day', null, 'Same feed.') +
-          metricRow('Thumbnail impressions', null, 'Same feed.') +
-          metricRow('Click-through rate', null, 'Same feed.') +
-          metricRow('Average view duration', null, 'Same feed.') +
+          metricRow('Likes', null, 'Same feed.') +
+          metricRow('Comments', null, 'Same feed.') +
           '</div><div class="card"><p class="why" style="margin:0">This section shows unavailable rather than a zero, because a zero would be a claim we have not measured.</p></div>';
       });
   }
@@ -1138,7 +1136,35 @@
       metricRow('Waiting on someone else', t.waiting || 0) +
       metricRow('Nothing assigned', t.idle || 0) +
       metricRow('Blocked', t.blocked || 0) + '</div>';
-    html += '<div class="card"><h3>By company</h3>';
+    // the operations table: sorted by hands short, because that is the question
+    // this card answers. Ties fall to whoever has more desks sitting empty.
+    var rows = state.companies.slice().sort(function (a, b) {
+      var sa = (a.blocked || 0) + (a.waiting || 0), sb = (b.blocked || 0) + (b.waiting || 0);
+      if (sb !== sa) return sb - sa;
+      if ((b.idle || 0) !== (a.idle || 0)) return (b.idle || 0) - (a.idle || 0);
+      return (b.workers || 0) - (a.workers || 0);
+    });
+    var quiet = rows.filter(function (c) {
+      return c.workers > 0 && !c.working && !c.waiting && !c.blocked;
+    });
+    html += '<div class="card"><h3>Hands short</h3>' +
+      '<div class="drow dhead"><span class="nm">Company</span><span class="n">Desks</span>' +
+      '<span class="n">Work</span><span class="n">Wait</span><span class="n">Idle</span><span class="n">Blk</span></div>';
+    rows.forEach(function (c) {
+      html += '<div class="drow"><i style="background:' + (accent[c.id] || '#8a7357') + '"></i>' +
+        '<span class="nm">' + esc(c.name) + '</span>' +
+        '<span class="n">' + (c.workers || 0) + '</span>' +
+        '<span class="n">' + (c.working || 0) + '</span>' +
+        '<span class="n">' + (c.waiting || 0) + '</span>' +
+        '<span class="n">' + (c.idle || 0) + '</span>' +
+        '<span class="n">' + (c.blocked || 0) + '</span></div>';
+    });
+    html += '<p class="why" style="margin:8px 0 0">' + (quiet.length
+      ? 'Doing nothing at all right now: ' + quiet.map(function (c) { return esc(c.name); }).join(', ') + '.'
+      : 'Every company has someone at work right now.') + '</p>' +
+      '<p class="why" style="margin:4px 0 0">Counts read ' + esc(agoText(stateAge)) +
+      ', from a snapshot built at ' + esc(fmtClock(new Date(state.generated_at))) + '.</p></div>';
+
     var accent = { head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
       community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
       sales:'#a87c1f', analysis:'#1f6f8b' };
