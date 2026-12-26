@@ -132,20 +132,21 @@
       g.strokeStyle = '#b9b09a'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(a.x, a.y - botY); g.lineTo(b.x, b.y - botY); g.stroke();
       if (room.board) {
-        // the board is small on screen, so each number gets its own line with the
-        // label on the left and the value right-aligned. Nothing shares a line.
-        var bw = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+        // The board is a sheared parallelogram on the back wall, so the text is
+        // mapped onto it with the same affine transform as the board itself.
+        // Each number gets its own line: label on the left, value right-aligned.
+        var bw = Math.hypot(b.x - a.x, b.y - a.y) - 22;
+        var bh = (botY - topY) - 26;
         var rows = room.board.rows || [];
         g.save();
-        g.translate(a.x + 11, a.y - botY + 13);
-        g.rotate(0.4636);
+        g.transform((b.x - a.x) / (bw + 22), (b.y - a.y) / (bw + 22), 0, 1, a.x + 11, a.y - botY + 7);
         g.fillStyle = '#2a2118';
         g.font = 'bold 6px ui-monospace, monospace';
         g.fillText(room.board.title, 0, 0);
         g.fillStyle = '#c05a44';
-        g.fillRect(0, 4, Math.min(48, bw - 16), 1);
+        g.fillRect(0, 3, Math.min(bw * 0.6, 60), 1);
         for (var r2 = 0; r2 < rows.length; r2++) {
-          var ry = 15 + r2 * 10;
+          var ry = 10 + r2 * 7;
           g.fillStyle = rows[r2].tone || '#4a3d2a';
           g.fillRect(0, ry - 3, 3, 3);
           g.font = '5px ui-monospace, monospace';
@@ -154,7 +155,7 @@
           g.font = 'bold 6px ui-monospace, monospace';
           g.fillStyle = '#241c12';
           g.textAlign = 'right';
-          g.fillText(rows[r2].value, Math.max(20, bw - 14), ry);
+          g.fillText(rows[r2].value, bw, ry);
           g.textAlign = 'left';
         }
         g.restore();
