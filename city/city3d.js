@@ -461,6 +461,11 @@
         var d = new Date(st.generated_at);
         var clock = document.getElementById('hudClock');
         if (clock) clock.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        var age = document.getElementById('hudAge');
+        if (age) {
+          var mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
+          age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
+        }
       })
       .catch(function () {});
   }
