@@ -1076,7 +1076,7 @@
   window.addEventListener('orientationchange', function () { setTimeout(resize, 250); });
 
   // ------------------------------------------------------------------- state
-  var state = null, stateAge = 0;
+  var state = null, stateAge = 0, stateAt = null;
 
   function fmtClock(d) {
     // 12-hour with am and pm, everywhere a time appears
@@ -1092,6 +1092,30 @@
     return h + (h === 1 ? ' hr ago' : ' hrs ago');
   }
 
+  // The header clock is the wall clock and it ticks: a live board with a stopped
+  // clock is the cheapest possible tell that it is not live. The line under it counts
+  // from the state file's own timestamp, so a stale reading stays visibly stale while
+  // the clock keeps moving. The desk's city3d.js does exactly this; two pages, one
+  // behaviour, and the two facts stay separate.
+  function paintClock() {
+    var clock = document.getElementById('hudClock');
+    if (clock) clock.textContent = fmtClock(new Date());
+    var age = document.getElementById('hudAge');
+    if (!age) return;
+    if (!stateAt || isNaN(stateAt.getTime())) { age.textContent = 'no reading'; return; }
+    var mins = Math.max(0, Math.floor((Date.now() - stateAt.getTime()) / 60000));
+    stateAge = mins;
+    if (mins >= 12) {
+      age.textContent = 'stale \u00b7 ' + (mins < 60 ? mins + ' min old'
+        : Math.floor(mins / 60) + (mins < 120 ? ' hr old' : ' hrs old'));
+      age.style.color = '#d89a4a';
+    } else {
+      age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
+      age.style.color = '';
+    }
+  }
+  setInterval(paintClock, 15000);
+
   function paintHud() {
     var dot = document.getElementById('liveDot');
     if (!state) {
@@ -1103,7 +1127,6 @@
     var t = state.totals || {};
     document.getElementById('hudSub').textContent =
       (t.workers || 0) + ' workers · ' + (state.companies || []).length + ' companies';
-    document.getElementById('hudAge').textContent = agoText(stateAge);
     dot.className = 'dot' + (stateAge > 150 ? ' dead' : stateAge > 35 ? ' stale' : '');
     ['working', 'waiting', 'idle', 'blocked'].forEach(function (k) {
       var el = document.querySelector('.pill[data-k=' + k + '] b');
@@ -1124,7 +1147,8 @@
         stateAge = Math.max(0, Math.round((Date.now() - new Date(j.generated_at).getTime()) / 60000));
         buildPeople();
         paintHud();
-        document.getElementById('hudClock').textContent = fmtClock(new Date(j.generated_at));
+        stateAt = new Date(j.generated_at);
+        paintClock();
       })
       .catch(function () { state = null; paintHud(); });
   }
@@ -1286,6 +1310,7 @@
 
   window.__city = { BUILDINGS: BUILDINGS, cam: cam, iso: iso, hour: function () { return HOUR; } };
   applyHour();
+  paintClock();
   resize();
   load();
   loop();
