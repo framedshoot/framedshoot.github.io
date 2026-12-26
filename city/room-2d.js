@@ -132,16 +132,30 @@
       g.strokeStyle = '#b9b09a'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(a.x, a.y - botY); g.lineTo(b.x, b.y - botY); g.stroke();
       if (room.board) {
+        // the board is small on screen, so each number gets its own line with the
+        // label on the left and the value right-aligned. Nothing shares a line.
+        var bw = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+        var rows = room.board.rows || [];
         g.save();
-        g.translate(a.x + 12, a.y - botY + 16);
+        g.translate(a.x + 11, a.y - botY + 13);
         g.rotate(0.4636);
         g.fillStyle = '#2a2118';
         g.font = 'bold 6px ui-monospace, monospace';
         g.fillText(room.board.title, 0, 0);
-        g.font = '5px ui-monospace, monospace';
-        g.fillStyle = '#4a3d2a';
-        for (var ln = 0; ln < room.board.lines.length; ln++) {
-          g.fillText(room.board.lines[ln], 0, 7 + ln * 5);
+        g.fillStyle = '#c05a44';
+        g.fillRect(0, 4, Math.min(48, bw - 16), 1);
+        for (var r2 = 0; r2 < rows.length; r2++) {
+          var ry = 15 + r2 * 10;
+          g.fillStyle = rows[r2].tone || '#4a3d2a';
+          g.fillRect(0, ry - 3, 3, 3);
+          g.font = '5px ui-monospace, monospace';
+          g.fillStyle = '#4a3d2a';
+          g.fillText(rows[r2].label, 6, ry);
+          g.font = 'bold 6px ui-monospace, monospace';
+          g.fillStyle = '#241c12';
+          g.textAlign = 'right';
+          g.fillText(rows[r2].value, Math.max(20, bw - 14), ry);
+          g.textAlign = 'left';
         }
         g.restore();
       }

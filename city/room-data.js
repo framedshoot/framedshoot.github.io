@@ -78,6 +78,14 @@
         n(comp.waiting) + ' waiting',
         n(comp.idle) + ' idle',
         n(comp.blocked) + ' blocked'
+      ],
+      // the same numbers as rows, so a board drawn small can put each label on
+      // its own line with the number right-aligned instead of running them together
+      rows: [
+        { label: 'at work', value: n(comp.working) + '/' + n(comp.workers), tone: '#4f8a52' },
+        { label: 'waiting', value: n(comp.waiting), tone: '#d99a1f' },
+        { label: 'idle', value: n(comp.idle), tone: '#9a8264' },
+        { label: 'blocked', value: n(comp.blocked), tone: '#c0392b' }
       ]
     };
 

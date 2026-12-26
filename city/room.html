@@ -110,7 +110,7 @@
   // the building, the desk, and what should happen next. Built from the desk's
   // real state, never from a template that would mean nothing.
   function orderFor(building, p) {
-    var head = 'Instinct: in ' + building + ', the ' + p.role + ' desk is ' + p.state + '.';
+    var head = 'Instinct: ' + building + ', the ' + p.role + ' desk.';
     if (p.state === 'working') return head + ' Tell me what it is on and when it lands.';
     if (p.state === 'waiting') return head + ' Clear what it is waiting on, or tell me what it needs from me.';
     if (p.state === 'blocked') return head + ' Say what is blocking it and what you need from me.';

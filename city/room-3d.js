@@ -17,16 +17,22 @@
     g.fillStyle = '#c9c1ab'; g.fillRect(0, 300, 512, 20);
     if (board) {
       g.fillStyle = '#2a2118';
-      g.font = 'bold 30px ui-monospace, monospace';
-      g.fillText(board.title, 26, 52);
-      g.fillStyle = '#c05a44'; g.fillRect(26, 66, 150, 3);
-      g.font = '26px ui-monospace, monospace';
-      g.fillStyle = '#3a3122';
-      for (var i = 0; i < board.lines.length; i++) {
-        g.fillText(board.lines[i], 26, 110 + i * 42);
-        g.fillStyle = ['#4f8a52', '#d99a1f', '#9a8264', '#c0392b'][i] || '#3a3122';
-        g.fillRect(6, 92 + i * 42, 10, 10);
+      g.font = 'bold 34px ui-monospace, monospace';
+      g.fillText(board.title, 30, 56);
+      g.fillStyle = '#c05a44'; g.fillRect(30, 70, 190, 3);
+      var rows = board.rows || [];
+      for (var i = 0; i < rows.length; i++) {
+        var y = 128 + i * 46;
+        g.fillStyle = rows[i].tone || '#3a3122';
+        g.fillRect(30, y - 16, 14, 14);
         g.fillStyle = '#3a3122';
+        g.font = '30px ui-monospace, monospace';
+        g.fillText(rows[i].label, 58, y);
+        g.font = 'bold 34px ui-monospace, monospace';
+        g.fillStyle = '#1f1810';
+        g.textAlign = 'right';
+        g.fillText(rows[i].value, 482, y);
+        g.textAlign = 'left';
       }
     }
     var t = new THREE.CanvasTexture(c);
@@ -192,9 +198,9 @@
     scene.fog = new THREE.Fog(new THREE.Color('#0b0e18'), 11, 30);
 
     // light: a dim base so nothing is black, then real sources
-    scene.add(new THREE.HemisphereLight(0x9fb4dd, 0x3a2a1a, 0.72));
-    scene.add(new THREE.AmbientLight(0xffe9cc, 0.14));
-    var win = new THREE.DirectionalLight(0xffd8a0, 1.35);
+    scene.add(new THREE.HemisphereLight(0x9fb4dd, 0x3a2a1a, 0.34));
+    scene.add(new THREE.AmbientLight(0xffe9cc, 0.07));
+    var win = new THREE.DirectionalLight(0xffd8a0, 1.85);
     win.position.set(-2.5, 3.4, room.d * 0.55);
     win.target.position.set(room.w * 0.55, 0, room.d * 0.55);
     win.castShadow = true;
@@ -207,7 +213,7 @@
 
     var ceilLights = [];
     for (var lz = 1.7; lz < room.d - 1.1; lz += 2.6) {
-      var spot = new THREE.SpotLight(0xfff0cf, 3.0, 11, 1.06, 0.6, 1.2);
+      var spot = new THREE.SpotLight(0xfff0cf, 4.4, 9.5, 1.02, 0.72, 1.4);
       spot.position.set(room.w / 2, room.h - 0.12, lz);
       spot.target.position.set(room.w / 2, 0, lz);
       if (ceilLights.length === 0) {
@@ -236,7 +242,10 @@
     var back = solid(bx(room.w, room.h, 0.12, '#2a2f4a')); back.position.set(room.w / 2, room.h / 2, 0); scene.add(back);
     var left = solid(bx(0.12, room.h, room.d, '#343a5e')); left.position.set(0, room.h / 2, room.d / 2); scene.add(left);
     var right = solid(bx(0.12, room.h, room.d, '#343a5e')); right.position.set(room.w, room.h / 2, room.d / 2); scene.add(right);
-    var ceil = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#3b4368'));
+    // the underside of the ceiling faces down, so a lit material would go black
+    // up there. It is a plain lit surface on purpose, with the fittings below it.
+    var ceil = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#a9a08c') }));
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set(room.w / 2, room.h, room.d / 2);
     scene.add(ceil);
@@ -313,7 +322,7 @@
         hair.position.set(d.x, 1.47, cz - (d.side ? 0.02 : -0.02));
         scene.add(torso, head, hair);
         var tag = makeTag(p.role, p.state);
-        tag.position.set(d.x, 1.74, cz);
+        tag.position.set(d.x, 0.99, cz + (d.side ? -0.16 : 0.16));
         scene.add(tag);
       }
     });
@@ -348,11 +357,11 @@
     }
 
     room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (pr) {
-      var bd = solid(bx(pr.w, 1.5, 0.05, '#8a7f6a'));
-      bd.position.set(pr.x, 1.72, pr.z); bd.rotation.y = Math.PI; scene.add(bd);
-      var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.95, 1.40),
+      var bd = solid(bx(pr.w, 1.62, 0.05, '#8a7f6a'));
+      bd.position.set(pr.x, 1.95, pr.z); bd.rotation.y = Math.PI; scene.add(bd);
+      var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.95, 1.52),
         new THREE.MeshBasicMaterial({ map: boardTexture(room.board) }));
-      face.position.set(pr.x, 1.72, pr.z + 0.035);
+      face.position.set(pr.x, 1.95, pr.z + 0.035);
       scene.add(face);
     });
 
@@ -374,7 +383,7 @@
     g.fillText(state, 12, 52);
     var tex = new THREE.CanvasTexture(c);
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sp.scale.set(1.5, 0.38, 1);
+    sp.scale.set(0.98, 0.25, 1);
     return sp;
   }
 
