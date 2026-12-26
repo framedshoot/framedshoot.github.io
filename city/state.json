@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T16:32:43+05:45",
- "generated_at_utc": "2026-12-26T10:47:43+00:00",
+ "generated_at": "2026-12-26T16:42:46+05:45",
+ "generated_at_utc": "2026-12-26T10:57:46+00:00",
  "totals": {
   "workers": 25,
   "working": 20,
@@ -157,7 +157,7 @@
    "role": "Tech channel daily",
    "company": "production",
    "state": "working",
-   "wakes": 4,
+   "wakes": 1,
    "expires": null
   },
   {
