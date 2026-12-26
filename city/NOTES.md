@@ -69,3 +69,10 @@ Sitting (same run, second step, walk first): he can take a chair in the top-floo
 - The mockups show: building name + back (top left), numbered floor strip 1-7 with 3 current (left), live workers (top right), controls with the view toggle (right), both foldable, worker card with the order + Copy on the worker, arrival as a dotted path from the lift.
 - Finding to settle: in portrait the isometric room only fills the middle third of the screen (wide room, tall viewport, fit-to-width). Recommend scaling up and cropping at the sides on phones rather than showing a whole office nobody can read.
 - Still open from earlier: the HUD waiting pill must NAME the building (same words as the map label) and must not appear when nothing waits; two zeros say different things.
+
+## 19:00 - mobile is 2D only; landscape attempted and reverted
+- room.html no longer script-tags three.js. CITY_CAN_3D(): a touch-first screen under 820pt is a phone -> never offered 3D; anything else must return a WebGL context. CITY_LOAD_3D() injects vendor/three.min.js then room-3d.js on the First person click. Verified: 360x800 touch never requests three.js and hides the tab; 1280x800 loads both.
+- Phone cost of the 2D room: ~30 KB (room-2d 15 + room-data 5 + state 6 + gate 4), one canvas paint, no loop. The 3D page was 705 KB including 654 KB of three.js.
+- First person portrait: lens 57 deg, pitch -0.19, camera z = d - 0.85; workers panel folds to a pill under 520 px.
+- LANDSCAPE (reverted, not deployed): removed the far box ring, added grass plane + river band + bank + instanced tree clumps, shrank the ground slab from W+50 to W+10 so the landscape can show. Measured draw calls went 55 -> 83 and triangles 40k -> 76k with only five new meshes, so the cost is unexplained. DO NOT ship until the number is explained. Note: the river is outside the default camera and does not read.
+- Bridge / home side (main): two banks, work city one side, small repeated houses the other, one bridge, commuters that are the same people as the desks, crossing slowly. Same piece of work as the landscape.
