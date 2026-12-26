@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T23:24:52+05:45",
- "generated_at_utc": "2026-12-26T17:39:52+00:00",
+ "generated_at": "2026-12-26T23:29:03+05:45",
+ "generated_at_utc": "2026-12-26T17:44:03+00:00",
  "totals": {
   "workers": 24,
   "working": 20,
@@ -14,8 +14,8 @@
    "id": "head",
    "name": "Head Office",
    "purpose": "Direction, platform and the founder's room",
-   "workers": 5,
-   "working": 3,
+   "workers": 2,
+   "working": 0,
    "waiting": 0,
    "idle": 2,
    "blocked": 0
@@ -34,8 +34,8 @@
    "id": "production",
    "name": "Production",
    "purpose": "Makes the films",
-   "workers": 5,
-   "working": 5,
+   "workers": 9,
+   "working": 9,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -74,8 +74,8 @@
    "id": "testing",
    "name": "Testing",
    "purpose": "Quality gates and review",
-   "workers": 1,
-   "working": 1,
+   "workers": 0,
+   "working": 0,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 7,
-   "working": 7,
+   "workers": 4,
+   "working": 4,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -94,8 +94,8 @@
    "id": "sales",
    "name": "Sales",
    "purpose": "Outreach and revenue",
-   "workers": 1,
-   "working": 1,
+   "workers": 2,
+   "working": 2,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -104,8 +104,8 @@
    "id": "analysis",
    "name": "Analysis",
    "purpose": "Watches the city and decides what to improve",
-   "workers": 1,
-   "working": 0,
+   "workers": 3,
+   "working": 2,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -129,30 +129,6 @@
    "expires": null
   },
   {
-   "id": "w8d444a",
-   "role": "Desk",
-   "company": "head",
-   "state": "working",
-   "wakes": 1,
-   "expires": "2026-12-27T08:02:48Z"
-  },
-  {
-   "id": "wb95c07",
-   "role": "Desk",
-   "company": "head",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:04:53Z"
-  },
-  {
-   "id": "wfc505c",
-   "role": "Desk",
-   "company": "head",
-   "state": "working",
-   "wakes": 3,
-   "expires": null
-  },
-  {
    "id": "w06c49c",
    "role": "Tech channel daily",
    "company": "production",
@@ -169,12 +145,36 @@
    "expires": null
   },
   {
+   "id": "w392cd6",
+   "role": "Camera desk",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:01:01Z"
+  },
+  {
+   "id": "w3a09f3",
+   "role": "Lighting",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:00:11Z"
+  },
+  {
    "id": "w4512a6",
    "role": "Docs daily film",
    "company": "production",
    "state": "working",
    "wakes": 1,
    "expires": null
+  },
+  {
+   "id": "w5bb7a0",
+   "role": "Architecture",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:00:10Z"
   },
   {
    "id": "wa3c6b8",
@@ -185,8 +185,16 @@
    "expires": null
   },
   {
+   "id": "wb95c07",
+   "role": "Design desk",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:04:53Z"
+  },
+  {
    "id": "wde8306",
-   "role": "Production desk",
+   "role": "Rooms and tablet",
    "company": "production",
    "state": "working",
    "wakes": 0,
@@ -225,40 +233,16 @@
    "expires": "2026-12-27T07:52:41Z"
   },
   {
-   "id": "w69109e",
-   "role": "QA desk",
-   "company": "testing",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:04:58Z"
-  },
-  {
    "id": "w010423",
-   "role": "Infra desk",
+   "role": "Performance",
    "company": "infra",
    "state": "working",
    "wakes": 0,
    "expires": "2026-12-27T15:00:47Z"
   },
   {
-   "id": "w392cd6",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:01:01Z"
-  },
-  {
-   "id": "w3a09f3",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:00:11Z"
-  },
-  {
    "id": "w4ef21d",
-   "role": "Infra desk",
+   "role": "Access review",
    "company": "infra",
    "state": "working",
    "wakes": 1,
@@ -266,19 +250,11 @@
   },
   {
    "id": "w50292d",
-   "role": "Infra desk",
+   "role": "Load time",
    "company": "infra",
    "state": "working",
    "wakes": 0,
    "expires": "2026-12-27T15:00:47Z"
-  },
-  {
-   "id": "w5bb7a0",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:00:10Z"
   },
   {
    "id": "we222d3",
@@ -287,6 +263,14 @@
    "state": "working",
    "wakes": 0,
    "expires": null
+  },
+  {
+   "id": "w69109e",
+   "role": "Product test",
+   "company": "sales",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:04:58Z"
   },
   {
    "id": "w823887",
@@ -302,6 +286,22 @@
    "company": "analysis",
    "state": "idle",
    "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "w8d444a",
+   "role": "City analysis",
+   "company": "analysis",
+   "state": "working",
+   "wakes": 1,
+   "expires": "2026-12-27T08:02:48Z"
+  },
+  {
+   "id": "wfc505c",
+   "role": "Channel metrics",
+   "company": "analysis",
+   "state": "working",
+   "wakes": 3,
    "expires": null
   }
  ],

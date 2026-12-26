@@ -68,6 +68,20 @@ ROLE_TABLE = {
     "instinct-to-instinct": ("head", "Peer channel"),
     "agent mail notification manager": ("head", "Mail desk"),
     "proactive value creation": ("analysis", "Proactive desk"),
+    # by name, not by keyword: the keyword rules put several of these in the wrong
+    # company (a design desk in infra because its brief mentions "app"), and a city
+    # whose floors lie about who works where is worse than a small city
+    "website security and access": ("infra", "Access review"),
+    "dropshipping: winning product": ("sales", "Product test"),
+    "city experience and design": ("production", "Design desk"),
+    "city camera and presets": ("production", "Camera desk"),
+    "city load time": ("infra", "Load time"),
+    "city performance budget": ("infra", "Performance"),
+    "city lighting module": ("production", "Lighting"),
+    "city architecture module": ("production", "Architecture"),
+    "city rooms and tablet": ("production", "Rooms and tablet"),
+    "channel metrics desk": ("analysis", "Channel metrics"),
+    "city analysis desk": ("analysis", "City analysis"),
 }
 
 # Fallback for agents hired after this file was written: keyword -> company.
