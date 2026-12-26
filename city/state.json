@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T13:57:37+05:45",
- "generated_at_utc": "2026-12-26T08:12:37+00:00",
+ "generated_at": "2026-12-26T14:10:36+05:45",
+ "generated_at_utc": "2026-12-26T08:25:36+00:00",
  "totals": {
-  "workers": 25,
-  "working": 20,
+  "workers": 26,
+  "working": 21,
   "waiting": 1,
   "idle": 4,
   "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 3,
-   "working": 3,
+   "workers": 4,
+   "working": 4,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -165,7 +165,7 @@
    "role": "Look test",
    "company": "production",
    "state": "working",
-   "wakes": 1,
+   "wakes": 0,
    "expires": null
   },
   {
@@ -173,7 +173,7 @@
    "role": "Docs daily film",
    "company": "production",
    "state": "working",
-   "wakes": 1,
+   "wakes": 2,
    "expires": null
   },
   {
@@ -275,6 +275,14 @@
   {
    "id": "we222d3",
    "role": "App build line",
+   "company": "infra",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "wee6ee5",
+   "role": "Infra desk",
    "company": "infra",
    "state": "working",
    "wakes": 1,
