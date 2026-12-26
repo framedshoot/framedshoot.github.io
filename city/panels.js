@@ -742,6 +742,8 @@
         wireCopy(out);
       });
     });
+    // the gate's own card does both jobs; it mounts itself here and is idempotent
+    if (window.FrameGate && window.FrameGate.mountSettingsCard) window.FrameGate.mountSettingsCard();
   }
 
   function setSection(name) {
