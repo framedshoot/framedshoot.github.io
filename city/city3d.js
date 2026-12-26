@@ -18,7 +18,7 @@
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
   renderer.setClearColor(new THREE.Color(PAL.cream), 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   var scene = new THREE.Scene();
@@ -26,10 +26,14 @@
 
   var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8a8, 0.95));
-  var sun = new THREE.DirectionalLight(0xfff3dc, 1.22);
-  sun.position.set(-14, 26, 10);
-  sun.castShadow = true;
+  var COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  // shadowed faces need somewhere darker to fall to, or everything reads as the
+  // same flat cream. Deep ground bounce, brighter sun, and on a phone the sun
+  // stays while the shadow map goes: a lit scene without shadows beats a flat one.
+  scene.add(new THREE.HemisphereLight(0xfff6e4, 0xb0956c, 0.82));
+  var sun = new THREE.DirectionalLight(0xfff1d4, 1.42);
+  sun.position.set(-14, 30, 10);
+  sun.castShadow = !COARSE;
   sun.shadow.mapSize.set(1024, 1024);
   var sc = sun.shadow.camera;
   sc.left = -W * 0.9; sc.right = W * 0.9; sc.top = H * 0.9; sc.bottom = -H * 0.9;
@@ -47,7 +51,7 @@
 
   // the ground runs on well past the block, so at 1x you never see where it ends
   var slab = new THREE.Mesh(
-    new THREE.BoxGeometry(W + 50, 0.34, H + 50),
+    new THREE.BoxGeometry(W + 8, 0.34, H + 8),
     new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.plate) })
   );
   slab.position.set(W / 2, -0.17, H / 2);
@@ -55,6 +59,15 @@
   plate.add(slab);
 
   // no paler apron round the block: the roads and the plots say where the city is
+
+  // ---------------------------------------------------------------- land test
+  // One rule for everything that gets placed: cars, trees, houses, scatter.
+  // Nothing may be placed in the water. When the river bends, this is the only
+  // function that has to learn the new shape - the placements keep calling it.
+  var RIVER_X0 = W + 3.2, RIVER_X1 = W + 9.9, RIVER_MARGIN = 0.8;
+  function inWater(x, z) {
+    return x > RIVER_X0 - RIVER_MARGIN && x < RIVER_X1 + RIVER_MARGIN;
+  }
 
   var roadMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.road) });
   var plotMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.plot) });
@@ -86,16 +99,154 @@
     for (gz = -OUT; gz < H + OUT; gz += (PLOT + ROAD)) {
       if (!(gz > -MARGIN && gz < H + MARGIN)) zs.push(gz);
     }
+    // roads stop at the near bank. A river is one band, not a grid of tiles:
+    // letting the street grid run over the water is what made it read as canals
+    var bankX = W + 3.2;
+    xs = xs.filter(function (x) { return x < bankX; });
     var geoX = new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT);
-    var geoZ = new THREE.BoxGeometry(W + 2 * OUT, 0.02, ROAD);
+    var geoZ = new THREE.BoxGeometry(bankX + OUT, 0.02, ROAD);
     var imX = new THREE.InstancedMesh(geoX, roadMat, xs.length);
     var imZ = new THREE.InstancedMesh(geoZ, roadMat, zs.length);
     var m = new THREE.Matrix4();
     xs.forEach(function (x, i) { m.makeTranslation(x, 0.02, H / 2); imX.setMatrixAt(i, m); });
-    zs.forEach(function (z, i) { m.makeTranslation(W / 2, 0.02, z); imZ.setMatrixAt(i, m); });
+    zs.forEach(function (z, i) { m.makeTranslation((bankX - OUT) / 2, 0.02, z); imZ.setMatrixAt(i, m); });
     imX.instanceMatrix.needsUpdate = true; imZ.instanceMatrix.needsUpdate = true;
     plate.add(imX, imZ);
   })();
+
+  // Two banks: the work city on this side, houses across the water, one bridge.
+  // The far ring of identical boxes is gone - it cost a draw call and made the
+  // city look like a spreadsheet. Landscape instead: grass, river, houses, trees.
+  (function landscape() {
+    var gseed = 7, grnd = function () { gseed = (gseed * 1103515245 + 12345) % 2147483648; return gseed / 2147483648; };
+    var bz = H * 0.5;                           // the bridge, and the middle of the river
+    var RX0 = RIVER_X0, RX1 = RIVER_X1;           // the water: wide enough to read, not a sea
+    var FARM = W + 12.4;                        // the far bank, close enough to stay in frame
+
+    // the ground ends just past the map instead of running 180 units into flat
+    // green: on a phone that sprawl was filling a third of the screen with nothing
+    var grass = new THREE.Mesh(new THREE.PlaneGeometry(360, 360),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#6f7f57') }));
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(W / 2, -0.06, H / 2);
+    grass.receiveShadow = true;
+    scene.add(grass);
+
+    var water = new THREE.Mesh(new THREE.PlaneGeometry(RX1 - RX0, 360),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#48798a') }));
+    water.rotation.x = -Math.PI / 2;
+    water.position.set((RX0 + RX1) / 2, -0.05, H / 2);
+    scene.add(water);
+    [RX0, RX1].forEach(function (bx) {
+      var bank = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 360),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color('#8b9770') }));
+      bank.rotation.x = -Math.PI / 2;
+      bank.position.set(bx, -0.055, H / 2);
+      scene.add(bank);
+    });
+
+    // a hamlet of small repeated houses on the far bank, gathered by the bridge
+    // rather than scattered over the whole bank: the far side has to read as a
+    // place the workers come from, and a place needs a shape
+    var houses = [];
+    for (var i = 0; i < 27; i++) {
+      var hrow = Math.floor(i / 9), hcol = i % 9;
+      houses.push({
+        x: FARM + 1.4 + hrow * 2.3,
+        z: bz - 9.6 + hcol * 2.4 + (hrow % 2 ? 1.1 : 0),
+        w: 0.95 + grnd() * 0.5,
+        h: 0.55 + grnd() * 0.35
+      });
+    }
+    var hm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#c9b9a2') }), houses.length);
+    var rm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.78, 0.42, 4),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#8d5a44') }), houses.length);
+    var m3 = new THREE.Matrix4(), q3 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+    houses.forEach(function (h, k) {
+      p3.set(h.x, h.h / 2, h.z); s3.set(h.w, h.h, h.w);
+      m3.compose(p3, q3, s3); hm.setMatrixAt(k, m3);
+      p3.set(h.x, h.h + 0.19, h.z); s3.set(h.w, 1, h.w);
+      m3.compose(p3, q3, s3); rm.setMatrixAt(k, m3);
+    });
+    hm.instanceMatrix.needsUpdate = true; rm.instanceMatrix.needsUpdate = true;
+    var HWALL = ['#e6d8bd', '#dcc9a8', '#efe4cd', '#d3c0a0'];
+    var hc = new THREE.Color();
+    houses.forEach(function (h2, k2) { hm.setColorAt(k2, hc.set(HWALL[k2 % HWALL.length])); });
+    if (hm.instanceColor) hm.instanceColor.needsUpdate = true;
+    plate.add(hm); plate.add(rm);
+    var lane = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 1.0),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#a89a80') }));
+    lane.rotation.x = -Math.PI / 2;
+    lane.position.set(FARM + 3.6, 0.012, bz);
+    lane.receiveShadow = true;
+    plate.add(lane);
+
+    // trees on the far bank and along the water
+    var spots = [];
+    for (var t = 0; t < 260; t++) {
+      var x = -30 + grnd() * (FARM + 30), z = -30 + grnd() * (H + 60);
+      var inCity = x > -2 && x < W + 2 && z > -2 && z < H + 2;
+      if (inCity || inWater(x, z)) continue;
+      if (grnd() < 0.5) continue;
+      spots.push({ x: x, z: z, s: 0.6 + grnd() * 0.8 });
+    }
+    if (spots.length) {
+      var trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.45, 5),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color('#6b533a') }), spots.length);
+      var crown = new THREE.InstancedMesh(new THREE.ConeGeometry(0.40, 1.05, 6),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color('#5d7346') }), spots.length);
+      var m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p4 = new THREE.Vector3(), s4 = new THREE.Vector3();
+      spots.forEach(function (tr, k2) {
+        p4.set(tr.x, 0.22 * tr.s, tr.z); s4.set(tr.s, tr.s, tr.s);
+        m4.compose(p4, q4, s4); trunk.setMatrixAt(k2, m4);
+        p4.set(tr.x, 0.88 * tr.s, tr.z);
+        m4.compose(p4, q4, s4); crown.setMatrixAt(k2, m4);
+      });
+      trunk.instanceMatrix.needsUpdate = true; crown.instanceMatrix.needsUpdate = true;
+      plate.add(trunk); plate.add(crown);
+    }
+
+    // one bridge, and the people on it are the ones who finished
+
+    var deck = new THREE.Mesh(new THREE.BoxGeometry(RX1 - RX0 + 6, 0.18, 1.5),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#b9a583') }));
+    deck.position.set((RX0 + RX1) / 2, 0.42, bz);
+    deck.castShadow = true; deck.receiveShadow = true;
+    plate.add(deck);
+    [0.62, -0.62].forEach(function (off) {
+      var rail = new THREE.Mesh(new THREE.BoxGeometry(RX1 - RX0 + 6, 0.06, 0.08),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color('#8a7a5e') }));
+      rail.position.set((RX0 + RX1) / 2, 0.74, bz + off);
+      plate.add(rail);
+    });
+    // the people on the bridge are the same kind of figure as the ones in the
+    // city: a body and a head, not a domino. Two instanced meshes, five walkers.
+    var NW = 5, wp = [];
+    for (var wI = 0; wI < NW; wI++) wp.push({ x: RX0 + 1.2 + wI * 1.5, z: bz + (wI % 2 ? 0.28 : -0.28) });
+    var walkers = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.34, 6),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#2f3550') }), NW);
+    var wheads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.10, 8, 6),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#e0ad84') }), NW);
+    var m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), p5 = new THREE.Vector3(), s5 = new THREE.Vector3(1, 1, 1);
+    wp.forEach(function (w2, i2) {
+      p5.set(w2.x, 0.79, w2.z); m5.compose(p5, q5, s5); walkers.setMatrixAt(i2, m5);
+      p5.set(w2.x, 1.02, w2.z); m5.compose(p5, q5, s5); wheads.setMatrixAt(i2, m5);
+    });
+    walkers.instanceMatrix.needsUpdate = true; wheads.instanceMatrix.needsUpdate = true;
+    plate.add(walkers); plate.add(wheads);
+
+    // the camera has to frame the water and the far bank, or none of it reads
+    // a house is a box, not a point: give the fit its own half-width, or the
+    // outermost roofs sit on the frame edge and get clipped
+    window.__landmarks = { RX0: RX0, RX1: RX1, FARM: FARM, bz: bz };
+    window.__walkers = walkers;
+    window.__cityFarFit = [[RX0, 0, bz], [RX1, 0, bz], [FARM + 7.4, 0, bz],
+      [RX1, 0, bz - 11.8], [RX1, 0, bz + 11.8], [FARM + 7.4, 0, bz - 11.8], [FARM + 7.4, 0, bz + 11.8]];
+  })();
+  // (the street grid is built once, above; a second copy here was drawing
+  // every road twice and crossing the water with a lattice of them)
+
 
   // and low neighbour blocks on the far side of those streets: one unit box,
   // scaled per instance, so the whole outer ring is a single draw call
@@ -107,6 +258,7 @@
       for (var bj = -6; bj < ROWS + 6; bj++) {
         var cx = bi * (PLOT + ROAD) + PLOT / 2, cz = bj * (PLOT + ROAD) + PLOT / 2;
         if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
+        if (cx > W + 3.2) continue;        // the far bank is the hamlet's, not more city
         var nring = Math.max(Math.abs(bi < 0 ? bi : (bi >= COLS ? bi - COLS + 1 : 0)),
                              Math.abs(bj < 0 ? bj : (bj >= ROWS ? bj - ROWS + 1 : 0)));
         if (nring <= 2) continue;
@@ -125,7 +277,29 @@
       im.setMatrixAt(i, m);
     });
     im.instanceMatrix.needsUpdate = true;
+    // a wall palette, per instance: one material, one draw call, but the eye can
+    // tell one house from the next instead of a wall of one cream
+    var WALLS = ['#e9dcc0', '#d8bf96', '#c8b18b', '#e3caa6', '#d2c3a6', '#dfd0b0'];
+    var ROOFS = ['#a9613f', '#8f6a4a', '#7d6a5a', '#b0714a'];
+    var col = new THREE.Color();
+    spots.forEach(function (b, i) { im.setColorAt(i, col.set(WALLS[i % WALLS.length])); });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
     plate.add(im);
+    // roofs in their own family: a box is only a house once it has a roof that
+    // is not the colour of its wall. One instanced mesh, so one more draw call.
+    var rmat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    var rim = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rmat, spots.length);
+    rim.castShadow = true; rim.receiveShadow = true;
+    spots.forEach(function (b, i) {
+      pv.set(b.x, b.h + 0.09, b.z);
+      sv.set(b.w * 1.02, 0.18, b.w * (0.7 + b.d) * 1.02);
+      m.compose(pv, q, sv);
+      rim.setMatrixAt(i, m);
+      rim.setColorAt(i, col.set(ROOFS[i % ROOFS.length]));
+    });
+    rim.instanceMatrix.needsUpdate = true;
+    if (rim.instanceColor) rim.instanceColor.needsUpdate = true;
+    plate.add(rim);
   })();
 
   // ---------------------------------------------------------------- facades
@@ -266,8 +440,63 @@
     for (var n = 0; n < 110; n++) {
       var x = -20 + rnd() * (W + 40), z = -20 + rnd() * (H + 40);
       var inside = x > -MARGIN - 1 && x < W + MARGIN + 1 && z > -MARGIN - 1 && z < H + MARGIN + 1;
-      if (inside) continue;
+      if (inside || inWater(x, z)) continue;
       treeSpots.push({ x: x, z: z, sc: 0.5 + rnd() * 0.45 });
+    }
+  })();
+
+  // the work district's own ground: paving under the ten buildings, paths
+  // between them, planting at the edge. Everything around it had roads, verges
+  // and trees while the middle of the city was a bare beige lot.
+  (function district() {
+    if (!buildings.length) return;
+    var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    buildings.forEach(function (b) {
+      var p0 = place(b);
+      x0 = Math.min(x0, p0.x); x1 = Math.max(x1, p0.x + b.w);
+      z0 = Math.min(z0, p0.y); z1 = Math.max(z1, p0.y + b.d);
+    });
+    var pad = 1.7;
+    x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+    var pave = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.06, z1 - z0),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color('#ddd0b4') }));
+    pave.position.set((x0 + x1) / 2, 0.05, (z0 + z1) / 2);
+    pave.receiveShadow = true;
+    plate.add(pave);
+
+    // two paths crossing the plaza, so there is somewhere to walk between desks
+    var pathMat = new THREE.MeshLambertMaterial({ color: new THREE.Color('#efe6d0') });
+    var mh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 - 0.4, 0.02, 1.15), pathMat);
+    mh.position.set((x0 + x1) / 2, 0.09, (z0 + z1) / 2); mh.receiveShadow = true;
+    plate.add(mh);
+    var mv = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.02, z1 - z0 - 0.4), pathMat);
+    mv.position.set((x0 + x1) / 2, 0.09, (z0 + z1) / 2); mv.receiveShadow = true;
+    plate.add(mv);
+
+    // planting round the edge, kept clear of the buildings: one instanced mesh
+    var seeds = [], sd = 5, rnd2 = function () { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
+    for (var t = 0; t < 90 && seeds.length < 26; t++) {
+      var ex = x0 + rnd2() * (x1 - x0), ez = z0 + rnd2() * (z1 - z0);
+      var edge = Math.min(ex - x0, x1 - ex, ez - z0, z1 - ez);
+      if (edge > 1.25) continue;                       // edge planting only
+      var clash = false;
+      buildings.forEach(function (b) {
+        var p0 = place(b);
+        if (ex > p0.x - 0.8 && ex < p0.x + b.w + 0.8 && ez > p0.y - 0.8 && ez < p0.y + b.d + 0.8) clash = true;
+      });
+      if (!clash) seeds.push({ x: ex, z: ez, s: 0.45 + rnd2() * 0.35 });
+    }
+    if (seeds.length) {
+      var pm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 0.85, 6),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color('#6b7f52') }), seeds.length);
+      pm.castShadow = true; pm.receiveShadow = true;
+      var mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3();
+      seeds.forEach(function (sd2, i2) {
+        vv.set(sd2.x, 0.42 * sd2.s, sd2.z); ss.set(sd2.s, sd2.s, sd2.s);
+        mm.compose(vv, qq, ss); pm.setMatrixAt(i2, mm);
+      });
+      pm.instanceMatrix.needsUpdate = true;
+      plate.add(pm);
     }
   })();
 
@@ -349,9 +578,29 @@
   var pan = new THREE.Vector3();        // framing offset from the fit
   var az = -0.78, pol = 0.78, dist = 14;   // three-quarter view, high enough to fill the frame
 
-  var TOP_PAD = 132;                      // the header and the stat chips own this strip
-  var OVERSCAN = 0.78;                    // push past the edges: no bare corner at the top
-  var fitPts = [], fitW = 1, fitH = 1;
+  var TOP_PAD = 132;
+  var LEFT_PAD = 196;                     // the nav panel's strip, on a wide screen only
+  function leftInset() { return fitW >= 900 ? LEFT_PAD : 0; }
+  var viewX = 0, viewY = 0;               // view offset, portrait slides vertically
+  function applyView() {
+    camera.setViewOffset(fitW, fitH, Math.round(viewX - leftInset() / 2),
+      Math.round(viewY - TOP_PAD / 2), fitW, fitH);
+    camera.updateProjectionMatrix();
+  }
+  var projV = new THREE.Vector3();
+  function screenX(x, z, d) {
+    applyCamera(d);
+    camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    projV.set(x, 0.4, z).project(camera);
+    return (projV.x * 0.5 + 0.5) * fitW;
+  }                      // the header and the stat chips own this strip
+  var OVERSCAN = 1.02;                    // push past the edges: no bare corner at the top
+  var fitPts = [], fitW = 1, fitH = 1, fitBoxBuilt = false;
+  // a phone cannot hold the whole map and keep the names legible, so portrait
+  // frames the river side: the bridge and the water always in view, and the
+  // buildings near them at a size their labels can still be read at
+  var fitPtsNear = [], activePts = null;
+  (window.__cityFarFit || []).forEach(function (p2) { fitPts.push(new THREE.Vector3(p2[0], p2[1], p2[2])); });
   function buildFitBox() {
     // sample the plate's edge and the top of every building: we measure what is
     // actually on screen, so the block fills the frame instead of floating in it
@@ -367,6 +616,12 @@
       var p0 = place(b);
       fitPts.push(new THREE.Vector3(p0.x + b.w / 2, px(b.h), p0.y + b.d / 2));
     });
+    // the river side only: the water, the bridge, the hamlet, and the two or three
+    // rows of buildings that sit nearest the water. Any wider and the fill rule
+    // crops the bridge straight back out again.
+    fitPtsNear = fitPts.filter(function (c) {
+      return c.x >= W * 0.72 && c.z > H * 0.5 - 17 && c.z < H * 0.5 + 17;
+    });
   }
   // vertical extent of what is on screen, in stage pixels, from distance d
   var fp = new THREE.Vector3();
@@ -375,7 +630,7 @@
     camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     var winy0 = 1e9, winy1 = -1e9;
-    fitPts.forEach(function (c) {
+    (activePts || fitPts).forEach(function (c) {
       fp.copy(c).project(camera);
       var x = (fp.x * 0.5 + 0.5) * fitW, y = (-fp.y * 0.5 + 0.5) * fitH;
       if (x < minx) minx = x; if (x > maxx) maxx = x;
@@ -385,16 +640,13 @@
     // only what is actually on screen counts: a tower off the right edge must not
     // make the frame look fuller than it is
     if (winy0 > winy1) { winy0 = miny; winy1 = maxy; }
-    return { w: maxx - minx, h: winy1 - winy0, cy: (winy0 + winy1) / 2 };
+    return { w: maxx - minx, h: winy1 - winy0, cy: (winy0 + winy1) / 2, top: winy0 };
   }
   var MIN_D = 2.5;                       // one desk and the person at it
   var maxD = 0;
   function maxDistance() {
     if (maxD) return maxD;
     // far enough out that the whole block is inside the frame
-    var px = pan.x, pz = pan.z;
-    pan.set(0, 0, 0);
-    // the fit rule, not the cover rule: every corner of the block inside the frame
     var band = Math.max(80, fitH - TOP_PAD);
     var d = fitDistance(), k, f, r;
     for (k = 0; k < 4; k++) {
@@ -403,7 +655,6 @@
       if (Math.abs(r - 1) < 0.02) break;
       d = Math.min(400, d * r);
     }
-    pan.set(px, 0, pz);
     maxD = d;
     return d;
   }
@@ -411,17 +662,28 @@
   function fitDistance() {
     pan.set(0, 0, 0);                    // measure from a clean frame every time
     var band = Math.max(80, fitH - TOP_PAD);
-    var cover = fitW / fitH < 0.95;      // tall phone viewport: fill it, no bare corner
+    // the side panel owns a strip of the viewport: frame against what is left of it,
+    // or the river and the far bank land underneath the panel and never get seen
+    var leftPad = leftInset();
+    var bandW = Math.max(140, fitW - leftPad);
+    // portrait fills the frame instead of containing everything: on a phone the
+    // whole map is a speck, so it frames the river side and the bridge stays in view
+    var cover = fitW / fitH < 0.95;
+    activePts = null;
     // walk the distance until what is on screen is exactly the size we want
     // two fixed-point steps: size scales as 1/distance, so the correction is exact
     var d = 30, k, f, r;
-    for (k = 0; k < 3; k++) {
+    for (k = 0; k < 4; k++) {
       f = onScreen(d);
-      r = cover ? Math.min(f.w / fitW, f.h / band) * OVERSCAN : Math.max(f.w / fitW, f.h / band) * 0.92;
-      window.__trace = (window.__trace || []).concat([[Math.round(d * 100) / 100, Math.round(r * 1000) / 1000, Math.round(f.w), Math.round(f.h), band]]);
+      // portrait contains the whole two-bank map: filling a tall frame with a wide
+      // map is only possible by cropping away one of the banks, so it contains and
+      // the leftover band is dealt with separately, by the view offset
+      r = cover ? Math.max(f.w / bandW, f.h / band) * 0.98 : Math.max(f.w / bandW, f.h / band) * 1.04;
+      window.__trace = (window.__trace || []).concat([[Math.round(d * 100) / 100, Math.round(r * 1000) / 1000, Math.round(f.w), Math.round(f.h), band, bandW]]);
       if (Math.abs(r - 1) < 0.005) break;
       d = Math.max(3, Math.min(400, d * r));
     }
+    activePts = null;
     pan.set(0, 0, 0);
     return d;
   }
@@ -431,19 +693,31 @@
     var r = canvas.parentElement.getBoundingClientRect();
     var w = Math.max(1, r.width), h = Math.max(1, r.height);
     fitW = w; fitH = h; stageW = w; stageH = h; lastKey = '';
-    if (!fitPts.length) buildFitBox();
+    // the far-bank points are already in fitPts, so length is not the test:
+    // without this flag the box was never built and the frame fitted three
+    // points on one line, which is why the map never fitted its own edges
+    if (!fitBoxBuilt) { buildFitBox(); fitBoxBuilt = true; }
     // a phone pays for every one of these pixels; 1.5 is invisible and much cheaper
     var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
     renderer.setSize(w, h, false);
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     camera.aspect = w / h;
-    camera.setViewOffset(w, h, 0, Math.round(-TOP_PAD / 2), w, h);
+    viewX = 0; viewY = 0;
+    applyView();
     camera.updateProjectionMatrix();
     maxD = 0;
+    // a phone turns the map a quarter turn: the river runs across the frame with
+    // the city in front of it and the hamlet beyond, instead of a diagonal that
+    // no portrait frame can hold. A wide screen keeps the three-quarter view.
+    // a lower pitch flattens the ground and makes the frame emptier, not fuller:
+    // portrait keeps the three-quarter height and fills vertically instead
+    if (!window.__moved) { az = (w / h < 0.95) ? -0.12 : -0.78; pol = 0.78; }
     var px = pan.x, pz = pan.z;
     var fitD = fitDistance();
     if (!window.__moved) { dist = fitD; pan.set(0, 0, 0); }
+
+
     else {
       pan.set(px, 0, pz);                 // a resize keeps where he dragged to
       dist = Math.min(Math.max(dist, MIN_D), maxDistance());
@@ -668,10 +942,11 @@
   scene.add(peopleGroup);
   var PIP = { working: '#4f8a52', waiting: '#d99a1f', blocked: '#c0392b', idle: '#9a8264' };
   // a figure you can read as a person at city distance: legs, torso, arms, head
-  var torsoGeo = new THREE.CylinderGeometry(0.095, 0.125, 0.27, 6);
-  var headGeo = new THREE.SphereGeometry(0.088, 10, 8);
-  var legGeo = new THREE.BoxGeometry(0.055, 0.24, 0.06);
-  var armGeo = new THREE.BoxGeometry(0.045, 0.21, 0.05);
+  var FS = 1.3;                          // read as a person at city distance, not a speck
+  var torsoGeo = new THREE.CylinderGeometry(0.095 * FS, 0.125 * FS, 0.27 * FS, 6);
+  var headGeo = new THREE.SphereGeometry(0.088 * FS, 10, 8);
+  var legGeo = new THREE.BoxGeometry(0.055 * FS, 0.24 * FS, 0.06 * FS);
+  var armGeo = new THREE.BoxGeometry(0.045 * FS, 0.21 * FS, 0.05 * FS);
   var pipGeo = new THREE.SphereGeometry(0.052, 8, 6);
   var headMat = new THREE.MeshLambertMaterial({ color: 0xe9b78d });
   var legMat = new THREE.MeshLambertMaterial({ color: 0x3d342c });
@@ -728,10 +1003,10 @@
     }
 
     // head and legs are the same colour for everyone
-    inst(headGeo, headMat, spots, function (s, v) { v.set(s.x, 0.60, s.z); });
+    inst(headGeo, headMat, spots, function (s, v) { v.set(s.x, 0.60 * FS, s.z); });
     var legs = [];
     spots.forEach(function (s) { legs.push({ x: s.x - 0.052, z: s.z }); legs.push({ x: s.x + 0.052, z: s.z }); });
-    inst(legGeo, legMat, legs, function (l, v) { v.set(l.x, 0.12, l.z); });
+    inst(legGeo, legMat, legs, function (l, v) { v.set(l.x, 0.12 * FS, l.z); });
 
     // torso and arms take the company colour, so one pair of meshes per company
     var comps = {};
@@ -739,7 +1014,7 @@
     Object.keys(comps).forEach(function (id) {
       var list = comps[id];
       var mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(accent[id] || '#8a7357') });
-      inst(torsoGeo, mat, list, function (s, v) { v.set(s.x, 0.375, s.z); });
+      inst(torsoGeo, mat, list, function (s, v) { v.set(s.x, 0.375 * FS, s.z); });
       var arms = [];
       list.forEach(function (s) { arms.push({ x: s.x - 0.132, z: s.z }); arms.push({ x: s.x + 0.132, z: s.z }); });
       inst(armGeo, mat, arms, function (a, v) { v.set(a.x, 0.365, a.z); });
@@ -786,10 +1061,11 @@
     var S = 0.25, i, j, k;
     var carsByRank = {}, housesByRank = {};
     function addCar(rank, x, z, rot) {
-      if (nearBuilding(x, z)) return;
+      if (nearBuilding(x, z) || inWater(x, z)) return;
       (carsByRank[rank] = carsByRank[rank] || []).push({ x: x, z: z, r: rot });
     }
     function addHouse(rank, x, z, rot) {
+      if (inWater(x, z)) return;
       (housesByRank[rank] = housesByRank[rank] || []).push({ x: x, z: z, r: rot });
     }
 
@@ -897,6 +1173,20 @@
     return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
       fps: Q.fps, level: Q.level, shadows: renderer.shadowMap.enabled,
       ratio: renderer.getPixelRatio(), props: (placed.children[0] || { children: [] }).children.length };
+  };
+  // a still has to be reproducible: aim the camera by name, not by dragging
+  window.__shot = function (o) {
+    o = o || {};
+    if (o.az !== undefined) az = o.az;
+    if (o.pol !== undefined) pol = o.pol;
+    if (o.x !== undefined) target.x = o.x;
+    if (o.z !== undefined) target.z = o.z;
+    if (o.y !== undefined) target.y = o.y;
+    if (o.walkers !== undefined && window.__walkers) window.__walkers.count = o.walkers;
+    if (o.dist !== undefined) { dist = o.dist; window.__moved = true; }
+    window.__moved = true;
+    applyCamera();
+    return { x: target.x, z: target.z, dist: dist, az: az, pol: pol };
   };
   window.__limits = function () {
     return { min: MIN_D, max: maxDistance(), fit: fitDistance(), dist: dist, w: fitW, h: fitH };
