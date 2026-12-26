@@ -516,7 +516,8 @@
   var PEOPLE = [], CARS = [];
   function roadList(n, isX) { var a = [], k; for (k = 1; k < n; k++) a.push(k * PLOT + (k - 1) * ROAD + ROAD / 2); return a; }
   var RX = roadList(COLS), RY = roadList(ROWS);
-  seedCars();
+  // Vehicles removed at the user's request (2026-12-26): roads stay, traffic does not.
+  CARS = [];
   function nearestLine(v, list) {
     var best = list[0], d = 1e9;
     for (var i = 0; i < list.length; i++) { var dd = Math.abs(list[i] - v); if (dd < d) { d = dd; best = list[i]; } }
