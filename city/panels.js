@@ -705,15 +705,6 @@
     if (!body) return;
     var changed = state && state.password_changed_at ? state.password_changed_at : null;
     body.innerHTML =
-      '<div class="card"><h3>The city password</h3>' +
-      '<p class="set-p">Type the new password and the page works out the code for it. Copy the line and send it ' +
-      'to Instinct. Nothing is sent anywhere, and nothing changes until Instinct sets it.</p>' +
-      '<label class="set-lab" for="setPw">New password</label>' +
-      '<input id="setPw" class="set-in" type="password" autocomplete="new-password" autocapitalize="none" ' +
-      'spellcheck="false" placeholder="type the new password">' +
-      '<div id="setOut" class="set-out"><p class="why">Type a password to see its code.</p></div>' +
-      '<p class="why">Spaces, punctuation and capitals do not count: Jpt7Ankit and jpt7ankit are the same password.</p>' +
-      '</div>' +
       '<div class="card"><h3>Password last changed</h3>' +
       metricRow('Changed', changed ? fmtStamp(changed) : null,
         'Nothing in the state snapshot records a password change yet, so this says unavailable rather than guessing a date.') +
@@ -724,6 +715,9 @@
         'one key on the tablet that opens this city, changed the same way as the password - a line you send, ' +
         'not a button that pretends to save.') +
       '</div>';
+    // the gate's card does the password job now; mount it here, before the old
+    // input wiring below, which returns early when there is no #setPw any more
+    if (window.FrameGate && window.FrameGate.mountSettingsCard) window.FrameGate.mountSettingsCard();
     var input = document.getElementById('setPw'), out = document.getElementById('setOut');
     if (!input || !out) return;
     input.addEventListener('input', function () {
@@ -742,8 +736,6 @@
         wireCopy(out);
       });
     });
-    // the gate's own card does both jobs; it mounts itself here and is idempotent
-    if (window.FrameGate && window.FrameGate.mountSettingsCard) window.FrameGate.mountSettingsCard();
   }
 
   function setSection(name) {
