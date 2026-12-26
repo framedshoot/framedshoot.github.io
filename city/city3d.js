@@ -27,21 +27,10 @@
   var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
 
   var COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  // shadowed faces need somewhere darker to fall to, or everything reads as the
-  // same flat cream. Deep ground bounce, brighter sun, and on a phone the sun
-  // stays while the shadow map goes: a lit scene without shadows beats a flat one.
-  scene.add(new THREE.HemisphereLight(0xfff6e4, 0xb0956c, 0.82));
-  var sun = new THREE.DirectionalLight(0xfff1d4, 1.42);
-  sun.position.set(-14, 30, 10);
-  sun.castShadow = !COARSE;
-  sun.shadow.mapSize.set(1024, 1024);
-  var sc = sun.shadow.camera;
-  sc.left = -W * 0.9; sc.right = W * 0.9; sc.top = H * 0.9; sc.bottom = -H * 0.9;
-  sc.near = 1; sc.far = 90; sc.updateProjectionMatrix();
-  sun.shadow.bias = -0.0006;
-  sun.shadow.radius = 5;                 // soft edge, not a slab of grey
-  sun.target.position.set(W / 2, 0, H / 2);
-  scene.add(sun, sun.target);
+  // The light is city-light.js's now. It takes out every light it finds in the
+  // scene and puts its own sun, hemisphere and fill in their place, so nothing of
+  // mine is added here; its frame() and render() are called from the loop below.
+  var LIGHT = null;
 
   function px(v) { return v * S; }   // world px -> units (heights only)
 
@@ -1548,10 +1537,18 @@
     }
   }
 
+  // what the module scripts need: the three objects city3d owns, and the way the
+  // lighting module is handed in so the loop renders through it
+  window.CITY3D = {
+    THREE: THREE, scene: scene, camera: camera, renderer: renderer,
+    onLight: function (l) { LIGHT = l; }
+  };
+
   function loop(now) {
     applyCamera();
-    animateCrew(now || performance.now());
-    renderer.render(scene, camera);
+    var n2 = now || performance.now();
+    animateCrew(n2);
+    if (LIGHT) { LIGHT.frame(n2); LIGHT.render(); } else renderer.render(scene, camera);
     layoutLabels();
     sampleQuality(now || performance.now());
     if (PERF) perfTick(now || performance.now());

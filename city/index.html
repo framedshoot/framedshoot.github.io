@@ -125,6 +125,15 @@
   window.dispatchEvent(new Event('cityprops'));
 </script>
 <script src="panels.js?v=7"></script>
-<script src="city3d.js?v=67"></script>
+<script src="city3d.js?v=69"></script>
+<script type="module">
+  import { createCityLight } from './city-light.js';
+  try {
+    const light = createCityLight({ scene: window.CITY3D.scene, camera: window.CITY3D.camera,
+      renderer: window.CITY3D.renderer, THREE: window.THREE });
+    window.CITY_LIGHT = light;
+    window.CITY3D.onLight(light);
+  } catch (e) { console.warn('city-light: not installed', e); }
+</script>
 </body>
 </html>
