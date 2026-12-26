@@ -144,12 +144,23 @@
 
   var HEX = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z" fill="#f5d12c"/></svg>';
 
+  // Two sheets, injected separately: a page that carries the lock's CSS inline
+  // (the static lock) must still get the styles for the password sheet, which is
+  // built by this file and cannot be in the page.
   function injectCSS() {
-    if (document.getElementById('fsGateCSS') || document.getElementById('fsgCss')) return;
-    var s = document.createElement('style');
-    s.id = 'fsGateCSS';
-    s.textContent = CSS;
-    (document.head || document.documentElement).appendChild(s);
+    var head = document.head || document.documentElement;
+    if (!document.getElementById('fsgCss') && !document.getElementById('fsGateCSS')) {
+      var a = document.createElement('style');
+      a.id = 'fsGateCSS';
+      a.textContent = CSS_GATE;
+      head.appendChild(a);
+    }
+    if (!document.getElementById('fsGateSheetCSS')) {
+      var b = document.createElement('style');
+      b.id = 'fsGateSheetCSS';
+      b.textContent = CSS_SHEET;
+      head.appendChild(b);
+    }
   }
 
   function pageName() {
