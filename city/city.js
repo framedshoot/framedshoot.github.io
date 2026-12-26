@@ -174,7 +174,8 @@
     { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#37484b' },
     { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#463a5c' },
     { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.05, d:2.95, h:96, roof:'vents', body:'#4a3a3a' },
-    { id:'analysis', plot:[1,1], ox:0.22, oy:0.22, w:2.75, d:2.75, h:168, base:16, roof:'antenna', body:'#3c4763' }
+    { id:'analysis', plot:[1,1], ox:0.22, oy:0.22, w:2.75, d:2.75, h:168, base:16, roof:'antenna', body:'#3c4763' },
+    { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:112, roof:'dish', body:'#37425c' }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
