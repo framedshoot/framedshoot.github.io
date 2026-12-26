@@ -39,10 +39,16 @@
 
   var cam = { scale: 1, ox: 0, oy: 0 };
 
+  function cityTop() {
+    var t = 60;
+    for (var i = 0; i < BUILDINGS.length; i++) { var b = BUILDINGS[i]; t = Math.max(t, (b.base || 0) + b.h + 34); }
+    return t;
+  }
+
   function worldBBox() {
     // screen-space bounds of the plate plus height headroom
     var x0 = -H * TW / 2, x1 = W * TW / 2;
-    var y0 = -MAX_H, y1 = (W + H) * TH / 2;
+    var y0 = -(cityTop() + 30), y1 = (W + H) * TH / 2;
     return { x0: x0, y0: y0, x1: x1, y1: y1 };
   }
 
@@ -166,7 +172,8 @@
   var BUILDINGS = [
     { id:'head', plot:[0,0], ox:0.12, oy:0.12, w:2.85, d:2.85, h:124, roof:'tank', body:'#403c58' },
     { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#37484b' },
-    { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#463a5c' }
+    { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#463a5c' },
+    { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.05, d:2.95, h:96, roof:'vents', body:'#4a3a3a' }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
