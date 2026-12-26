@@ -31,12 +31,16 @@
   // scene and puts its own sun, hemisphere and fill in their place, so nothing of
   // mine is added here; its frame() and render() are called from the loop below.
   var LIGHT = null;
+  // the architecture module owns the town: ground, streets, river, bridge, houses,
+  // trees, cars and the ten towers. city3d keeps the crew, the labels, the picking
+  // and the camera.
+  var ARCH_ON = !!window.CITY_ARCH_ON, ARCH = null;
 
   function px(v) { return v * S; }   // world px -> units (heights only)
 
   // ---------------------------------------------------------------- ground
   var plate = new THREE.Group();
-  scene.add(plate);
+  if (!ARCH_ON) scene.add(plate);
 
   // the ground runs on well past the block, so at 1x you never see where it ends
   var slab = new THREE.Mesh(
@@ -476,7 +480,7 @@
   // between them, planting at the edge. Everything around it had roads, verges
   // and trees while the middle of the city was a bare beige lot.
   (function district() {
-    if (!buildings.length) return;
+    if (ARCH_ON || !buildings.length) return;
     var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     buildings.forEach(function (b) {
       var p0 = place(b);
@@ -528,7 +532,7 @@
   })();
 
   var pickable = [];
-  buildings.forEach(function (b) {
+  if (!ARCH_ON) buildings.forEach(function (b) {
     var p = place(b), h = px(b.h), w = b.w, d = b.d;
     var tex = windowTexture(b.body || '#cf8f45', accent[b.id]);
     tex.repeat.set(1, Math.max(1, Math.round(h / 2.2)));
@@ -580,7 +584,7 @@
   // every tree is two instanced meshes: one draw call for all the trunks and one
   // for all the crowns, instead of two per tree
   (function buildTrees() {
-    if (!treeSpots.length) return;
+    if (ARCH_ON || !treeSpots.length) return;
     var trunkGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.30, 5);
     var leafGeo = new THREE.ConeGeometry(0.22, 0.62, 7);
     var trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
@@ -882,6 +886,10 @@
     var r = canvas.getBoundingClientRect();
     ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
     ndc.y = -((clientY - r.top) / r.height) * 2 + 1;
+    if (ARCH && ARCH.pickClient) {
+      var ah = ARCH.pickClient(clientX, clientY, camera, canvas);
+      return ah ? ah.id : null;
+    }
     ray.setFromCamera(ndc, camera);
     var hits = ray.intersectObjects(pickable, false);
     return hits.length ? hits[0].object.userData.building : null;
@@ -1216,6 +1224,18 @@
     c.bob += ((c.bobWant || 0) - c.bob) * k;
   }
 
+  // the crew may only stand where the map says there is ground
+  function snapWalk(x, z) {
+    if (!ARCH || !ARCH.walk || !ARCH.walk.rects) return { x: x, z: z, y: 0 };
+    var best = null, bd = 1e9;
+    ARCH.walk.rects.forEach(function (r) {
+      var cx = Math.min(Math.max(x, r.x0), r.x1), cz = Math.min(Math.max(z, r.z0), r.z1);
+      var d = (cx - x) * (cx - x) + (cz - z) * (cz - z);
+      if (d < bd) { bd = d; best = { x: cx, z: cz, y: r.y }; }
+    });
+    return best || { x: x, z: z, y: 0 };
+  }
+
   function poseCrew(dt) {
     if (!rig) return;
     var q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -1229,6 +1249,7 @@
         var rx = c.route.ax + (c.route.bx - c.route.ax) * c.p;
         var rz = c.route.az + (c.route.bz - c.route.az) * c.p;
         c.yaw = Math.atan2((c.route.bx - c.route.ax) * c.dir, (c.route.bz - c.route.az) * c.dir);
+        if (ARCH) { var wp = snapWalk(rx, rz); rx = wp.x; rz = wp.z; c.y = wp.y; }
         c.x = rx; c.z = rz;
       }
       c.t += dt;
@@ -1338,7 +1359,7 @@
   }
   function buildProps() {
     var kit = window.CITY_PROPS;
-    if (!kit || propsBuilt) return;
+    if (ARCH_ON || !kit || propsBuilt) return;
     if (location.search.indexOf('noprops') >= 0) { propsBuilt = true; return; }
     propsBuilt = true;
     var S = 0.25, i, j, k;
@@ -1565,13 +1586,43 @@
   // lighting module is handed in so the loop renders through it
   window.CITY3D = {
     THREE: THREE, scene: scene, camera: camera, renderer: renderer,
-    onLight: function (l) { LIGHT = l; }
+    onLight: function (l) { LIGHT = l; },
+    onArch: function (a) {
+      ARCH = a;
+      (a.buildings || []).forEach(function (b) {
+        labels.push({ el: makeLabel(LABELS[b.id] || String(b.id).toUpperCase()), id: b.id,
+                      anchor: new THREE.Vector3(b.cx, b.top + 0.4, b.cz) });
+      });
+      var bd = a.townBounds ? a.townBounds() : a.bounds;
+      if (bd) {
+        fitPts.length = 0;
+        for (var k = 0; k <= 20; k++) {
+          var t = k / 20;
+          fitPts.push(new THREE.Vector3(bd.minX + (bd.maxX - bd.minX) * t, 0, bd.minZ));
+          fitPts.push(new THREE.Vector3(bd.minX + (bd.maxX - bd.minX) * t, 0, bd.maxZ));
+          fitPts.push(new THREE.Vector3(bd.minX, 0, bd.minZ + (bd.maxZ - bd.minZ) * t));
+          fitPts.push(new THREE.Vector3(bd.maxX, 0, bd.minZ + (bd.maxZ - bd.minZ) * t));
+        }
+        var mx = (bd.minX + bd.maxX) / 2, mz = (bd.minZ + bd.maxZ) / 2;
+        var hw = (bd.maxX - bd.minX) * 0.5, hd = (bd.maxZ - bd.minZ) * 0.5;
+        fitPtsNear = fitPts.filter(function (c) { return c.x >= mx - hw * 0.2 && c.z > mz - hd * 0.9 && c.z < mz + hd * 0.9; });
+        if (!fitPtsNear.length) fitPtsNear = fitPts.slice();
+        fitBoxBuilt = true;
+        target.set(mx, 1.2, mz);
+        dist = fitDistance();
+        if (window.CITY_CAM && window.CITY_CAM.home) window.CITY_CAM.home();
+      }
+    }
   };
 
   function loop(now) {
 
     var n2 = now || performance.now();
     animateCrew(n2);
+    if (ARCH) {
+      if (ARCH.ready && !ARCH.ready()) ARCH.step(1);
+      else if (ARCH.update) ARCH.update(lastFrame ? Math.min(0.1, (n2 - lastFrame) / 1000) : 0.016, camera);
+    }
     if (LIGHT) { LIGHT.frame(n2); LIGHT.render(); } else renderer.render(scene, camera);
     layoutLabels();
     sampleQuality(now || performance.now());
