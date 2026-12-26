@@ -5,7 +5,7 @@
   'use strict';
 
   // ---------------------------------------------------------------- geometry
-  var TW = 60, TH = 30;                 // iso tile size in world px
+  var TW = 60, TH = 39;                 // iso tile size in world px
   var COLS = 3, ROWS = 4;
   var PLOT = 3.9, ROAD = 1.05, MARGIN = 1.15;
   var W = COLS * PLOT + (COLS - 1) * ROAD;   // plate size in tiles
