@@ -154,10 +154,10 @@
     water.position.set((RX0 + RX1) / 2, -0.05, H / 2);
     scene.add(water);
     [RX0, RX1].forEach(function (bx) {
-      var bank = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 360),
+      var bank = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 360),
         new THREE.MeshLambertMaterial({ color: new THREE.Color('#8b9770') }));
       bank.rotation.x = -Math.PI / 2;
-      bank.position.set(bx, -0.055, H / 2);
+      bank.position.set(bx, -0.042, H / 2);
       scene.add(bank);
     });
 
@@ -236,27 +236,10 @@
       rail.position.set((RX0 + RX1) / 2, 0.74, bz + off);
       plate.add(rail);
     });
-    // the people on the bridge are the same kind of figure as the ones in the
-    // city: a body and a head, not a domino. Two instanced meshes, five walkers.
-    var NW = 5, wp = [];
-    for (var wI = 0; wI < NW; wI++) wp.push({ x: RX0 + 1.2 + wI * 1.5, z: bz + (wI % 2 ? 0.28 : -0.28) });
-    var walkers = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.34, 6),
-      new THREE.MeshLambertMaterial({ color: new THREE.Color('#2f3550') }), NW);
-    var wheads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.10, 8, 6),
-      new THREE.MeshLambertMaterial({ color: new THREE.Color('#e0ad84') }), NW);
-    var m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), p5 = new THREE.Vector3(), s5 = new THREE.Vector3(1, 1, 1);
-    wp.forEach(function (w2, i2) {
-      p5.set(w2.x, 0.79, w2.z); m5.compose(p5, q5, s5); walkers.setMatrixAt(i2, m5);
-      p5.set(w2.x, 1.02, w2.z); m5.compose(p5, q5, s5); wheads.setMatrixAt(i2, m5);
-    });
-    walkers.instanceMatrix.needsUpdate = true; wheads.instanceMatrix.needsUpdate = true;
-    plate.add(walkers); plate.add(wheads);
-
     // the camera has to frame the water and the far bank, or none of it reads
     // a house is a box, not a point: give the fit its own half-width, or the
     // outermost roofs sit on the frame edge and get clipped
     window.__landmarks = { RX0: RX0, RX1: RX1, FARM: FARM, bz: bz };
-    window.__walkers = walkers;
     window.__cityFarFit = [[RX0, 0, bz], [RX1, 0, bz], [FARM + 7.4, 0, bz],
       [RX1, 0, bz - 11.8], [RX1, 0, bz + 11.8], [FARM + 7.4, 0, bz - 11.8], [FARM + 7.4, 0, bz + 11.8]];
   })();
@@ -822,7 +805,7 @@
     // haze belongs at the far edge of the map, not in the middle of it: pin it to
     // the camera distance plus the map's own depth, so the streets stay clear
     // right up to the horizon instead of dissolving into cream
-    scene.fog.near = r + 8; scene.fog.far = r + 13;
+    scene.fog.near = r + 30; scene.fog.far = r + 46;
     camera.position.set(
       tx + r * Math.sin(pol) * Math.cos(az),
       ty + r * Math.cos(pol),
@@ -1037,16 +1020,57 @@
   var peopleGroup = new THREE.Group();
   scene.add(peopleGroup);
   var PIP = { working: '#4f8a52', waiting: '#d99a1f', blocked: '#c0392b', idle: '#9a8264' };
-  // a figure you can read as a person at city distance: legs, torso, arms, head
-  var FS = 1.3;                          // read as a person at city distance, not a speck
-  var torsoGeo = new THREE.CylinderGeometry(0.095 * FS, 0.125 * FS, 0.27 * FS, 6);
-  var headGeo = new THREE.SphereGeometry(0.088 * FS, 10, 8);
-  var legGeo = new THREE.BoxGeometry(0.055 * FS, 0.24 * FS, 0.06 * FS);
-  var armGeo = new THREE.BoxGeometry(0.045 * FS, 0.21 * FS, 0.05 * FS);
+  // Roblox-shaped: a cube head, a box torso, two box arms, two box legs, no
+  // modelled joints. Every part is the same unit box, scaled and hinged at the
+  // shoulder and the hip, which is what makes a small figure read as a person
+  // at whole-map range. No rigged asset, no animation files: the cycles are
+  // code, blended over about 0.2 s so nothing snaps.
+  var FS = 1.72;
+  var unitBox = new THREE.BoxGeometry(1, 1, 1);
   var pipGeo = new THREE.SphereGeometry(0.052, 8, 6);
-  var headMat = new THREE.MeshLambertMaterial({ color: 0xe9b78d });
-  var legMat = new THREE.MeshLambertMaterial({ color: 0x3d342c });
-
+  var headMat = new THREE.MeshLambertMaterial({ color: 0xf0c8a0 });   // skin
+  var armMat  = new THREE.MeshLambertMaterial({ color: 0xf0c8a0 });   // skin
+  var legMat  = new THREE.MeshLambertMaterial({ color: 0x505a70 });   // dark trousers
+  var rimMat  = new THREE.MeshBasicMaterial({ color: 0x2b2419, side: THREE.BackSide });
+  var faceMat = new THREE.MeshBasicMaterial({ color: 0x2e241b, side: THREE.DoubleSide });
+  var mouthGeo = new THREE.RingGeometry(0.55, 0.85, 10, 1, Math.PI, Math.PI);
+  var shadeMat = new THREE.MeshBasicMaterial({ color: 0x241f16, transparent: true, opacity: 0.22, depthWrite: false });
+  var shadeGeo = new THREE.CircleGeometry(0.30 * 1.72, 12);
+  // Roblox proportions, not human ones: a near-cubic head about a quarter of the
+  // body height, a wide torso, short thick limbs. Chunky is the whole look, and
+  // chunky is what holds a silhouette at whole-map range.
+  // Classic R6 ratios, as fractions of total height: head 0.24 (a cube, half the
+  // torso's width), torso 0.38, legs 0.38 each, arms 0.38 long so they hang from
+  // shoulder to hip. The arms hanging to the hip is what stops the figure reading
+  // as a stack: short arms hinged at the shoulder look like handlebars.
+  var R = {
+    torsoW: 0.40 * FS, torsoH: 0.38 * FS, torsoD: 0.22 * FS,
+    headW: 0.20 * FS, headH: 0.24 * FS, headD: 0.20 * FS,
+    neckH: 0.04 * FS,
+    armW: 0.08 * FS, armH: 0.38 * FS, armD: 0.10 * FS,
+    legW: 0.10 * FS, legH: 0.38 * FS, legD: 0.12 * FS,
+    hipY: 0.38 * FS, shoulderY: 0.76 * FS
+  };
+  var crew = [], rig = null, crewT = 0, lastFrame = 0;
+  var _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(),
+      _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(),
+      _down = new THREE.Vector3();
+  // put one part: hinge at (ox,oy,oz) in the figure's own frame, then hang the
+  // part below it along its own rotated axis, so a swing turns the limb at the
+  // joint, not about the middle of it. Rotation is about X only (forward/back):
+  // a Z component is what splayed the arms out like planks.
+  function put(im, i, bx, by, bz, bq, ox, oy, oz, ax, w, h, d, grow) {
+    _e.set(ax, 0, 0); _q2.setFromEuler(_e);
+    _q.copy(bq).multiply(_q2);
+    _v.set(ox, oy, oz).applyQuaternion(bq);
+    _down.set(0, -h / 2, 0).applyQuaternion(_q);
+    _v.add(_down);
+    _v.x += bx; _v.y += by; _v.z += bz;
+    var g = grow || 0;
+    _s.set(w * (1 + g), h * (1 + g * 0.3), d * (1 + g));
+    _m.compose(_v, _q, _s);
+    im.setMatrixAt(i, _m);
+  }
   function perimeterSpot(b, i, n) {
     var p0 = place(b);
     var cx = p0.x + b.w / 2, cz = p0.y + b.d / 2;
@@ -1058,18 +1082,15 @@
     else { x = cx - hw; z = cz - hd + (t - 2 * hw - 2 * hd); }
     return { x: x, z: z };
   }
-
-  var workerHits = [];                  // where each figure stands, for a finger-sized target
+  var workerHits = [];
+  var WALKER_COLOUR = ['#b5543a', '#41688a', '#6f5b9b', '#3f7a52', '#c08a2e'];
   function buildPeople(st) {
-    while (peopleGroup.children.length) peopleGroup.remove(peopleGroup.children[0]);
+    crew.length = 0;
     workerHits.length = 0;
     var by = {};
-    (st.workers || []).forEach(function (w) { (by[w.company] = by[w.company] || []).push(w); });
+    ((st && st.workers) || []).forEach(function (w) { (by[w.company] = by[w.company] || []).push(w); });
     var byId = {};
     buildings.forEach(function (b) { byId[b.id] = b; });
-
-    // one instanced mesh per body part and colour: 25 figures for about 25 draw
-    // calls instead of 175, and every figure stays exactly where it was
     var spots = [];
     Object.keys(by).forEach(function (id) {
       var b = byId[id] || byId[id === 'infra' ? 'infrastructure' : id];
@@ -1081,48 +1102,201 @@
         workerHits.push({ x: spot.x, y: 0.42, z: spot.z, w: w });
       });
     });
-    if (!spots.length) return;
-
-    var M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(1, 1, 1);
-    function inst(geo, mat, list, place, cast) {
-      if (!list.length) return null;
-      var im = new THREE.InstancedMesh(geo, mat, list.length);
-      im.castShadow = cast !== false;
-      list.forEach(function (it, i) {
-        place(it, P);
-        M.compose(P, Q, SC);
-        im.setMatrixAt(i, M);
-      });
-      im.instanceMatrix.needsUpdate = true;
-      peopleGroup.add(im);
-      return im;
+    // the bridge walkers are the same rig, on the same meshes, walking the deck
+    var lm = window.__landmarks || {};
+    if (lm.RX0 !== undefined) {
+      for (var wi = 0; wi < 5; wi++) {
+        crew.push({
+          x: lm.RX0 + 1.2 + wi * 1.5, z: lm.bz + (wi % 2 ? 0.42 : -0.42), y: 0.51,
+          colour: WALKER_COLOUR[wi % WALKER_COLOUR.length], state: 'working', walker: true,
+          route: { ax: lm.RX0 + 0.8, az: lm.bz + (wi % 2 ? 0.42 : -0.42),
+                   bx: lm.RX1 - 0.8, bz: lm.bz + (wi % 2 ? 0.42 : -0.42) },
+          p: (wi / 5), dir: wi % 2 ? -1 : 1, speed: 0.055 + 0.012 * (wi % 3),
+          yaw: wi % 2 ? Math.PI / 2 : -Math.PI / 2, t: wi * 1.7,
+          pose: { legL: 0, legR: 0, armL: 0, armR: 0, lean: 0, headY: 0, headX: 0 }, bob: 0
+        });
+      }
     }
-
-    // head and legs are the same colour for everyone
-    inst(headGeo, headMat, spots, function (s, v) { v.set(s.x, 0.60 * FS, s.z); });
-    var legs = [];
-    spots.forEach(function (s) { legs.push({ x: s.x - 0.052, z: s.z }); legs.push({ x: s.x + 0.052, z: s.z }); });
-    inst(legGeo, legMat, legs, function (l, v) { v.set(l.x, 0.12 * FS, l.z); });
-
-    // torso and arms take the company colour, so one pair of meshes per company
-    var comps = {};
-    spots.forEach(function (s) { (comps[s.company] = comps[s.company] || []).push(s); });
-    Object.keys(comps).forEach(function (id) {
-      var list = comps[id];
-      var mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(accent[id] || '#8a7357') });
-      inst(torsoGeo, mat, list, function (s, v) { v.set(s.x, 0.375 * FS, s.z); });
-      var arms = [];
-      list.forEach(function (s) { arms.push({ x: s.x - 0.132, z: s.z }); arms.push({ x: s.x + 0.132, z: s.z }); });
-      inst(armGeo, mat, arms, function (a, v) { v.set(a.x, 0.365 * FS, a.z); });
+    // a few city workers pace their own building instead of standing still, so
+    // there is walking to watch at the default zoom
+    spots.forEach(function (s, i) {
+      var walk = (i % 5 === 0);
+      crew.push({
+        x: s.x, z: s.z, y: 0.04, colour: accent[s.company] || '#8a7357', state: s.state,
+        walker: false,
+        route: walk ? { ax: s.x, az: s.z, bx: s.x + (i % 2 ? 0.9 : -0.9), bz: s.z } : null,
+        p: (i * 0.37) % 1, dir: 1, speed: 0.06, yaw: 0, t: i * 0.9,
+        pose: { legL: 0, legR: 0, armL: 0, armR: 0, lean: 0, headY: 0, headX: 0 }, bob: 0
+      });
     });
-
-    // the state pip keeps its own colour per state
-    var states = {};
-    spots.forEach(function (s) { (states[s.state] = states[s.state] || []).push(s); });
-    Object.keys(states).forEach(function (k) {
-      var mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(PIP[k] || PIP.idle) });
-      inst(pipGeo, mat, states[k], function (s, v) { v.set(s.x, 0.735, s.z); }, false);
+    // one mesh per part for the whole crew, plus a dark rim copy of each part so
+    // the silhouette holds against the deck and the grass, and a contact shadow
+    // so a figure at default zoom is a mark you can count
+    while (peopleGroup.children.length) peopleGroup.remove(peopleGroup.children[0]);
+    var n = crew.length;
+    if (!n) { rig = null; return; }
+    var torso = new THREE.InstancedMesh(unitBox, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    var head = new THREE.InstancedMesh(unitBox, headMat, n);
+    var arms = new THREE.InstancedMesh(unitBox, armMat, n * 2);
+    var legs = new THREE.InstancedMesh(unitBox, legMat, n * 2);
+    torso.castShadow = head.castShadow = true;
+    var rimT = new THREE.InstancedMesh(unitBox, rimMat, n);
+    var rimH = new THREE.InstancedMesh(unitBox, rimMat, n);
+    var rimA = new THREE.InstancedMesh(unitBox, rimMat, n * 2);
+    var rimL = new THREE.InstancedMesh(unitBox, rimMat, n * 2);
+    var shade = new THREE.InstancedMesh(shadeGeo, shadeMat, n);
+    var eyes = new THREE.InstancedMesh(unitBox, faceMat, n * 2);
+    var mouth = new THREE.InstancedMesh(mouthGeo, faceMat, n);
+    var neck = new THREE.InstancedMesh(unitBox, headMat, n);
+    var col = new THREE.Color();
+    crew.forEach(function (c, i) { torso.setColorAt(i, col.set(c.colour)); });
+    if (torso.instanceColor) torso.instanceColor.needsUpdate = true;
+    var pips = {};
+    var counts = {};
+    crew.forEach(function (c) { counts[c.state] = (counts[c.state] || 0) + 1; });
+    Object.keys(counts).forEach(function (k) {
+      var im = new THREE.InstancedMesh(pipGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(PIP[k] || PIP.idle) }), counts[k]);
+      pips[k] = { im: im, i: 0 };
+      peopleGroup.add(im);
     });
+    [rimT, rimH, rimA, rimL].forEach(function (m) { m.renderOrder = -1; peopleGroup.add(m); });
+    peopleGroup.add(shade);
+    peopleGroup.add(torso); peopleGroup.add(head); peopleGroup.add(arms); peopleGroup.add(legs);
+    peopleGroup.add(eyes); peopleGroup.add(mouth); peopleGroup.add(neck);
+    rig = { torso: torso, head: head, arms: arms, legs: legs, pips: pips,
+            rimT: rimT, rimH: rimH, rimA: rimA, rimL: rimL, shade: shade, eyes: eyes, mouth: mouth, neck: neck };
+    poseCrew(0);
+  }
+
+  // the cycles: idle, walk, type, wave, carry. Blend, never snap.
+  function targetPose(c, dt) {
+    var t = c.t, P = c.pose, want = { legL: 0, legR: 0, armL: 0, armR: 0, lean: 0, headY: 0, headX: 0 };
+    if (c.walker || c.route) {
+      var ph = t * 6.2;
+      want.legL = Math.sin(ph) * 0.46;
+      want.legR = -want.legL;
+      want.armL = -Math.sin(ph) * 0.34;
+      want.armR = -want.armL;
+      want.lean = 0.04;
+      c.bobWant = Math.abs(Math.sin(ph)) * 0.03;
+    } else if (c.state === 'working') {
+      // typing at a desk: arms forward with a small jitter, head down
+      want.armL = want.armR = 1.02 + Math.sin(t * 11) * 0.05;
+      want.headX = 0.16;
+      c.bobWant = 0;
+    } else if (c.state === 'waiting') {
+      // waiting is idle with an occasional wave, which is what the eye catches
+      want.armL = 0.05 * Math.sin(t * 0.9);
+      want.armR = (Math.sin(t * 0.55) > 0.86) ? 2.25 + Math.sin(t * 6) * 0.18 : 0.05 * Math.sin(t * 0.9);
+      want.lean = 0.02 * Math.sin(t * 0.7);
+      want.headY = 0.22 * Math.sin(t * 0.4);
+      c.bobWant = 0;
+    } else {
+      want.armL = 0.05 * Math.sin(t * 0.9);
+      want.armR = 0.05 * Math.sin(t * 0.9 + 0.6);
+      want.lean = 0.03 * Math.sin(t * 0.7);
+      want.headY = 0.2 * Math.sin(t * 0.35);
+      c.bobWant = 0;
+    }
+    var k = 1 - Math.exp(-dt / 0.2);
+    for (var key in want) P[key] += (want[key] - P[key]) * k;
+    c.bob += ((c.bobWant || 0) - c.bob) * k;
+  }
+
+  function poseCrew(dt) {
+    if (!rig) return;
+    var q = new THREE.Quaternion(), e = new THREE.Euler();
+    var qh = new THREE.Quaternion(), vv = new THREE.Vector3(), dn = new THREE.Vector3(), fw = new THREE.Vector3();
+    var RIM = 0.16;
+    crew.forEach(function (c, i) {
+      if (c.route) {
+        c.p += c.dir * c.speed * dt;
+        if (c.p > 1) { c.p = 1; c.dir = -1; }
+        if (c.p < 0) { c.p = 0; c.dir = 1; }
+        var rx = c.route.ax + (c.route.bx - c.route.ax) * c.p;
+        var rz = c.route.az + (c.route.bz - c.route.az) * c.p;
+        c.yaw = Math.atan2((c.route.bx - c.route.ax) * c.dir, (c.route.bz - c.route.az) * c.dir);
+        c.x = rx; c.z = rz;
+      }
+      c.t += dt;
+      targetPose(c, dt);
+      e.set(0, c.yaw, 0); q.setFromEuler(e);
+      var by = (c.y || 0) + c.bob;
+      var hy = R.hipY + R.torsoH;
+      // torso
+      // torso hangs from the top of the hips, so it sits between hips and shoulders
+      put(rig.torso, i, c.x, by, c.z, q, 0, hy, 0, c.pose.lean, R.torsoW, R.torsoH, R.torsoD);
+      put(rig.rimT, i, c.x, by, c.z, q, 0, hy, 0, c.pose.lean, R.torsoW, R.torsoH, R.torsoD, RIM);
+      // a short neck, then the head on top of it: a join, not a stack
+      var hh = hy + R.neckH;
+      put(rig.neck, i, c.x, by, c.z, q, 0, hh, 0, 0, R.headW * 0.34, R.neckH, R.headD * 0.34);
+      put(rig.head, i, c.x, by, c.z, q, 0, hh + R.headH, 0, c.pose.headX, R.headW, R.headH, R.headD);
+      put(rig.rimH, i, c.x, by, c.z, q, 0, hh + R.headH, 0, c.pose.headX, R.headW, R.headH, R.headD, RIM);
+      // two eyes and a smile on the front of the head, not a dark panel: a panel
+      // across the face reads as a screen. Front face only.
+      qh.setFromEuler(e.set(c.pose.headX, 0, 0)); qh.premultiply(q);
+      vv.set(0, hh + R.headH, 0).applyQuaternion(q);
+      dn.set(0, -R.headH / 2, 0).applyQuaternion(qh); vv.add(dn);
+      vv.x += c.x; vv.y += by; vv.z += c.z;
+      var hc = [vv.x, vv.y, vv.z];
+      fw.set(0, 0, R.headD / 2 + 0.004).applyQuaternion(qh);
+      var ex = new THREE.Vector3(1, 0, 0).applyQuaternion(qh), ey = new THREE.Vector3(0, 1, 0).applyQuaternion(qh);
+      var eyeW = R.headW * 0.17, eyeH = R.headH * 0.13;
+      _s.set(eyeW, eyeH, 0.02);
+      for (var ei = 0; ei < 2; ei++) {
+        var sgn = ei ? 1 : -1;
+        vv.set(hc[0], hc[1], hc[2])
+          .addScaledVector(ex, sgn * R.headW * 0.21)
+          .addScaledVector(ey, R.headH * 0.10)
+          .add(fw);
+        _m.compose(vv, qh, _s);
+        rig.eyes.setMatrixAt(i * 2 + ei, _m);
+      }
+      vv.set(hc[0], hc[1], hc[2]).addScaledVector(ey, -R.headH * 0.16).add(fw);
+      _s.set(R.headW * 0.30, R.headH * 0.30, 0.02);
+      _m.compose(vv, qh, _s);
+      rig.mouth.setMatrixAt(i, _m);
+      // arms, hinged at the shoulder edge so they hang and swing forward/back
+      var shX = R.torsoW / 2 + R.armW / 2, shY = hy - 0.015 * FS;
+      put(rig.arms, i * 2, c.x, by, c.z, q, -shX, shY, 0, c.pose.armL, R.armW, R.armH, R.armD);
+      put(rig.arms, i * 2 + 1, c.x, by, c.z, q, shX, shY, 0, c.pose.armR, R.armW, R.armH, R.armD);
+      put(rig.rimA, i * 2, c.x, by, c.z, q, -shX, shY, 0, c.pose.armL, R.armW, R.armH, R.armD, RIM);
+      put(rig.rimA, i * 2 + 1, c.x, by, c.z, q, shX, shY, 0, c.pose.armR, R.armW, R.armH, R.armD, RIM);
+      // legs, hinged at the hips
+      var hpX = R.legW * 0.52;
+      put(rig.legs, i * 2, c.x, by, c.z, q, -hpX, R.hipY, 0, c.pose.legL, R.legW, R.legH, R.legD);
+      put(rig.legs, i * 2 + 1, c.x, by, c.z, q, hpX, R.hipY, 0, c.pose.legR, R.legW, R.legH, R.legD);
+      put(rig.rimL, i * 2, c.x, by, c.z, q, -hpX, R.hipY, 0, c.pose.legL, R.legW, R.legH, R.legD, RIM);
+      put(rig.rimL, i * 2 + 1, c.x, by, c.z, q, hpX, R.hipY, 0, c.pose.legR, R.legW, R.legH, R.legD, RIM);
+      // contact shadow on whatever the figure stands on
+      _v.set(c.x, (c.y || 0) + 0.012, c.z);
+      _e.set(-Math.PI / 2, 0, 0); _q2.setFromEuler(_e);
+      _s.set(1, 1, 1);
+      _m.compose(_v, _q2, _s);
+      rig.shade.setMatrixAt(i, _m);
+      var p = rig.pips[c.state];
+      if (p) {
+        var py = hh + R.headH + 0.08;
+        _v.set(c.x, by + py, c.z); _q.identity(); _s.set(1, 1, 1);
+        _m.compose(_v, _q, _s);
+        p.im.setMatrixAt(p.i++, _m);
+      }
+    });
+    ['torso', 'head', 'arms', 'legs', 'rimT', 'rimH', 'rimA', 'rimL', 'shade', 'eyes', 'mouth', 'neck'].forEach(function (k) {
+      if (rig[k]) rig[k].instanceMatrix.needsUpdate = true;
+    });
+    Object.keys(rig.pips).forEach(function (k) { rig.pips[k].im.instanceMatrix.needsUpdate = true; rig.pips[k].i = 0; });
+  }
+  window.__crewSample = window.__crewPose = function () {
+    return crew.slice(0, 4).map(function (c) {
+      return [Math.round(c.t * 100) / 100, Math.round(c.pose.legL * 1000) / 1000,
+              Math.round(c.pose.armR * 1000) / 1000, Math.round((c.x + c.z) * 1000) / 1000];
+    });
+  };
+  function animateCrew(now) {
+    var dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0.016;
+    lastFrame = now;
+    poseCrew(dt);
   }
 
   // ------------------------------------------------------- placement interface
@@ -1278,7 +1452,6 @@
     if (o.x !== undefined) target.x = o.x;
     if (o.z !== undefined) target.z = o.z;
     if (o.y !== undefined) target.y = o.y;
-    if (o.walkers !== undefined && window.__walkers) window.__walkers.count = o.walkers;
     if (o.dist !== undefined) { dist = o.dist; window.__moved = true; }
     window.__moved = true;
     applyCamera();
@@ -1377,6 +1550,7 @@
 
   function loop(now) {
     applyCamera();
+    animateCrew(now || performance.now());
     renderer.render(scene, camera);
     layoutLabels();
     sampleQuality(now || performance.now());
