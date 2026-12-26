@@ -1594,9 +1594,28 @@
     // before its staged build has run, so it is empty here. Its pick meshes carry
     // the same ids and are real, so the anchors come from their bounding boxes.
     var list = [];
-    if (a.buildings && a.buildings.length) {
-      list = a.buildings.map(function (b) { return { id: b.id, cx: b.cx, cz: b.cz, top: b.top }; });
-    } else if (a.pickables) {
+    // the block layout is the same grid the module builds on, so city3d's own
+    // place() gives the anchor in x and z; only the height has to come from the
+    // module, and the tallest point of its pick mesh is that height
+    var tops = {};
+    if (a.pickables) {
+      a.pickables.forEach(function (m) {
+        if (!m.userData || !m.userData.building || !m.geometry) return;
+        m.updateMatrixWorld();
+        m.geometry.computeBoundingBox();
+        var bb = m.geometry.boundingBox;
+        if (bb) tops[m.userData.building] = new THREE.Vector3().copy(bb.max).applyMatrix4(m.matrixWorld).y;
+      });
+    }
+    buildings.forEach(function (b) {
+      var p0 = place(b);
+      // the module stretches its towers vertically, so its own top point projects
+      // far up and to the right of the tower it belongs to. The old height keeps
+      // the label on its building.
+      var top = px(b.h);
+      list.push({ id: b.id, cx: p0.x + b.w / 2, cz: p0.y + b.d / 2, top: top });
+    });
+    if (!list.length && a.pickables) {
       a.pickables.forEach(function (m) {
         if (!m.userData || !m.userData.building || !m.geometry) return;
         m.updateMatrixWorld();
