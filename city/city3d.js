@@ -47,7 +47,7 @@
 
   // the ground runs on well past the block, so at 1x you never see where it ends
   var slab = new THREE.Mesh(
-    new THREE.BoxGeometry(W + 34, 0.34, H + 34),
+    new THREE.BoxGeometry(W + 50, 0.34, H + 50),
     new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.plate) })
   );
   slab.position.set(W / 2, -0.17, H / 2);
@@ -70,7 +70,7 @@
   }
   // road strips between the plots - they run on past the block, so the ground
   // beyond it reads as the rest of the city instead of empty sand
-  var OUT = 17;                          // the slab reaches 17 units past the block
+  var OUT = 25;                          // the slab reaches 25 units (100 m) past the block
   for (var r = 1; r < COLS; r++) {
     var rx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT), roadMat);
     rx.position.set(r * (PLOT + ROAD) - ROAD / 2, 0.02, H / 2);
@@ -95,8 +95,8 @@
   // and low neighbour blocks on the far side of those streets
   var nbMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.verge) });
   var nseed = 11, nrnd = function () { nseed = (nseed * 1103515245 + 12345) % 2147483648; return nseed / 2147483648; };
-  for (var bi = -3; bi < COLS + 3; bi++) {
-    for (var bj = -3; bj < ROWS + 3; bj++) {
+  for (var bi = -6; bi < COLS + 6; bi++) {
+    for (var bj = -6; bj < ROWS + 6; bj++) {
       var cx = bi * (PLOT + ROAD) + PLOT / 2, cz = bj * (PLOT + ROAD) + PLOT / 2;
       if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
       // the two rings nearest the block are houses from the kit; plain blocks beyond
@@ -358,6 +358,27 @@
     if (winy0 > winy1) { winy0 = miny; winy1 = maxy; }
     return { w: maxx - minx, h: winy1 - winy0, cy: (winy0 + winy1) / 2 };
   }
+  var MIN_D = 2.5;                       // one desk and the person at it
+  var maxD = 0;
+  function maxDistance() {
+    if (maxD) return maxD;
+    // far enough out that the whole block is inside the frame
+    var px = pan.x, pz = pan.z;
+    pan.set(0, 0, 0);
+    // the fit rule, not the cover rule: every corner of the block inside the frame
+    var band = Math.max(80, fitH - TOP_PAD);
+    var d = fitDistance(), k, f, r;
+    for (k = 0; k < 4; k++) {
+      f = onScreen(d);
+      r = Math.max(f.w / fitW, f.h / band) * 1.04;
+      if (Math.abs(r - 1) < 0.02) break;
+      d = Math.min(400, d * r);
+    }
+    pan.set(px, 0, pz);
+    maxD = d;
+    return d;
+  }
+
   function fitDistance() {
     pan.set(0, 0, 0);                    // measure from a clean frame every time
     var band = Math.max(80, fitH - TOP_PAD);
@@ -388,9 +409,14 @@
     camera.aspect = w / h;
     camera.setViewOffset(w, h, 0, Math.round(-TOP_PAD / 2), w, h);
     camera.updateProjectionMatrix();
+    maxD = 0;
+    var px = pan.x, pz = pan.z;
     var fitD = fitDistance();
-    if (!window.__moved) dist = fitD;
-    else dist = Math.min(Math.max(dist, fitD * 0.55), fitD * 2.2);
+    if (!window.__moved) { dist = fitD; pan.set(0, 0, 0); }
+    else {
+      pan.set(px, 0, pz);                 // a resize keeps where he dragged to
+      dist = Math.min(Math.max(dist, MIN_D), maxDistance());
+    }
   }
   window.addEventListener('resize', resize);
   // the stage can change size without a window resize (fonts, the rail settling)
@@ -409,15 +435,20 @@
   }
 
   // ---------------------------------------------------------------- controls
-  var ptrs = {}, last = null, pinch0 = 0, dist0 = 0, moved = 0;
+  var ptrs = {}, last = null, pinch0 = 0, dist0 = 0, moved = 0, twist0 = null;
   function count() { var n = 0, k; for (k in ptrs) if (ptrs[k]) n++; return n; }
   function spread() { var a = [], k; for (k in ptrs) if (ptrs[k]) a.push(ptrs[k]);
     return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  function twistNow() {
+    var a = [], k; for (k in ptrs) if (ptrs[k]) a.push(ptrs[k]);
+    if (a.length < 2) return null;
+    return Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x);
+  }
 
   canvas.addEventListener('pointerdown', function (e) {
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
     last = { x: e.clientX, y: e.clientY }; moved = 0;
-    if (count() === 2) { pinch0 = spread(); dist0 = dist; }
+    if (count() === 2) { pinch0 = spread(); dist0 = dist; twist0 = twistNow(); }
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
   });
 
@@ -431,13 +462,18 @@
       var s = spread();
       if (pinch0 > 10 && s > 10) {
         var f = pinch0 / s;
-        dist = Math.min(Math.max(dist0 * f, fitDistance() * 0.5), fitDistance() * 2.2);
+        dist = Math.min(Math.max(dist0 * f, MIN_D), maxDistance());
         window.__moved = true;
       }
+      var tw = twistNow();
+      if (twist0 !== null && tw !== null) { az -= (tw - twist0); window.__moved = true; }
+      if (tw !== null) twist0 = tw;
       return;
     }
-    az -= dx * 0.006;
-    pol = Math.min(Math.PI * 0.46, Math.max(Math.PI * 0.12, pol - dy * 0.004));
+    // one finger moves the city, in every direction, with no edge
+    var k = (2 * dist * Math.tan(camera.fov * Math.PI / 360)) / canvas.clientHeight;
+    pan.x -= Math.sin(az) * dx * k - (-Math.cos(az)) * dy * k;
+    pan.z -= -Math.cos(az) * dx * k - (-Math.sin(az)) * dy * k;
     window.__moved = true;
   });
 
@@ -489,14 +525,14 @@
         if (id) openBuilding(id);
       }
     }
-    delete ptrs[e.pointerId]; if (count() === 0) pinch0 = 0;
+    delete ptrs[e.pointerId]; if (count() === 0) { pinch0 = 0; twist0 = null; }
   }
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
 
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
-    dist = Math.min(Math.max(dist * (e.deltaY > 0 ? 1.07 : 0.93), fitDistance() * 0.5), fitDistance() * 2.2);
+    dist = Math.min(Math.max(dist * (e.deltaY > 0 ? 1.07 : 0.93), MIN_D), maxDistance());
     window.__moved = true;
   }, { passive: false });
 
@@ -626,8 +662,8 @@
     var S = 0.25, i, j, k;
     var grp = new THREE.Group();
     // a residential ring on the grid outside the block
-    for (i = -4; i < COLS + 4; i++) {
-      for (j = -4; j < ROWS + 4; j++) {
+    for (i = -6; i < COLS + 6; i++) {
+      for (j = -6; j < ROWS + 6; j++) {
         var cx = i * (PLOT + ROAD) + PLOT / 2, cz = j * (PLOT + ROAD) + PLOT / 2;
         if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
         var ring = Math.max(Math.abs(i < 0 ? i : (i >= COLS ? i - COLS + 1 : 0)),
@@ -690,6 +726,9 @@
     clear: function () { while (placed.children.length) placed.remove(placed.children[0]); }
   };
 
+  window.__limits = function () {
+    return { min: MIN_D, max: maxDistance(), fit: fitDistance(), dist: dist, w: fitW, h: fitH };
+  };
   window.__workers = function () {
     var r = canvas.getBoundingClientRect();
     return workerHits.map(function (h) {
