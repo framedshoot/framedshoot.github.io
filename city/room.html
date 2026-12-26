@@ -103,6 +103,7 @@
 </div>
 <script src="room-data.js"></script>
 <script src="room-2d.js"></script>
+<script src="tablet.js"></script>
 <script>
   // First person is desktop only. A phone never downloads three.js (650 KB) and
   // never creates a WebGL context; the isometric room is the whole page there.
@@ -224,11 +225,19 @@
         room.people.length + ' at their desks · ' + Math.round(room.w) + ' m by ' + Math.round(room.d) + ' m floor';
       iso.appendChild(window.ROOM_2D.draw(room));
       orderRows(room);
+      // the tablet reads the same state object this page just read
+      window.CITY_STATE = st;
+      if (window.CITY_TABLET) window.CITY_TABLET.refresh();
     })
     .catch(function () {
       document.getElementById('roomSub').textContent = 'no reading — the room cannot be drawn without live state';
     });
 })();
+</script>
+<script>
+  // The tablet: G to take it out, G to put it away, or the button on a phone.
+  // It reads window.CITY_STATE, so it always shows the numbers this page has.
+  window.CITY_TABLET.init({ getState: function () { return window.CITY_STATE; }, avoid: '#orders' });
 </script>
 </body>
 </html>
