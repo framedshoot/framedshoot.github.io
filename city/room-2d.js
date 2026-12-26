@@ -85,6 +85,27 @@
       g.beginPath(); g.moveTo(r1.x + 4, r1.y + 2); g.lineTo(r2.x - 2, r2.y + 4); g.lineTo(r3.x - 4, r3.y - 2); g.lineTo(r4.x + 2, r4.y - 4); g.closePath(); g.fill();
     });
 
+    // each desk lamp puts a pool of warm light on the floor, drawn as rings of
+    // iso-projected circles so the falloff lands on the boards the way it would
+    function pool(g, cx, cz, r, alpha) {
+      var steps = [1, 0.72, 0.46];
+      for (var si = 0; si < steps.length; si++) {
+        var rr = r * steps[si];
+        g.beginPath();
+        for (var k = 0; k <= 14; k++) {
+          var ang = (k / 14) * Math.PI * 2;
+          var pt = iso(g, cx + Math.cos(ang) * rr, cz + Math.sin(ang) * rr, ox, oy);
+          if (k === 0) g.moveTo(pt.x, pt.y); else g.lineTo(pt.x, pt.y);
+        }
+        g.closePath();
+        g.fillStyle = 'rgba(255,186,92,' + (alpha * (0.30 + si * 0.30)).toFixed(3) + ')';
+        g.fill();
+      }
+    }
+    room.desks.forEach(function (d) {
+      pool(g, d.x, d.z + (d.side ? -0.5 : 0.5), 1.5, 0.62);
+    });
+
     // back and left walls, drawn as the two planes of the cutaway
     var wallH = room.h * TILE * 0.62;
     var w0 = iso(g, 0, 0, ox, oy), w1 = iso(g, room.w, 0, ox, oy), w2 = iso(g, 0, room.d, ox, oy);
@@ -107,9 +128,9 @@
       g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.36); g.lineTo(b.x, b.y - wallH * 0.36);
       g.lineTo(b.x, b.y - wallH * 0.60); g.lineTo(a.x, a.y - wallH * 0.60); g.closePath(); g.fill();
       // light patch on the floor
-      g.fillStyle = 'rgba(255,214,140,0.16)';
-      var f1 = iso(g, 0.2, win.z, ox, oy), f2 = iso(g, 0.2, win.z + win.w, ox, oy);
-      var f3 = iso(g, 2.2, win.z + win.w, ox, oy), f4 = iso(g, 2.2, win.z, ox, oy);
+      var f1 = iso(g, 0.12, win.z - 0.15, ox, oy), f2 = iso(g, 0.12, win.z + win.w + 0.15, ox, oy);
+      var f3 = iso(g, 3.1, win.z + win.w + 0.75, ox, oy), f4 = iso(g, 3.1, win.z - 0.75, ox, oy);
+      g.fillStyle = 'rgba(255,214,140,0.20)';
       g.beginPath(); g.moveTo(f1.x, f1.y); g.lineTo(f2.x, f2.y); g.lineTo(f3.x, f3.y); g.lineTo(f4.x, f4.y); g.closePath(); g.fill();
     });
 
@@ -132,12 +153,10 @@
       g.strokeStyle = '#b9b09a'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(a.x, a.y - botY); g.lineTo(b.x, b.y - botY); g.stroke();
       if (room.board) {
-        // The board is a sheared parallelogram on the back wall, so the text is
-        // mapped onto it with the same affine transform as the board itself.
-        // Each number gets its own line: label on the left, value right-aligned.
+        // The isometric board is ~90px tall, so it carries the title and the one
+        // headline number. The four-row detail lives in the first-person view.
         var bw = Math.hypot(b.x - a.x, b.y - a.y) - 22;
-        var bh = (botY - topY) - 26;
-        var rows = room.board.rows || [];
+        var head = (room.board.rows && room.board.rows[0]) || { value: '', label: 'at work', tone: '#4f8a52' };
         g.save();
         g.transform((b.x - a.x) / (bw + 22), (b.y - a.y) / (bw + 22), 0, 1, a.x + 11, a.y - botY + 7);
         g.fillStyle = '#2a2118';
@@ -145,19 +164,14 @@
         g.fillText(room.board.title, 0, 0);
         g.fillStyle = '#c05a44';
         g.fillRect(0, 3, Math.min(bw * 0.6, 60), 1);
-        for (var r2 = 0; r2 < rows.length; r2++) {
-          var ry = 10 + r2 * 7;
-          g.fillStyle = rows[r2].tone || '#4a3d2a';
-          g.fillRect(0, ry - 3, 3, 3);
-          g.font = '5px ui-monospace, monospace';
-          g.fillStyle = '#4a3d2a';
-          g.fillText(rows[r2].label, 6, ry);
-          g.font = 'bold 6px ui-monospace, monospace';
-          g.fillStyle = '#241c12';
-          g.textAlign = 'right';
-          g.fillText(rows[r2].value, bw, ry);
-          g.textAlign = 'left';
-        }
+        g.fillStyle = '#241c12';
+        g.font = 'bold 11px ui-monospace, monospace';
+        g.fillText(head.value, 0, 17);
+        g.fillStyle = head.tone || '#4a3d2a';
+        g.fillRect(0, 21, 3, 3);
+        g.font = '5px ui-monospace, monospace';
+        g.fillStyle = '#4a3d2a';
+        g.fillText(head.label, 6, 24);
         g.restore();
       }
     });
