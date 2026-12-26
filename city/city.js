@@ -570,21 +570,24 @@
       var p = iso(o2[0] + PLOT - 0.55, o2[1] + PLOT + 0.60, 0);
       var X = p[0] * cam.scale + cam.ox, Y = p[1] * cam.scale + cam.oy;
       var depth = (b.x + b.w) + (b.y + b.d);
-      var blocked = true, tries = 0;
-      while (blocked && tries < 4) {
-        blocked = false;
+      // try clear ground beside the plot before giving up on the label
+      var cand = [[0, 0], [-1.6, 0], [1.6, 0], [-1.6, -1.4], [1.6, -1.4], [0, -2.4], [-2.9, 0.9], [2.9, 0.9], [-2.9, -2.2], [2.9, -2.2], [0, 1.6]];
+      var placed = false;
+      for (var ci = 0; ci < cand.length && !placed; ci++) {
+        var q = iso(o2[0] + PLOT - 0.55 + cand[ci][0], o2[1] + PLOT + 0.60 + cand[ci][1], 0);
+        var lx = q[0] * cam.scale + cam.ox, ly = q[1] * cam.scale + cam.oy;
+        var hit = false;
         for (var k = 0; k < BUILDINGS.length; k++) {
           var o = BUILDINGS[k];
-          if (o === b) continue;
+          if (o === b || !o._bx) continue;
           if ((o.x + o.w) + (o.y + o.d) <= depth) continue;
-          if (!o._bx) continue;
           var bx = o._bx * cam.scale + cam.ox, by = o._by * cam.scale + cam.oy;
           var bw = o._s.width / dpr, bh = o._s.height / dpr;
-          if (X > bx && X < bx + bw && Y > by + bh * 0.12 && Y < by + bh) { blocked = true; break; }
+          if (lx > bx + bw * 0.20 && lx < bx + bw * 0.80 && ly > by + bh * 0.55 && ly < by + bh) { hit = true; break; }
         }
-        if (blocked) { X += 14; Y += 22; tries++; }
+        if (!hit) { X = lx; Y = ly; placed = true; }
       }
-      if (blocked) continue;
+      if (!placed) continue;
       var tw = ctx.measureText(txt).width;
       var pw = tw + 10, ph = size + 7;
       ctx.beginPath();
