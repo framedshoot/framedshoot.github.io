@@ -743,3 +743,28 @@ body.room .tab{white-space:nowrap}
 #stage{max-width:none;width:100%}
 #stage > *{max-width:none}
 #stage > #city{width:100%;max-width:none}
+
+/* ------------------------------------------------------------- rail, night --- */
+/* #rail carries a hard-coded cream gradient, so the hour reached the header,
+   the count cards and the hire button and never reached the rail. On the render
+   it has to go dark with them. */
+html[data-city-hour="late"] #rail,
+html[data-city-hour="blue"] #rail{
+  background:linear-gradient(180deg,rgba(18,22,34,.95) 0%,rgba(13,17,28,.92) 100%);
+  border-right-color:rgba(248,241,227,.14);
+}
+html[data-city-hour="late"] #rail .rail-btn,
+html[data-city-hour="blue"] #rail .rail-btn{color:rgba(248,241,227,.66)}
+html[data-city-hour="late"] #rail .rail-btn:hover,
+html[data-city-hour="blue"] #rail .rail-btn:hover{background:rgba(248,241,227,.08);color:#f8f1e3}
+html[data-city-hour="late"] #rail .rail-btn.is-on,
+html[data-city-hour="blue"] #rail .rail-btn.is-on{
+  background:rgba(248,241,227,.10);color:#f8f1e3;
+  box-shadow:0 0 0 1px rgba(248,241,227,.14);
+}
+html[data-city-hour="late"] #rail .rail-btn.is-on svg,
+html[data-city-hour="blue"] #rail .rail-btn.is-on svg{stroke:var(--accent)}
+html[data-city-hour="late"] #rail .rail-group,
+html[data-city-hour="blue"] #rail .rail-group{color:rgba(248,241,227,.48)}
+html[data-city-hour="late"] #rail .rail-btn[data-section="settings"]::after,
+html[data-city-hour="blue"] #rail .rail-btn[data-section="settings"]::after{background:rgba(248,241,227,.14)}
