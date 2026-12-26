@@ -83,10 +83,12 @@
   }
 
   // ------------------------------------------------------------------ style
-  var CSS = [
+  var CSS_GATE = [
     'html.' + LOCK_CLASS + '{overflow:hidden}',
+    '#' + GATE_ID + '{display:none}',
+    'html.' + LOCK_CLASS + ' #' + GATE_ID + '{display:flex}',
     'html.' + LOCK_CLASS + ' body>*:not(#' + GATE_ID + '){visibility:hidden!important}',
-    '#' + GATE_ID + '{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;',
+    '#' + GATE_ID + '{position:fixed;inset:0;z-index:2147483000;align-items:center;',
     '  justify-content:center;padding:24px;background:#f7efe1;',
     '  background-image:radial-gradient(120% 80% at 50% 0%,#fffdf7 0%,#f7efe1 55%,#f0e5d2 100%);',
     '  color:#2f2418;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;',
@@ -110,6 +112,9 @@
     '#' + GATE_ID + ' .fsg-err{min-height:16px;margin-top:9px;font-size:12px;color:#c2503f}',
     '#' + GATE_ID + ' .fsg-fine{margin:14px 0 0;font-size:11px;line-height:1.45;color:#9a8264}',
     '#' + GATE_ID + ' .fsg-keep{margin:11px 0 0;font-size:11.5px;color:#7c6448}',
+].join('\n');
+
+  var CSS_SHEET = [
     '#' + SHEET_ID + '{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;',
     '  justify-content:center;padding:20px;background:rgba(20,14,6,.42);',
     '  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#2f2418}',
@@ -135,10 +140,12 @@
     '@media (max-width:420px){#' + GATE_ID + '{padding:16px}#' + GATE_ID + ' .fsg-card{padding:20px 16px 16px}}'
   ].join('\n');
 
+  var CSS = CSS_GATE + '\n' + CSS_SHEET;
+
   var HEX = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z" fill="#f5d12c"/></svg>';
 
   function injectCSS() {
-    if (document.getElementById('fsGateCSS')) return;
+    if (document.getElementById('fsGateCSS') || document.getElementById('fsgCss')) return;
     var s = document.createElement('style');
     s.id = 'fsGateCSS';
     s.textContent = CSS;
@@ -155,7 +162,8 @@
 
   // ------------------------------------------------------------------- gate
   function paintGate() {
-    if (document.getElementById(GATE_ID)) return;
+    var existing = document.getElementById(GATE_ID);
+    if (existing) { adoptGate(existing); return; }
     var wrap = document.createElement('div');
     wrap.id = GATE_ID;
     wrap.setAttribute('role', 'dialog');
@@ -178,11 +186,21 @@
       '</form>'
     ].join('');
     document.body.appendChild(wrap);
-    wrap.querySelector('#fsgTitle').textContent = pageName();
+    adoptGate(wrap);
+  }
 
+  // The lock is written into the page as plain HTML so it paints with the first
+  // byte; this only finds its parts and makes them work.
+  function adoptGate(wrap) {
+    if (wrap.getAttribute('data-wired') === '1') return;
+    wrap.setAttribute('data-wired', '1');
+    var title = wrap.querySelector('#fsgTitle');
+    if (title && !title.textContent.trim()) title.textContent = pageName();
     var input = wrap.querySelector('#fsgPw');
     var err = wrap.querySelector('#fsgErr');
     var go = wrap.querySelector('#fsgGo');
+    var form = wrap.querySelector('form');
+    if (!input || !err || !go || !form) return;
 
     if (!window.crypto || !window.crypto.subtle) {
       err.textContent = 'This browser cannot check a password on a plain connection. Open the page over https.';
@@ -191,7 +209,7 @@
     }
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 40);
 
-    wrap.querySelector('form').addEventListener('submit', function (e) {
+    form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (Date.now() < busyUntil) return;
       err.textContent = '';
@@ -221,9 +239,8 @@
 
   function openUp() {
     var gate = document.getElementById(GATE_ID);
-    if (gate) gate.remove();
+    if (gate) gate.remove();   // the static lock leaves the page once it is open
     document.documentElement.classList.remove(LOCK_CLASS);
-    watchSettings();
     try { window.dispatchEvent(new Event('framegate:unlocked')); } catch (e) {}
   }
 
@@ -261,15 +278,6 @@
     ].join('');
     body.insertBefore(card, body.firstChild);
     card.querySelector('#fsgSetOpen').addEventListener('click', openSheet);
-  }
-
-  function watchSettings() {
-    settingsEntry();
-    if (!window.MutationObserver || !document.body) return;
-    if (watchSettings.on) return;
-    watchSettings.on = true;
-    var obs = new MutationObserver(function () { settingsEntry(); });
-    obs.observe(document.body, { childList: true, subtree: true });
   }
 
   // ---------------------------------------------------------------- settings
@@ -375,13 +383,17 @@
   // The class goes on before the body is parsed, so the page never flashes its
   // contents for a frame while the password is being checked.
   injectCSS();
-  if (!unlocked()) document.documentElement.classList.add(LOCK_CLASS);
+  // The class may already be in the page's HTML so the lock paints with the first
+  // byte; this sets it either way, so a remembered device is never left staring at
+  // its own lock.
+  if (unlocked()) document.documentElement.classList.remove(LOCK_CLASS);
+  else document.documentElement.classList.add(LOCK_CLASS);
 
   // Paint as soon as <body> exists, not at DOMContentLoaded: this file sits in the
   // head, and a page that loads a big script before </body> would otherwise leave a
   // blank screen where the password box belongs.
   function boot() {
-    if (unlocked()) { watchSettings(); return; }
+    if (unlocked()) return;
     if (document.body) { paintGate(); return; }
     requestAnimationFrame(boot);
   }
@@ -390,7 +402,8 @@
   window.FrameGate = {
     version: '2',
     isUnlocked: function () { return unlocked(); },
-    openSettings: openSheet,   // window.FrameGate.openSettings()
+    openSettings: openSheet,        // window.FrameGate.openSettings()
+    mountSettingsCard: settingsEntry,  // idempotent: panels.js calls this after it writes #setBody
     lock: lockDown,
     // for the desk's own screenshots: set this before the page loads, or call it
     unlockWithToken: function (hash) { if (hash) { lsSet(TOKEN_KEY, hash); openUp(); } }
