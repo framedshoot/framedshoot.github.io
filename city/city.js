@@ -56,7 +56,7 @@
     var m = MARGIN;
     var bboxW = (W + H + 2 * m) * TW / 2;
     var bboxH = cityTop() + (W + H + 2 * m) * TH / 2;
-    var mult = (vw / vh) > 1.15 ? 1.0 : 1.22;
+    var mult = (vw / vh) > 1.15 ? 1.0 : 1.42;
     var s = Math.min((vw - 8) / bboxW, (vh - 8) / bboxH) * mult;
     cam.scale = s;
     var cx = (W - H) * TW / 4;
@@ -176,16 +176,16 @@
     sales:'#a87c1f', analysis:'#1f6f8b'
   };
   var BUILDINGS = [
-    { id:'head', plot:[0,0], ox:0.12, oy:0.12, w:2.85, d:2.85, h:124, roof:'tank', body:'#d9a05b', tiers:[[0,0.74],[0.42,0.26]] },
-    { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#93b3aa', prop:'dome' },
-    { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#b996c2', tiers:[[0,0.5],[0.4,0.3],[0.8,0.2]] },
-    { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.05, d:2.95, h:92, roof:'vents', body:'#cf8a6c', prop:'chimney' },
-    { id:'analysis', plot:[2,2], ox:0.25, oy:0.25, w:2.90, d:2.90, h:176, base:18, roof:'antenna', body:'#e0cba6', founder:true },
-    { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:104, roof:'dish', body:'#96a9c6', prop:'stack' },
-    { id:'testing', plot:[1,1], ox:0.30, oy:0.30, w:2.35, d:2.35, h:86, roof:'ac', body:'#9dbb92', tiers:[[0,0.62],[0.34,0.38]] },
-    { id:'community', plot:[0,2], ox:0.34, oy:0.34, w:2.25, d:2.25, h:58, roof:'garden', body:'#d59db2', prop:'wings' },
-    { id:'sales', plot:[1,2], ox:0.30, oy:0.30, w:2.45, d:2.45, h:96, roof:'tank', body:'#dcb96a', tiers:[[0,0.86],[0.30,0.14]] },
-    { id:'infra', plot:[1,3], ox:0.16, oy:0.16, w:2.95, d:2.95, h:74, roof:'dish', body:'#a3aabc', tiers:[[0,1]] }
+    { id:'head', plot:[0,0], ox:0.22, oy:0.22, w:2.55, d:2.55, h:196, roof:'tank', body:'#d9a05b', tiers:[[0,0.66],[0.34,0.22],[0.62,0.12]], crown:true },
+    { id:'research', plot:[1,0], ox:0.34, oy:0.34, w:2.30, d:2.30, h:96, roof:'ac', body:'#93b3aa', prop:'dome' },
+    { id:'learning', plot:[2,0], ox:0.26, oy:0.26, w:2.45, d:2.45, h:152, roof:'garden', body:'#b996c2', tiers:[[0,0.52],[0.30,0.26],[0.58,0.14],[0.82,0.08]] },
+    { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.15, d:3.05, h:64, roof:'vents', body:'#cf8a6c', prop:'chimney' },
+    { id:'analysis', plot:[2,2], ox:0.40, oy:0.40, w:2.30, d:2.30, h:300, base:20, roof:'antenna', body:'#e0cba6', founder:true, spire:true, tiers:[[0,0.82],[0.20,0.18]] },
+    { id:'publishing', plot:[2,1], ox:0.34, oy:0.34, w:2.20, d:2.20, h:148, roof:'dish', body:'#96a9c6', prop:'stack', tiers:[[0,0.84],[0.22,0.16]] },
+    { id:'testing', plot:[1,1], ox:0.32, oy:0.32, w:2.25, d:2.25, h:78, roof:'ac', body:'#9dbb92', tiers:[[0,0.62],[0.34,0.38]] },
+    { id:'community', plot:[0,2], ox:0.30, oy:0.30, w:2.55, d:2.55, h:46, roof:'garden', body:'#d59db2', prop:'wings' },
+    { id:'sales', plot:[1,2], ox:0.36, oy:0.36, w:2.20, d:2.20, h:118, roof:'tank', body:'#dcb96a', tiers:[[0,0.80],[0.26,0.20]] },
+    { id:'infra', plot:[1,3], ox:0.46, oy:0.46, w:2.15, d:2.15, h:214, roof:'dish', body:'#a3aabc', tiers:[[0,0.78],[0.26,0.22]], crown:true }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -325,6 +325,12 @@
       isoBox(c, b.x, b.y + b.d - 0.7, b.w, 0.7, zb + 5, 26, body);
       isoBox(c, b.x + b.w - 0.7, b.y, 0.7, b.d - 0.7, zb + 5, 22, body);
     }
+    if (b.crown) {
+      var ctop = iso(b.x + b.w / 2, b.y + b.d / 2, z);
+      c.strokeStyle = '#b9a17c'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(ctop[0], ctop[1]); c.lineTo(ctop[0], ctop[1] - 22); c.stroke();
+      c.beginPath(); c.arc(ctop[0], ctop[1] - 22, 1.9, 0, 7); c.fillStyle = rgba(accent, 0.95); c.fill();
+    }
     if (b.founder) founderRoom(c, b, zb);
     roofProp(c, b, accent, zb);
   }
@@ -362,6 +368,12 @@
     c.beginPath(); c.moveTo(m[0], m[1]); c.lineTo(m[0], m[1] - 16); c.stroke();
     c.beginPath(); c.arc(m[0], m[1] - 16, 2.4, 0, 7); c.fillStyle = '#ffc857'; c.fill();
     c.beginPath(); c.arc(m[0], m[1] - 16, 6.5, 0, 7); c.fillStyle = 'rgba(255,200,87,.28)'; c.fill();
+    if (b.spire) {
+      c.strokeStyle = '#b7a184'; c.lineWidth = 2.2;
+      c.beginPath(); c.moveTo(m[0], m[1] - 16); c.lineTo(m[0], m[1] - 58); c.stroke();
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(m[0] - 4, m[1] - 34); c.lineTo(m[0] + 4, m[1] - 34); c.stroke();
+    }
   }
 
   function placeBuilding(b) {
