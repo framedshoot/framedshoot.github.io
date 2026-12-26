@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T14:15:53+05:45",
- "generated_at_utc": "2026-12-26T08:30:53+00:00",
+ "generated_at": "2026-12-26T14:33:44+05:45",
+ "generated_at_utc": "2026-12-26T08:48:44+00:00",
  "totals": {
-  "workers": 27,
-  "working": 22,
+  "workers": 26,
+  "working": 21,
   "waiting": 1,
   "idle": 4,
   "blocked": 0
@@ -14,8 +14,8 @@
    "id": "head",
    "name": "Head Office",
    "purpose": "Direction, platform and the founder's room",
-   "workers": 2,
-   "working": 0,
+   "workers": 4,
+   "working": 2,
    "waiting": 0,
    "idle": 2,
    "blocked": 0
@@ -74,8 +74,8 @@
    "id": "testing",
    "name": "Testing",
    "purpose": "Quality gates and review",
-   "workers": 0,
-   "working": 0,
+   "workers": 1,
+   "working": 1,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
-   "working": 4,
+   "workers": 3,
+   "working": 3,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -104,8 +104,8 @@
    "id": "analysis",
    "name": "Analysis",
    "purpose": "Watches the city and decides what to improve",
-   "workers": 5,
-   "working": 4,
+   "workers": 2,
+   "working": 1,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -129,6 +129,22 @@
    "expires": null
   },
   {
+   "id": "w8d444a",
+   "role": "Desk",
+   "company": "head",
+   "state": "working",
+   "wakes": 1,
+   "expires": "2026-12-27T08:02:48Z"
+  },
+  {
+   "id": "wfc505c",
+   "role": "Desk",
+   "company": "head",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
    "id": "w6dd349",
    "role": "Structure research",
    "company": "research",
@@ -149,7 +165,7 @@
    "role": "Look test",
    "company": "production",
    "state": "working",
-   "wakes": 0,
+   "wakes": 1,
    "expires": null
   },
   {
@@ -173,7 +189,7 @@
    "role": "3D reel desk",
    "company": "production",
    "state": "working",
-   "wakes": 0,
+   "wakes": 1,
    "expires": null
   },
   {
@@ -241,6 +257,14 @@
    "expires": "2026-12-27T07:52:41Z"
   },
   {
+   "id": "wda66b7",
+   "role": "QA desk",
+   "company": "testing",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
    "id": "w328b1f",
    "role": "Dashboard security",
    "company": "infra",
@@ -257,19 +281,11 @@
    "expires": "2026-12-27T07:42:47Z"
   },
   {
-   "id": "wa7cee2",
-   "role": "City dashboard",
-   "company": "infra",
-   "state": "working",
-   "wakes": 1,
-   "expires": "2026-12-27T07:59:52Z"
-  },
-  {
    "id": "we222d3",
    "role": "App build line",
    "company": "infra",
    "state": "working",
-   "wakes": 1,
+   "wakes": 0,
    "expires": null
   },
   {
@@ -297,36 +313,12 @@
    "expires": null
   },
   {
-   "id": "w8d444a",
-   "role": "City analysis",
-   "company": "analysis",
-   "state": "working",
-   "wakes": 1,
-   "expires": "2026-12-27T08:02:48Z"
-  },
-  {
-   "id": "wda66b7",
-   "role": "Operations review",
-   "company": "analysis",
-   "state": "working",
-   "wakes": 1,
-   "expires": null
-  },
-  {
    "id": "wfb1c2d",
    "role": "Analytics",
    "company": "analysis",
    "state": "working",
    "wakes": 0,
    "expires": "2026-12-27T07:59:57Z"
-  },
-  {
-   "id": "wfc505c",
-   "role": "Metrics",
-   "company": "analysis",
-   "state": "working",
-   "wakes": 1,
-   "expires": null
   }
  ],
  "links": []
