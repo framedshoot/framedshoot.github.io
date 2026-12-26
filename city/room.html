@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="fsg-locked">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
@@ -68,10 +68,26 @@
   .ocopy:active { transform: translateY(1px); }
   .ofoot { flex: 1 1 100%; font-size: 11px; color: #a9a08a; }
 </style>
-<style>html.gated body > :not(#cityGate){visibility:hidden}</style>
-<script src="gate.js?v=2"></script>
+<style id="fsgCss">html.fsg-locked{overflow:hidden} #fsGate{display:none} html.fsg-locked #fsGate{display:flex} html.fsg-locked body>*:not(#fsGate){visibility:hidden!important} #fsGate{position:fixed;inset:0;z-index:2147483000;align-items:center; justify-content:center;padding:24px;background:#f7efe1; background-image:radial-gradient(120% 80% at 50% 0%,#fffdf7 0%,#f7efe1 55%,#f0e5d2 100%); color:#2f2418;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%} #fsGate .fsg-card{width:100%;max-width:340px;background:#fffdf7;border:1px solid rgba(122,92,58,.22); border-radius:16px;padding:22px 20px 18px;box-shadow:0 18px 44px -20px rgba(70,48,20,.45)} #fsGate .fsg-mark{width:34px;height:34px;border-radius:9px;background:#0e0e11;display:flex; align-items:center;justify-content:center;margin-bottom:12px} #fsGate .fsg-mark svg{width:20px;height:20px;display:block} #fsGate h1{margin:0 0 4px;font-size:16px;font-weight:650;letter-spacing:-.01em} #fsGate p{margin:0 0 14px;font-size:12.5px;line-height:1.5;color:#7c6448} #fsGate label{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase; color:#9a8264;font-weight:650;margin:0 0 6px} #fsGate input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px; border:1px solid rgba(122,92,58,.30);background:#fffef9;color:#2f2418;font:inherit;font-size:15px} #fsGate input:focus{outline:none;border-color:#e8c36b;box-shadow:0 0 0 3px rgba(232,195,107,.28)} #fsGate button{width:100%;box-sizing:border-box;margin-top:10px;padding:11px 12px;border-radius:10px; border:0;background:#0e0e11;color:#f7efe1;font:inherit;font-weight:600;font-size:13.5px;cursor:pointer} #fsGate button:disabled{opacity:.5;cursor:default} #fsGate button.ghost{background:transparent;color:#2f2418;border:1px solid rgba(122,92,58,.28);margin-top:8px} #fsGate .fsg-err{min-height:16px;margin-top:9px;font-size:12px;color:#c2503f} #fsGate .fsg-fine{margin:14px 0 0;font-size:11px;line-height:1.45;color:#9a8264} #fsGate .fsg-keep{margin:11px 0 0;font-size:11.5px;color:#7c6448}</style>
+<script>try{if(localStorage.getItem('framegate.token.v2')){document.documentElement.classList.remove('fsg-locked')}}catch(e){}</script>
+<script src="gate.js?v=2" defer></script>
 </head>
 <body>
+<div id="fsGate" role="dialog" aria-modal="true" aria-labelledby="fsgTitle">
+  <form class="fsg-card" autocomplete="on" novalidate onsubmit="return false">
+    <div class="fsg-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z" fill="#f5d12c"/></svg></div>
+    <h1 id="fsgTitle">Inside - Operations City</h1>
+    <p>Private. Enter the password to open it.</p>
+    <input type="text" name="username" autocomplete="username" value="operations city" style="display:none" aria-hidden="true" tabindex="-1">
+    <label for="fsgPw">Password</label>
+    <input id="fsgPw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="password" aria-describedby="fsgErr">
+    <button type="submit" id="fsgGo">Open</button>
+    <div class="fsg-err" id="fsgErr" role="alert" aria-live="polite"></div>
+    <p class="fsg-keep">It remembers this device, so you type it once, not every visit.</p>
+    <p class="fsg-fine">A password screen, not a vault: it keeps out anyone who finds the link, not someone who reads the page source.</p>
+  </form>
+</div>
+
 <div id="app">
   <header>
     <div>
