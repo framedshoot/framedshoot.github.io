@@ -768,3 +768,23 @@ html[data-city-hour="late"] #rail .rail-group,
 html[data-city-hour="blue"] #rail .rail-group{color:rgba(248,241,227,.48)}
 html[data-city-hour="late"] #rail .rail-btn[data-section="settings"]::after,
 html[data-city-hour="blue"] #rail .rail-btn[data-section="settings"]::after{background:rgba(248,241,227,.14)}
+
+/* --------------------------------------------------------- hover card, night --- */
+/* The bubble is paper in daylight, which is right over a cream town. At night it
+   is the brightest thing in the frame, so it goes dark with the chrome - and its
+   label stays bright enough to read against the dark. */
+html[data-city-hour="late"] .bub,
+html[data-city-hour="blue"] .bub{
+  background:rgba(18,22,34,.94);
+  border-color:rgba(248,241,227,.20);
+  color:rgba(248,241,227,.86);
+  box-shadow:0 6px 18px rgba(0,0,0,.42);
+}
+html[data-city-hour="late"] .bub b,
+html[data-city-hour="blue"] .bub b{color:#f8f1e3}
+html[data-city-hour="late"] .bub::after,
+html[data-city-hour="blue"] .bub::after{
+  background:rgba(18,22,34,.94);
+  border-right-color:rgba(248,241,227,.20);
+  border-bottom-color:rgba(248,241,227,.20);
+}
