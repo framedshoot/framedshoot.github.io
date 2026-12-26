@@ -177,7 +177,8 @@
     { id:'analysis', plot:[1,3], ox:0.25, oy:0.25, w:2.90, d:2.90, h:176, base:18, roof:'antenna', body:'#3c4763' },
     { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:112, roof:'dish', body:'#37425c' },
     { id:'testing', plot:[1,1], ox:0.30, oy:0.30, w:2.35, d:2.35, h:84, roof:'ac', body:'#38493f' },
-    { id:'community', plot:[0,2], ox:0.34, oy:0.34, w:2.25, d:2.25, h:76, roof:'garden', body:'#4a3a48' }
+    { id:'community', plot:[0,2], ox:0.34, oy:0.34, w:2.25, d:2.25, h:76, roof:'garden', body:'#4a3a48' },
+    { id:'sales', plot:[1,2], ox:0.30, oy:0.30, w:2.45, d:2.45, h:94, roof:'tank', body:'#4a4438' }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
