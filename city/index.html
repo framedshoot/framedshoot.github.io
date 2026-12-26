@@ -16,10 +16,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l5-3v14M9 20V6l6 3v11M15 20v-8l5 2v6M2 20h20"/></svg>
       <span>City</span>
     </button>
-    <button class="rail-btn" data-section="analytics" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-7"/></svg>
-      <span>Analytics</span>
-    </button>
     <button class="rail-btn" data-section="work" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       <span>Work</span>
@@ -56,12 +52,6 @@
       <canvas id="city" aria-label="Isometric map of the operation"></canvas>
       <div id="banner" class="banner" hidden></div>
     </main>
-
-    <section id="p-analytics" class="panel">
-      <h2 class="p-title">Analytics</h2>
-      <p class="p-note" id="anNote">Reading the numbers…</p>
-      <div id="anBody"></div>
-    </section>
 
     <section id="p-work" class="panel">
       <h2 class="p-title">Work</h2>
@@ -100,6 +90,6 @@
   window.dispatchEvent(new Event('cityprops'));
 </script>
 <script src="panels.js?v=1"></script>
-<script src="city3d.js?v=19"></script>
+<script src="city3d.js?v=20"></script>
 </body>
 </html>
