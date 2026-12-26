@@ -643,32 +643,61 @@
     (st.workers || []).forEach(function (w) { (by[w.company] = by[w.company] || []).push(w); });
     var byId = {};
     buildings.forEach(function (b) { byId[b.id] = b; });
+
+    // one instanced mesh per body part and colour: 25 figures for about 25 draw
+    // calls instead of 175, and every figure stays exactly where it was
+    var spots = [];
     Object.keys(by).forEach(function (id) {
       var b = byId[id] || byId[id === 'infra' ? 'infrastructure' : id];
       if (!b) return;
       var list = by[id];
       list.forEach(function (w, i) {
         var spot = perimeterSpot(b, i, list.length);
-        var col = new THREE.Color(accent[id] || '#8a7357');
-        var mat = new THREE.MeshLambertMaterial({ color: col });
-        var torso = new THREE.Mesh(torsoGeo, mat);
-        torso.position.set(spot.x, 0.375, spot.z);
-        var head = new THREE.Mesh(headGeo, headMat);
-        head.position.set(spot.x, 0.60, spot.z);
-        var legL = new THREE.Mesh(legGeo, legMat);
-        legL.position.set(spot.x - 0.052, 0.12, spot.z);
-        var legR = new THREE.Mesh(legGeo, legMat);
-        legR.position.set(spot.x + 0.052, 0.12, spot.z);
-        var armL = new THREE.Mesh(armGeo, mat);
-        armL.position.set(spot.x - 0.132, 0.365, spot.z);
-        var armR = new THREE.Mesh(armGeo, mat);
-        armR.position.set(spot.x + 0.132, 0.365, spot.z);
-        var pip = new THREE.Mesh(pipGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(PIP[w.state] || PIP.idle) }));
-        pip.position.set(spot.x, 0.735, spot.z);
-        [torso, head, legL, legR, armL, armR].forEach(function (m) { m.castShadow = true; });
-        peopleGroup.add(torso, head, legL, legR, armL, armR, pip);
+        spots.push({ x: spot.x, z: spot.z, company: id, state: w.state, w: w });
         workerHits.push({ x: spot.x, y: 0.42, z: spot.z, w: w });
       });
+    });
+    if (!spots.length) return;
+
+    var M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(1, 1, 1);
+    function inst(geo, mat, list, place, cast) {
+      if (!list.length) return null;
+      var im = new THREE.InstancedMesh(geo, mat, list.length);
+      im.castShadow = cast !== false;
+      list.forEach(function (it, i) {
+        place(it, P);
+        M.compose(P, Q, SC);
+        im.setMatrixAt(i, M);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      peopleGroup.add(im);
+      return im;
+    }
+
+    // head and legs are the same colour for everyone
+    inst(headGeo, headMat, spots, function (s, v) { v.set(s.x, 0.60, s.z); });
+    var legs = [];
+    spots.forEach(function (s) { legs.push({ x: s.x - 0.052, z: s.z }); legs.push({ x: s.x + 0.052, z: s.z }); });
+    inst(legGeo, legMat, legs, function (l, v) { v.set(l.x, 0.12, l.z); });
+
+    // torso and arms take the company colour, so one pair of meshes per company
+    var comps = {};
+    spots.forEach(function (s) { (comps[s.company] = comps[s.company] || []).push(s); });
+    Object.keys(comps).forEach(function (id) {
+      var list = comps[id];
+      var mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(accent[id] || '#8a7357') });
+      inst(torsoGeo, mat, list, function (s, v) { v.set(s.x, 0.375, s.z); });
+      var arms = [];
+      list.forEach(function (s) { arms.push({ x: s.x - 0.132, z: s.z }); arms.push({ x: s.x + 0.132, z: s.z }); });
+      inst(armGeo, mat, arms, function (a, v) { v.set(a.x, 0.365, a.z); });
+    });
+
+    // the state pip keeps its own colour per state
+    var states = {};
+    spots.forEach(function (s) { (states[s.state] = states[s.state] || []).push(s); });
+    Object.keys(states).forEach(function (k) {
+      var mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(PIP[k] || PIP.idle) });
+      inst(pipGeo, mat, states[k], function (s, v) { v.set(s.x, 0.735, s.z); }, false);
     });
   }
 
