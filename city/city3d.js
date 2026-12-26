@@ -68,16 +68,44 @@
       plate.add(plot);
     }
   }
-  // road strips between the plots
+  // road strips between the plots - they run on past the block, so the ground
+  // beyond it reads as the rest of the city instead of empty sand
+  var OUT = 17;                          // the slab reaches 17 units past the block
   for (var r = 1; r < COLS; r++) {
-    var rx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * MARGIN), roadMat);
+    var rx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT), roadMat);
     rx.position.set(r * (PLOT + ROAD) - ROAD / 2, 0.02, H / 2);
     plate.add(rx);
   }
   for (var r2 = 1; r2 < ROWS; r2++) {
-    var rz = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * MARGIN, 0.02, ROAD), roadMat);
+    var rz = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * OUT, 0.02, ROAD), roadMat);
     rz.position.set(W / 2, 0.02, r2 * (PLOT + ROAD) - ROAD / 2);
     plate.add(rz);
+  }
+  // the same grid carried out on every side of the block
+  for (var gx = -OUT; gx < W + OUT; gx += (PLOT + ROAD)) {
+    if (gx > -MARGIN && gx < W + MARGIN) continue;
+    var lx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT), roadMat);
+    lx.position.set(gx, 0.019, H / 2); plate.add(lx);
+  }
+  for (var gz = -OUT; gz < H + OUT; gz += (PLOT + ROAD)) {
+    if (gz > -MARGIN && gz < H + MARGIN) continue;
+    var lz = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * OUT, 0.02, ROAD), roadMat);
+    lz.position.set(W / 2, 0.019, gz); plate.add(lz);
+  }
+  // and low neighbour blocks on the far side of those streets
+  var nbMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.verge) });
+  var nseed = 11, nrnd = function () { nseed = (nseed * 1103515245 + 12345) % 2147483648; return nseed / 2147483648; };
+  for (var bi = -3; bi < COLS + 3; bi++) {
+    for (var bj = -3; bj < ROWS + 3; bj++) {
+      var cx = bi * (PLOT + ROAD) + PLOT / 2, cz = bj * (PLOT + ROAD) + PLOT / 2;
+      if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
+      if (nrnd() < 0.18) continue;
+      var nh = 0.7 + nrnd() * 1.5, nw = PLOT * (0.6 + nrnd() * 0.3);
+      var nb = new THREE.Mesh(new THREE.BoxGeometry(nw, nh, nw * (0.7 + nrnd() * 0.5)), nbMat);
+      nb.position.set(cx, nh / 2, cz);
+      nb.castShadow = true; nb.receiveShadow = true;
+      plate.add(nb);
+    }
   }
 
   // ---------------------------------------------------------------- facades
@@ -286,9 +314,10 @@
   // ---------------------------------------------------------------- camera
   var target = new THREE.Vector3(W / 2, 1.2, H / 2);
   var pan = new THREE.Vector3();        // framing offset from the fit
-  var az = -0.78, pol = 0.95, dist = 14;   // iso-like three-quarter view of the block
+  var az = -0.78, pol = 0.78, dist = 14;   // three-quarter view, high enough to fill the frame
 
   var TOP_PAD = 132;                      // the header and the stat chips own this strip
+  var OVERSCAN = 0.85;                    // push past the edges: no bare corner at the top
   var fitPts = [], fitW = 1, fitH = 1;
   function buildFitBox() {
     // sample the plate's edge and the top of every building: we measure what is
@@ -311,37 +340,35 @@
   function onScreen(d) {
     applyCamera(d);
     camera.updateMatrixWorld(); camera.updateProjectionMatrix();
-    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0;
+    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    var winy0 = 1e9, winy1 = -1e9;
     fitPts.forEach(function (c) {
       fp.copy(c).project(camera);
       var x = (fp.x * 0.5 + 0.5) * fitW, y = (-fp.y * 0.5 + 0.5) * fitH;
       if (x < minx) minx = x; if (x > maxx) maxx = x;
-      if (x > -fitW * 0.15 && x < fitW * 1.15) { if (y < miny) miny = y; if (y > maxy) maxy = y; n++; }
+      if (y < miny) miny = y; if (y > maxy) maxy = y;
+      if (x > 0 && x < fitW) { if (y < winy0) winy0 = y; if (y > winy1) winy1 = y; }
     });
-    return { w: maxx - minx, h: maxy - miny, cy: (miny + maxy) / 2, n: n };
+    // only what is actually on screen counts: a tower off the right edge must not
+    // make the frame look fuller than it is
+    if (winy0 > winy1) { winy0 = miny; winy1 = maxy; }
+    return { w: maxx - minx, h: winy1 - winy0, cy: (winy0 + winy1) / 2 };
   }
   function fitDistance() {
     pan.set(0, 0, 0);                    // measure from a clean frame every time
     var band = Math.max(80, fitH - TOP_PAD);
-    var cover = fitW / fitH < 0.95;      // tall phone viewport: fill it
-    var lo = 4, hi = 320, k, m, f, r;
-    for (k = 0; k < 26; k++) {
-      m = (lo + hi) / 2;
-      f = onScreen(m);
-      r = cover ? f.h / band : Math.max(f.w / fitW, f.h / band);
-      if (r > 1) lo = m; else hi = m;    // closer = bigger
-    }
-    var d = (lo + hi) / 2;
-    if (cover) d *= 0.95;                // a touch closer on a phone
-    // centre what is on screen in the strip below the chips
+    var cover = fitW / fitH < 0.95;      // tall phone viewport: fill it, no bare corner
+    // walk the distance until what is on screen is exactly the size we want
+    // two fixed-point steps: size scales as 1/distance, so the correction is exact
+    var d = 30, k, f, r;
     for (k = 0; k < 3; k++) {
       f = onScreen(d);
-      var wpp = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2) / fitH;
-      var dy = (f.cy - (TOP_PAD + band / 2)) * wpp;
-      var up = new THREE.Vector3();
-      camera.matrixWorld.extractBasis(new THREE.Vector3(), up, new THREE.Vector3());
-      pan.set(0, 0, 0).addScaledVector(up, -dy);
+      r = cover ? Math.min(f.w / fitW, f.h / band) * OVERSCAN : Math.max(f.w / fitW, f.h / band);
+      window.__trace = (window.__trace || []).concat([[Math.round(d * 100) / 100, Math.round(r * 1000) / 1000, Math.round(f.w), Math.round(f.h), band]]);
+      if (Math.abs(r - 1) < 0.005) break;
+      d = Math.max(3, Math.min(400, d * r));
     }
+    pan.set(0, 0, 0);
     return d;
   }
 
@@ -357,10 +384,13 @@
     camera.aspect = w / h;
     camera.setViewOffset(w, h, 0, Math.round(-TOP_PAD / 2), w, h);
     camera.updateProjectionMatrix();
-    dist = Math.min(Math.max(dist, fitDistance() * 0.55), fitDistance() * 2.2);
-    if (!window.__moved) dist = fitDistance();
+    var fitD = fitDistance();
+    if (!window.__moved) dist = fitD;
+    else dist = Math.min(Math.max(dist, fitD * 0.55), fitD * 2.2);
   }
   window.addEventListener('resize', resize);
+  // the stage can change size without a window resize (fonts, the rail settling)
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(canvas.parentElement);
 
   function applyCamera(useDist) {
     var r = useDist || dist;
@@ -447,7 +477,9 @@
   window.__city3d = {
     cam: camera, scene: scene, target: target,
     set: function (o) { if (o.az != null) az = o.az; if (o.pol != null) pol = o.pol;
-      if (o.dist != null) dist = o.dist; applyCamera(); },
+      if (o.dist != null) dist = o.dist;
+      if (o.refit) { dist = fitDistance(); window.__moved = false; }
+      applyCamera(); },
     get: function () { return { az: az, pol: pol, dist: dist, fit: fitDistance() }; }
   };
 
@@ -573,6 +605,15 @@
     clear: function () { while (placed.children.length) placed.remove(placed.children[0]); }
   };
 
+  window.__on = function (d) { return { at: d, m: onScreen(d), pts: fitPts.length, w: fitW, h: fitH, top: TOP_PAD }; };
+  window.__corners = function () {
+    var out = [], v = new THREE.Vector3(), r = { w: fitW, h: fitH };
+    [[-MARGIN,-MARGIN],[W+MARGIN,-MARGIN],[W+MARGIN,H+MARGIN],[-MARGIN,H+MARGIN]].forEach(function (c) {
+      v.set(c[0], 0, c[1]).project(camera);
+      out.push([Math.round((v.x * 0.5 + 0.5) * r.w), Math.round((-v.y * 0.5 + 0.5) * r.h)]);
+    });
+    return { corners: out, dist: dist, az: az, pol: pol, w: fitW, h: fitH, top: TOP_PAD };
+  };
   window.__probe = function () { return { d: dist, fit: fitDistance(), f: footprint(dist), w: fitW, h: fitH, target: target.toArray() }; };
 
   function loop() { applyCamera(); renderer.render(scene, camera); layoutLabels(); requestAnimationFrame(loop); }
