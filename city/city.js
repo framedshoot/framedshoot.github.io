@@ -16,17 +16,18 @@
     void: '#f3e8d6',
     skyTop: '#f7efe1',
     skyBottom: '#ecdcc4',
-    earth: '#c9b393',
-    earthEdge: '#a8906f',
-    plate: '#efe2cb',
-    plateEdge: 'rgba(120,92,58,.28)',
-    plot: '#f6ecd9',
-    plotEdge: 'rgba(120,92,58,.20)',
-    grid: 'rgba(140,110,72,.13)',
-    road: '#b8a486',
-    roadEdge: 'rgba(90,68,42,.30)',
-    dash: 'rgba(255,252,244,.85)',
-    verge: '#e7dcc4'
+    earth: '#a58c68',
+    earthEdge: '#836a4b',
+    plate: '#c9c4a2',
+    plateEdge: 'rgba(74,56,34,.34)',
+    plot: '#e6d9bd',
+    plotEdge: 'rgba(96,72,44,.26)',
+    grid: 'rgba(120,94,60,.18)',
+    road: '#96836a',
+    roadEdge: 'rgba(62,46,28,.40)',
+    dash: 'rgba(255,251,240,.80)',
+    verge: '#d6c9a8',
+    kerb: '#efe6d0'
   };
 
   function iso(x, y, z) { return [(x - y) * TW / 2, (x + y) * TH / 2 - (z || 0)]; }
@@ -104,6 +105,30 @@
 
   function plotOrigin(i, j) { return [i * (PLOT + ROAD), j * (PLOT + ROAD)]; }
 
+  function rectTilesPts(x, y, w, d) { return [iso(x, y), iso(x + w, y), iso(x + w, y + d), iso(x, y + d)]; }
+
+  function drawTree(c, tx, ty, seed) {
+    var h = h32('tree' + seed);
+    var scale = 0.72 + ((h % 40) / 100);
+    var base = iso(tx, ty, 0);
+    var trunkH = 12 * scale;
+    c.fillStyle = '#8a6a45';
+    c.fillRect(base[0] - 1.1 * scale, base[1] - trunkH, 2.2 * scale, trunkH);
+    var cx = base[0], cy = base[1] - trunkH;
+    var r = 8.4 * scale;
+    c.beginPath(); c.ellipse(cx, cy + 1.5, r * 1.02, r * 0.5, 0, 0, 7);
+    c.fillStyle = 'rgba(58,42,24,.16)'; c.fill();
+    var tones = ['#7d8a52', '#6b7a46', '#8e9a5f'];
+    for (var k = 0; k < 3; k++) {
+      var a = (k / 3) * 6.283 + (h % 17) / 17;
+      c.beginPath();
+      c.arc(cx + Math.cos(a) * r * 0.42, cy - r * 0.42 + Math.sin(a) * r * 0.26, r * 0.72, 0, 7);
+      c.fillStyle = tones[k % 3]; c.fill();
+    }
+    c.beginPath(); c.arc(cx - r * 0.16, cy - r * 0.72, r * 0.55, 0, 7);
+    c.fillStyle = '#9aa769'; c.fill();
+  }
+
   function drawGround(c) {
     var m = MARGIN;
     // drop shadow under the whole plate
@@ -143,6 +168,18 @@
       }
     }
 
+    // kerbs along both sides of every road
+    for (var kx = 1; kx < COLS; kx++) {
+      var rxk = kx * PLOT + (kx - 1) * ROAD;
+      poly(c, rectTiles(rxk - 0.16, -MARGIN, 0.16, H + 2 * MARGIN), PAL.kerb);
+      poly(c, rectTiles(rxk + ROAD, -MARGIN, 0.16, H + 2 * MARGIN), PAL.kerb);
+    }
+    for (var ky = 1; ky < ROWS; ky++) {
+      var ryk = ky * PLOT + (ky - 1) * ROAD;
+      poly(c, rectTiles(-MARGIN, ryk - 0.16, W + 2 * MARGIN, 0.16), PAL.kerb);
+      poly(c, rectTiles(-MARGIN, ryk + ROAD, W + 2 * MARGIN, 0.16), PAL.kerb);
+    }
+
     // building shadows and light pools sit on the ground layer
     for (var bi = 0; bi < BUILDINGS.length; bi++) buildingGround(c, BUILDINGS[bi]);
 
@@ -169,6 +206,26 @@
       c.beginPath(); c.moveTo(q0[0], q0[1]); c.lineTo(q1[0], q1[1]); c.stroke();
       c.restore();
     }
+
+    // trees: two park lots, plus a line along the outer verge
+    var used = {};
+    for (var ub = 0; ub < BUILDINGS.length; ub++) used[BUILDINGS[ub].plot.join(',')] = 1;
+    for (var pi2 = 0; pi2 < COLS; pi2++) {
+      for (var pj = 0; pj < ROWS; pj++) {
+        if (used[pi2 + ',' + pj]) continue;
+        var po = plotOrigin(pi2, pj);
+        poly(c, rectTiles(po[0] + 0.35, po[1] + 0.35, PLOT - 0.7, PLOT - 0.7), '#b9bd8b', 'rgba(74,56,34,.18)', 1);
+        var seeds = [[0.95, 1.0], [2.5, 0.85], [1.1, 2.4], [2.75, 2.5], [1.9, 1.7], [3.05, 1.6]];
+        for (var si = 0; si < seeds.length; si++) {
+          drawTree(c, po[0] + seeds[si][0], po[1] + seeds[si][1], pi2 * 31 + pj * 7 + si);
+        }
+      }
+    }
+    var edge = [];
+    for (var t1 = 0.9; t1 < W + MARGIN; t1 += 1.5) edge.push([t1, -MARGIN + 0.55]);
+    for (var t2 = 0.9; t2 < H + MARGIN; t2 += 1.6) edge.push([-MARGIN + 0.55, t2]);
+    for (var t3 = 0.9; t3 < H + MARGIN; t3 += 1.7) edge.push([W + MARGIN - 0.55, t3]);
+    for (var ei = 0; ei < edge.length; ei++) drawTree(c, edge[ei][0], edge[ei][1], ei + 101);
   }
 
   function ensureGround() {
@@ -403,11 +460,12 @@
 
   // Ground contact: soft shadow plus the light each building throws on its apron.
   function buildingGround(c, b) {
-    var o = 0.5, zb = b.base || 0;
-    for (var k = 4; k >= 1; k--) {
-      var e = k * 0.14;
-      poly(c, rectTiles(b.x - o - e, b.y - o - e, b.w + 2 * (o + e), b.d + 2 * (o + e)), 'rgba(96,70,40,.10)');
+    var o = 0.12, zb = b.base || 0;
+    for (var k = 3; k >= 1; k--) {
+      var off = 0.45 + k * 0.55, e = k * 0.10;
+      poly(c, rectTiles(b.x - o + off, b.y - o + off, b.w + 2 * o + e, b.d + 2 * o + e), 'rgba(74,54,30,.13)');
     }
+    poly(c, rectTiles(b.x - o, b.y - o, b.w + 2 * o, b.d + 2 * o), 'rgba(58,42,24,.22)');
     var accent = ACCENT[b.id] || '#f5d12c';
     var p = iso(b.x + b.w / 2, b.y + b.d / 2 + 0.55, 0);
     var rad = (b.w + b.d) * TW * 0.34;
