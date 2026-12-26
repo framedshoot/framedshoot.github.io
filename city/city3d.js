@@ -1584,11 +1584,60 @@
 
   // what the module scripts need: the three objects city3d owns, and the way the
   // lighting module is handed in so the loop renders through it
+  // the module's own buildings list is empty until its staged build has run, so
+  // the labels and the refit wait for ready() and happen once
+  var archLabelled = false;
+  function archLabels() {
+    var a = ARCH;
+    if (!a) return;
+    // the module's handle returns its buildings list as a snapshot taken at init,
+    // before its staged build has run, so it is empty here. Its pick meshes carry
+    // the same ids and are real, so the anchors come from their bounding boxes.
+    var list = [];
+    if (a.buildings && a.buildings.length) {
+      list = a.buildings.map(function (b) { return { id: b.id, cx: b.cx, cz: b.cz, top: b.top }; });
+    } else if (a.pickables) {
+      a.pickables.forEach(function (m) {
+        if (!m.userData || !m.userData.building || !m.geometry) return;
+        m.updateMatrixWorld();
+        m.geometry.computeBoundingBox();
+        var bb = m.geometry.boundingBox;
+        if (!bb) return;
+        var top = new THREE.Vector3().copy(bb.max).applyMatrix4(m.matrixWorld);
+        var mid = new THREE.Vector3().addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(m.matrixWorld);
+        list.push({ id: m.userData.building, cx: mid.x, cz: mid.z, top: top.y });
+      });
+    }
+    if (!list.length) return;
+    list.forEach(function (b) {
+      labels.push({ el: makeLabel(LABELS[b.id] || String(b.id).toUpperCase()), id: b.id,
+                    anchor: new THREE.Vector3(b.cx, b.top + 0.4, b.cz) });
+    });
+    var bd = a.townBounds ? a.townBounds() : a.bounds;
+    if (!bd) return;
+    fitPts.length = 0;
+    for (var k = 0; k <= 20; k++) {
+      var t = k / 20;
+      fitPts.push(new THREE.Vector3(bd.minX + (bd.maxX - bd.minX) * t, 0, bd.minZ));
+      fitPts.push(new THREE.Vector3(bd.minX + (bd.maxX - bd.minX) * t, 0, bd.maxZ));
+      fitPts.push(new THREE.Vector3(bd.minX, 0, bd.minZ + (bd.maxZ - bd.minZ) * t));
+      fitPts.push(new THREE.Vector3(bd.maxX, 0, bd.minZ + (bd.maxZ - bd.minZ) * t));
+    }
+    var mx = (bd.minX + bd.maxX) / 2, mz = (bd.minZ + bd.maxZ) / 2;
+    var hw = (bd.maxX - bd.minX) * 0.5, hd = (bd.maxZ - bd.minZ) * 0.5;
+    fitPtsNear = fitPts.filter(function (c) { return c.x >= mx - hw * 0.2 && c.z > mz - hd * 0.9 && c.z < mz + hd * 0.9; });
+    if (!fitPtsNear.length) fitPtsNear = fitPts.slice();
+    fitBoxBuilt = true;
+    target.set(mx, 1.2, mz);
+    dist = fitDistance();
+    if (window.CITY_CAM && window.CITY_CAM.home) window.CITY_CAM.home();
+  }
+
   window.CITY3D = {
     THREE: THREE, scene: scene, camera: camera, renderer: renderer,
     onLight: function (l) { LIGHT = l; },
-    onArch: function (a) {
-      ARCH = a;
+    onArch: function (a) { ARCH = a; },
+    _unusedOnArch: function (a) {
       (a.buildings || []).forEach(function (b) {
         labels.push({ el: makeLabel(LABELS[b.id] || String(b.id).toUpperCase()), id: b.id,
                       anchor: new THREE.Vector3(b.cx, b.top + 0.4, b.cz) });
@@ -1621,7 +1670,10 @@
     animateCrew(n2);
     if (ARCH) {
       if (ARCH.ready && !ARCH.ready()) ARCH.step(1);
-      else if (ARCH.update) ARCH.update(lastFrame ? Math.min(0.1, (n2 - lastFrame) / 1000) : 0.016, camera);
+      else {
+        if (!archLabelled) { archLabelled = true; archLabels(); }
+        if (ARCH.update) ARCH.update(lastFrame ? Math.min(0.1, (n2 - lastFrame) / 1000) : 0.016, camera);
+      }
     }
     if (LIGHT) { LIGHT.frame(n2); LIGHT.render(); } else renderer.render(scene, camera);
     layoutLabels();
