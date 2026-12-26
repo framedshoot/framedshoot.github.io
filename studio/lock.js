@@ -4,6 +4,13 @@
   var PAYLOAD_URL = 'app.bin';
   var ITERATIONS = 310000;
   var PIN_KEY = 'framed_studio_v2_pin';
+  // Remember-this-device: a marker in localStorage plus the non-extractable AES key in
+  // IndexedDB. Neither one is the password and neither is the PIN. The key can decrypt the
+  // console but cannot be read back out of the browser.
+  var REMEMBER_KEY = 'framed_studio_v3_remember';
+  var DB_NAME = 'framed_studio';
+  var DB_STORE = 'device';
+  var KEY_ID = 'console-key';
 
   var cipher = null;   // the encrypted bytes, fetched once per page load
   var warm = null;     // decrypted console, only while this page stays open
@@ -55,7 +62,109 @@
     var ct = buf.subarray(32);
     var key = await deriveKey(password, salt);
     var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+    return { plain: JSON.parse(new TextDecoder().decode(plain)), key: key };
+  }
+
+  async function decryptWithStoredKey(key) {
+    var buf = await getCipher();
+    var iv = buf.subarray(20, 32);
+    var ct = buf.subarray(32);
+    var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
     return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  // --- remember this device -------------------------------------------------------------
+  // Storage is optional everywhere below: a private window must still open by password.
+
+  function rememberMarker() {
+    try { return localStorage.getItem(REMEMBER_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function setRememberMarker(on) {
+    try {
+      if (on) localStorage.setItem(REMEMBER_KEY, '1');
+      else localStorage.removeItem(REMEMBER_KEY);
+    } catch (e) { /* private window: no marker, the gate simply asks */ }
+  }
+
+  function idb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no indexeddb')); return; }
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('idb open failed')); };
+      req.onblocked = function () { reject(new Error('idb blocked')); };
+    });
+  }
+
+  function idbPut(value) {
+    return idb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(value, KEY_ID);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('idb write failed')); };
+        tx.onabort = function () { reject(tx.error || new Error('idb write aborted')); };
+      });
+    });
+  }
+
+  function idbGet() {
+    return idb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, 'readonly');
+        var q = tx.objectStore(DB_STORE).get(KEY_ID);
+        q.onsuccess = function () { resolve(q.result || null); };
+        q.onerror = function () { reject(q.error || new Error('idb read failed')); };
+      });
+    });
+  }
+
+  function idbClear() {
+    return idb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).delete(KEY_ID);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('idb delete failed')); };
+      });
+    });
+  }
+
+  function forgetDevice() {
+    setRememberMarker(false);
+    idbClear().catch(function () {});
+  }
+
+  async function rememberDevice(key) {
+    try {
+      await idbPut(key);
+      setRememberMarker(true);
+      return true;
+    } catch (e) {
+      // No IndexedDB (private window, or storage refused). Not an error for him: the device
+      // simply asks again next time, and typing the password still gets him in.
+      setRememberMarker(false);
+      return false;
+    }
+  }
+
+  async function tryRemembered() {
+    if (!rememberMarker()) return false;
+    try {
+      var key = await idbGet();
+      if (!key) { setRememberMarker(false); return false; }
+      warm = await decryptWithStoredKey(key);
+      await mount();
+      return true;
+    } catch (e) {
+      // Re-keyed with a different password, or the stored key is unusable: forget it and ask.
+      forgetDevice();
+      return false;
+    }
   }
 
   function loadScript(src) {
@@ -108,9 +217,11 @@
     btn.disabled = true;
     btn.textContent = 'Unlocking...';
     try {
-      warm = await decryptConsole(pw);
+      var opened = await decryptConsole(pw);
+      warm = opened.plain;
       await mount();
       $('pwInput').value = '';
+      await rememberDevice(opened.key);
     } catch (err) {
       warm = null;
       var msg = String((err && err.message) || err);
@@ -198,7 +309,8 @@
     },
     clearPin: function () {
       try { localStorage.removeItem(PIN_KEY); } catch (e) {}
-    }
+    },
+    forget: function () { forgetDevice(); }
   };
 
   // --- wiring ---
@@ -217,5 +329,9 @@
     $('roleOwnerBtn').classList.remove('on');
   });
 
-  showPasswordMode();
+  (async function boot() {
+    var remembered = false;
+    try { remembered = await tryRemembered(); } catch (e) { remembered = false; }
+    if (!remembered) showPasswordMode();
+  })();
 })();
