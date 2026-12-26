@@ -1,0 +1,58 @@
+{
+  "kit": "assets/cityprops/cityprops.js",
+  "module": "ES module, zero imports; pass your own three r160 namespace to createPropKit(THREE)",
+  "units": "1 unit = 1 metre, y = 0 is the ground, origin at the footprint centre, car nose faces +X",
+  "city_scale": 0.25,
+  "ranks": [
+    {
+      "rank": 1,
+      "name": "worker",
+      "car": { "model": "hatch", "colour": "#e8e4da", "length_m": 3.9, "width_m": 1.76, "height_m": 1.5 },
+      "house": { "model": "cottage", "width_m": 8, "depth_m": 7, "storeys": 1, "roof": "gable" }
+    },
+    {
+      "rank": 2,
+      "name": "desk",
+      "car": { "model": "sedan", "colour": "#4a6f8f", "length_m": 4.6, "width_m": 1.82, "height_m": 1.44 },
+      "house": { "model": "townhouse", "width_m": 9, "depth_m": 8, "storeys": 2, "roof": "flat parapet" }
+    },
+    {
+      "rank": 3,
+      "name": "manager",
+      "car": { "model": "suv", "colour": "#3f6b52", "length_m": 4.72, "width_m": 1.92, "height_m": 1.84 },
+      "house": { "model": "gabled", "width_m": 11, "depth_m": 9, "storeys": 2, "roof": "gable", "garage": "single" }
+    },
+    {
+      "rank": 4,
+      "name": "executive",
+      "car": { "model": "sports", "colour": "#8c3a34", "length_m": 4.8, "width_m": 1.88, "height_m": 1.22 },
+      "house": { "model": "villa", "width_m": 13, "depth_m": 10, "storeys": 3, "roof": "hip", "garage": "single", "terrace": true }
+    },
+    {
+      "rank": 5,
+      "name": "founder",
+      "car": { "model": "saloon", "colour": "#a8894f", "length_m": 5.2, "width_m": 1.9, "height_m": 1.46 },
+      "house": { "model": "founder", "width_m": 15, "depth_m": 11, "storeys": 3, "roof": "stepped", "garage": "double", "terrace": true, "portico": true }
+    }
+  ],
+  "urgent_pickup": {
+    "model": "bmw",
+    "colour": "#0b0c0e",
+    "available_to": "any rank",
+    "length_m": 5.24,
+    "width_m": 1.94,
+    "height_m": 1.42,
+    "note": "a distinct model, not a recolour: longer bonnet, upright double-kidney grille, chrome waist and sill strips, lower stance"
+  },
+  "pools": {
+    "office": "office cars parked at the office",
+    "home": "home cars parked at the houses",
+    "use": "a car is only used when the task is urgent; otherwise walking"
+  },
+  "budget": {
+    "car_triangles": "456-480",
+    "house_triangles": "204-656",
+    "material": "one shared MeshStandardMaterial, vertex colours, flat shading",
+    "draw_calls": "one per prop; use vehicleGeometry(rank)/houseGeometry(rank) with InstancedMesh for crowds"
+  }
+}

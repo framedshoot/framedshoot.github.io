@@ -289,52 +289,59 @@
   var az = -0.78, pol = 0.95, dist = 14;   // iso-like three-quarter view of the block
 
   var TOP_PAD = 132;                      // the header and the stat chips own this strip
-  var fitBox = [], fitW = 1, fitH = 1;
+  var fitPts = [], fitW = 1, fitH = 1;
   function buildFitBox() {
-    var maxH = 0;
-    (window.CITY_BUILDINGS || []).forEach(function (b) { maxH = Math.max(maxH, px(b.h)); });
-    var x0 = -MARGIN, x1 = W + MARGIN, z0 = -MARGIN, z1 = H + MARGIN;
-    [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(function (c) {
-      fitBox.push(new THREE.Vector3(c[0], 0, c[1]), new THREE.Vector3(c[0], maxH, c[1]));
+    // sample the plate's edge and the top of every building: we measure what is
+    // actually on screen, so the block fills the frame instead of floating in it
+    var x0 = -MARGIN, x1 = W + MARGIN, z0 = -MARGIN, z1 = H + MARGIN, k, t;
+    for (k = 0; k <= 20; k++) {
+      t = k / 20;
+      fitPts.push(new THREE.Vector3(x0 + (x1 - x0) * t, 0, z0));
+      fitPts.push(new THREE.Vector3(x0 + (x1 - x0) * t, 0, z1));
+      fitPts.push(new THREE.Vector3(x0, 0, z0 + (z1 - z0) * t));
+      fitPts.push(new THREE.Vector3(x1, 0, z0 + (z1 - z0) * t));
+    }
+    (window.CITY_BUILDINGS || []).forEach(function (b) {
+      var p0 = place(b);
+      fitPts.push(new THREE.Vector3(p0.x + b.w / 2, px(b.h), p0.y + b.d / 2));
     });
   }
-  // the plate's footprint on screen, in stage pixels, from distance d
+  // vertical extent of what is on screen, in stage pixels, from distance d
   var fp = new THREE.Vector3();
-  function footprint(d) {
+  function onScreen(d) {
     applyCamera(d);
     camera.updateMatrixWorld(); camera.updateProjectionMatrix();
-    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
-    fitBox.forEach(function (c) {
+    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0;
+    fitPts.forEach(function (c) {
       fp.copy(c).project(camera);
       var x = (fp.x * 0.5 + 0.5) * fitW, y = (-fp.y * 0.5 + 0.5) * fitH;
       if (x < minx) minx = x; if (x > maxx) maxx = x;
-      if (y < miny) miny = y; if (y > maxy) maxy = y;
+      if (x > -fitW * 0.15 && x < fitW * 1.15) { if (y < miny) miny = y; if (y > maxy) maxy = y; n++; }
     });
-    return { w: maxx - minx, h: maxy - miny, cx: (minx + maxx) / 2, cy: (miny + maxy) / 2 };
+    return { w: maxx - minx, h: maxy - miny, cy: (miny + maxy) / 2, n: n };
   }
-  // A tall phone viewport gets the cover fit: the city fills the frame and runs off
-  // the top and bottom, with the whole width of the block still on screen. A wide
-  // desktop viewport keeps the entire plate in view.
   function fitDistance() {
+    pan.set(0, 0, 0);                    // measure from a clean frame every time
     var band = Math.max(80, fitH - TOP_PAD);
-    var cover = fitW / fitH < 0.95;
-    var lo = 4, hi = 320, k, f, m;
+    var cover = fitW / fitH < 0.95;      // tall phone viewport: fill it
+    var lo = 4, hi = 320, k, m, f, r;
     for (k = 0; k < 26; k++) {
       m = (lo + hi) / 2;
-      f = footprint(m);
-      var r = cover ? Math.min(f.w / fitW, f.h / band) : Math.max(f.w / fitW, f.h / band);
-      if (r > 1) lo = m; else hi = m;            // closer = bigger
+      f = onScreen(m);
+      r = cover ? f.h / band : Math.max(f.w / fitW, f.h / band);
+      if (r > 1) lo = m; else hi = m;    // closer = bigger
     }
-    // on a phone, come in past the fit so the block fills the frame and the land
-    // only shows past the edges
-    var d = ((lo + hi) / 2) * (cover ? 0.82 : 0.90), f2 = footprint(d);
-    // slide the view so the block is centred in the strip below the chips
-    var wpp = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2) / fitH;
-    var dx = (f2.cx - fitW / 2) * wpp;
-    var dy = (f2.cy - (TOP_PAD + band / 2)) * wpp;
-    var right = new THREE.Vector3(), up = new THREE.Vector3();
-    camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
-    pan.set(0, 0, 0).addScaledVector(right, dx).addScaledVector(up, -dy);
+    var d = (lo + hi) / 2;
+    if (cover) d *= 0.95;                // a touch closer on a phone
+    // centre what is on screen in the strip below the chips
+    for (k = 0; k < 3; k++) {
+      f = onScreen(d);
+      var wpp = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2) / fitH;
+      var dy = (f.cy - (TOP_PAD + band / 2)) * wpp;
+      var up = new THREE.Vector3();
+      camera.matrixWorld.extractBasis(new THREE.Vector3(), up, new THREE.Vector3());
+      pan.set(0, 0, 0).addScaledVector(up, -dy);
+    }
     return d;
   }
 
@@ -343,7 +350,7 @@
     var r = canvas.parentElement.getBoundingClientRect();
     var w = Math.max(1, r.width), h = Math.max(1, r.height);
     fitW = w; fitH = h; stageW = w; stageH = h; lastKey = '';
-    if (!fitBox.length) buildFitBox();
+    if (!fitPts.length) buildFitBox();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
@@ -482,10 +489,14 @@
   var peopleGroup = new THREE.Group();
   scene.add(peopleGroup);
   var PIP = { working: '#4f8a52', waiting: '#d99a1f', blocked: '#c0392b', idle: '#9a8264' };
-  var bodyGeo = new THREE.CapsuleGeometry(0.115, 0.24, 3, 8);
-  var headGeo = new THREE.SphereGeometry(0.105, 10, 8);
-  var pipGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  // a figure you can read as a person at city distance: legs, torso, arms, head
+  var torsoGeo = new THREE.CylinderGeometry(0.095, 0.125, 0.27, 6);
+  var headGeo = new THREE.SphereGeometry(0.088, 10, 8);
+  var legGeo = new THREE.BoxGeometry(0.055, 0.24, 0.06);
+  var armGeo = new THREE.BoxGeometry(0.045, 0.21, 0.05);
+  var pipGeo = new THREE.SphereGeometry(0.052, 8, 6);
   var headMat = new THREE.MeshLambertMaterial({ color: 0xe9b78d });
+  var legMat = new THREE.MeshLambertMaterial({ color: 0x3d342c });
 
   function perimeterSpot(b, i, n) {
     var p0 = place(b);
@@ -512,15 +523,23 @@
       list.forEach(function (w, i) {
         var spot = perimeterSpot(b, i, list.length);
         var col = new THREE.Color(accent[id] || '#8a7357');
-        var body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: col }));
-        body.position.set(spot.x, 0.30, spot.z);
-        body.castShadow = true;
+        var mat = new THREE.MeshLambertMaterial({ color: col });
+        var torso = new THREE.Mesh(torsoGeo, mat);
+        torso.position.set(spot.x, 0.375, spot.z);
         var head = new THREE.Mesh(headGeo, headMat);
-        head.position.set(spot.x, 0.53, spot.z);
-        head.castShadow = true;
+        head.position.set(spot.x, 0.60, spot.z);
+        var legL = new THREE.Mesh(legGeo, legMat);
+        legL.position.set(spot.x - 0.052, 0.12, spot.z);
+        var legR = new THREE.Mesh(legGeo, legMat);
+        legR.position.set(spot.x + 0.052, 0.12, spot.z);
+        var armL = new THREE.Mesh(armGeo, mat);
+        armL.position.set(spot.x - 0.132, 0.365, spot.z);
+        var armR = new THREE.Mesh(armGeo, mat);
+        armR.position.set(spot.x + 0.132, 0.365, spot.z);
         var pip = new THREE.Mesh(pipGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(PIP[w.state] || PIP.idle) }));
-        pip.position.set(spot.x, 0.70, spot.z);
-        peopleGroup.add(body, head, pip);
+        pip.position.set(spot.x, 0.735, spot.z);
+        [torso, head, legL, legR, armL, armR].forEach(function (m) { m.castShadow = true; });
+        peopleGroup.add(torso, head, legL, legR, armL, armR, pip);
       });
     });
   }

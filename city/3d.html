@@ -94,6 +94,11 @@
 <script src="buildings.js"></script>
 <script src="interior.js"></script>
 <script src="vendor/three.min.js"></script>
+<script type="module">
+  import { createPropKit } from './assets/cityprops/cityprops.js';
+  window.CITY_PROPS = createPropKit(window.THREE);
+  window.dispatchEvent(new Event('cityprops'));
+</script>
 <script src="city3d.js?v=1"></script>
 </body>
 </html>
