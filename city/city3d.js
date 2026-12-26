@@ -405,6 +405,25 @@
   // apart so none ever sits on another, and keep them all below the stat chips.
   var v = new THREE.Vector3();
   var lastKey = '', stageW = 1, stageH = 1;
+  // The arch module's own tier test compares the camera against its building centres
+  // and never fires: from the default framing the nearest block is 26.8 units away and
+  // its threshold is nine, and zooming in does not move the number at all, so the
+  // cut-open tier is unreachable and the whole town draws flat. This decides the near
+  // set here instead, from the camera to each block in the same units the blocks are
+  // built in, so the cut-open tier is what it should be: the reward for coming close
+  // enough that a floor reads as a floor, never something the overview pays for.
+  var TIER_NEAR = 9;
+  function tierPass() {
+    if (!ARCH || !ARCH.setNear) return;
+    var p = camera.position, ids = [];
+    for (var i = 0; i < buildings.length; i++) {
+      var b = buildings[i], q = place(b);
+      var dx = p.x - (q.x + b.w / 2), dz = p.z - (q.y + b.d / 2);
+      if (Math.sqrt(dx * dx + dz * dz) <= TIER_NEAR) ids.push(b.id);
+    }
+    ARCH.setNear(ids);
+  }
+
   function layoutLabels() {
     // project against the camera as it is now, not as it was on the previous frame.
     // three.js only refreshes matrixWorldInverse inside render(), so a pass that runs
@@ -415,6 +434,7 @@
     if (camera.matrixWorldInverse && camera.matrixWorldInverse.copy) {
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     }
+    if (ARCH && ARCH.setNear) tierPass();
     // one pass per camera change, not per frame. The camera's own position is in the
     // key because the arch module and the camera presets move it without touching
     // az/pol/dist, and a label laid out for the previous frame is a label in the grass
