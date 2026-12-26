@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T20:49:42+05:45",
- "generated_at_utc": "2026-12-26T15:04:42+00:00",
+ "generated_at": "2026-12-26T20:54:04+05:45",
+ "generated_at_utc": "2026-12-26T15:09:04+00:00",
  "totals": {
   "workers": 24,
   "working": 20,
@@ -14,8 +14,8 @@
    "id": "head",
    "name": "Head Office",
    "purpose": "Direction, platform and the founder's room",
-   "workers": 4,
-   "working": 2,
+   "workers": 5,
+   "working": 3,
    "waiting": 0,
    "idle": 2,
    "blocked": 0
@@ -44,8 +44,8 @@
    "id": "publishing",
    "name": "Publishing",
    "purpose": "Uploads, scheduling and packaging",
-   "workers": 2,
-   "working": 2,
+   "workers": 1,
+   "working": 1,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -64,8 +64,8 @@
    "id": "learning",
    "name": "Learning",
    "purpose": "Storytelling and craft",
-   "workers": 3,
-   "working": 3,
+   "workers": 2,
+   "working": 2,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -74,8 +74,8 @@
    "id": "testing",
    "name": "Testing",
    "purpose": "Quality gates and review",
-   "workers": 0,
-   "working": 0,
+   "workers": 1,
+   "working": 1,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 6,
-   "working": 6,
+   "workers": 7,
+   "working": 7,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -94,8 +94,8 @@
    "id": "sales",
    "name": "Sales",
    "purpose": "Outreach and revenue",
-   "workers": 2,
-   "working": 2,
+   "workers": 1,
+   "working": 1,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -135,6 +135,14 @@
    "state": "working",
    "wakes": 1,
    "expires": "2026-12-27T08:02:48Z"
+  },
+  {
+   "id": "wb95c07",
+   "role": "Desk",
+   "company": "head",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:04:53Z"
   },
   {
    "id": "wfc505c",
@@ -193,28 +201,12 @@
    "expires": null
   },
   {
-   "id": "wa34d06",
-   "role": "Back catalogue",
-   "company": "publishing",
-   "state": "working",
-   "wakes": 2,
-   "expires": null
-  },
-  {
    "id": "w46d2f8",
    "role": "Comment replies",
    "company": "community",
    "state": "idle",
    "wakes": 1,
    "expires": null
-  },
-  {
-   "id": "w1374b7",
-   "role": "Learning desk",
-   "company": "learning",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T08:30:05Z"
   },
   {
    "id": "w3ddb18",
@@ -231,6 +223,14 @@
    "state": "working",
    "wakes": 0,
    "expires": "2026-12-27T07:52:41Z"
+  },
+  {
+   "id": "w69109e",
+   "role": "QA desk",
+   "company": "testing",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:04:58Z"
   },
   {
    "id": "w010423",
@@ -257,6 +257,14 @@
    "expires": "2026-12-27T15:00:11Z"
   },
   {
+   "id": "w4ef21d",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T15:04:59Z"
+  },
+  {
    "id": "w50292d",
    "role": "Infra desk",
    "company": "infra",
@@ -278,14 +286,6 @@
    "company": "infra",
    "state": "working",
    "wakes": 0,
-   "expires": null
-  },
-  {
-   "id": "w6c7f9a",
-   "role": "Promo desk",
-   "company": "sales",
-   "state": "working",
-   "wakes": 1,
    "expires": null
   },
   {
