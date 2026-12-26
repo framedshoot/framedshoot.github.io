@@ -2,7 +2,7 @@
 // person who finds the link from wandering in. It does not stop anyone who
 // reads the page source, because everything here runs in their browser.
 (function () {
-  var HASH = '0bcf6d875e6c7a467ff4c6a089be4f34b7503d88310fa47c2169330ebd981179';
+  var HASH = '34eb76580413314401a021bddd9c74547d15a1a70cbb30394df749b86cbc119d';
   var KEY = 'city-gate-v1';
 
   function norm(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
