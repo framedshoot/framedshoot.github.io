@@ -45,7 +45,7 @@
       '<input id="gateCode" type="password" inputmode="text" autocapitalize="none" autocomplete="current-password" spellcheck="false" placeholder="password" aria-label="Password">',
       '<button type="submit">Open</button>',
       '<div class="err" id="gateErr"></div>',
-      '<div class="fine">A code screen, not a vault: it keeps out anyone who finds the link, not someone who reads the page source.</div>',
+      '<div class="fine">A password screen, not a vault: it keeps out anyone who finds the link, not someone who reads the page source.</div>',
       '</form>'
     ].join('');
     document.body.appendChild(el);
