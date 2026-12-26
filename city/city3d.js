@@ -412,6 +412,13 @@
       placed = placed.slice(0, 4);
     }
     var taken = [], dropped = [];
+    // a speech bubble is an obstacle like a placed label. Without this the bubble
+    // lands on a name and clips it to half a word.
+    var bub = document.querySelector('.bub');
+    if (bub) {
+      var br = bub.getBoundingClientRect(), sr = canvas.parentElement.getBoundingClientRect();
+      if (br.width > 1) taken.push({ x: br.left - sr.left, y: br.top - sr.top, w: br.width, h: br.height });
+    }
     // no sliding sideways: a label sits on its own building or it is not shown.
     // Sliding is what turned a far view into a stack of tags over the middle.
     // Stepping it above or below its own building is a stagger, not a slide, and
