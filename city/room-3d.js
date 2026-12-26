@@ -705,7 +705,7 @@
       var portrait = (host.clientHeight || 1) > (host.clientWidth || 1) * 1.15;
       // stand in the back-left corner, pulled back, and look across the desks to
       // the board so the lift and the stairs along the right wall are in frame
-      var cx = portrait ? 1.15 : 0.82, cz = room.d - (portrait ? 0.62 : 0.66);
+      var cx = portrait ? 0.85 : 0.60, cz = room.d - 0.50;
       var ax = room.w * (portrait ? 0.62 : 0.56), az = 1.2;
       yaw = Math.atan2(-(ax - cx), -(az - cz));
       pitch = portrait ? -0.13 : -0.035;
@@ -759,6 +759,18 @@
     camera.rotation.set(0, 0, 0);
     camera.rotateY(yaw);
     camera.rotateX(pitch);
+    // a nameplate a metre from the eye filled half the frame and read as a
+    // billboard on the floor. It fades out as it gets close and shrinks a little,
+    // so a label never beats the object it names.
+    if (roomRef && roomRef.people) roomRef.people.forEach(function (p) {
+      if (!p.tag) return;
+      var d = camera.position.distanceTo(p.tag.position);
+      var fade = Math.min(1, Math.max(0, (d - 1.6) / 0.8));
+      p.tag.visible = fade > 0.02;
+      if (p.tag.material) p.tag.material.opacity = fade;
+      var sc2 = Math.min(1, d / 2.6), sc3 = Math.max(sc2, 0.3);
+      p.tag.scale.set(0.98 * sc3, 0.25 * sc3, 1);
+    });
     renderer.render(scene, camera);
   }
 

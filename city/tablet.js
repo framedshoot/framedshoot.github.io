@@ -344,6 +344,9 @@
     S.busy = true;
     S.open = true;
     S.el.hidden = false;
+    // a hook for the page: anything it wants out of the way while the tablet is
+    // out can key off this class
+    document.documentElement.classList.add('city-tablet-open');
     if (S.btn) S.btn.hidden = true;
     placeBtn();
     load(function (st) { if (st) paint(st); else paintError(); });
@@ -358,6 +361,7 @@
     if (!S.open) return;
     S.open = false;
     S.el.classList.remove('is-out');
+    document.documentElement.classList.remove('city-tablet-open');
     if (S.btn) S.btn.hidden = false;
     setTimeout(function () { if (!S.open) S.el.hidden = true; }, 460);
   }
