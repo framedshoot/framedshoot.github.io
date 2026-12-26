@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 32,
-  "latestVersionName": "3.5.6",
-  "versionCode": 32,
-  "versionName": "3.5.6",
+  "latestVersionCode": 33,
+  "latestVersionName": "3.5.7",
+  "versionCode": 33,
+  "versionName": "3.5.7",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "The build tag is gone from the camera, updates arrive as a notification as well as the bubble, and the app no longer does work faster than you can act.",
+  "releaseNotes": "The app now proves who it is to the server with its own key, and when the server asks it to slow down it waits and tries again instead of giving up.",
   "forceUpdate": false
 }
