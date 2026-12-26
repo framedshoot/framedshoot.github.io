@@ -599,7 +599,23 @@
           age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
         }
       })
-      .catch(function () {});
+      .catch(function () {
+        // a later blip must not wipe a good reading: keep the last one on screen
+        if (lastState) return;
+        // no reading is not zero workers: say so rather than showing a row of zeros
+        ['working', 'waiting', 'idle', 'blocked'].forEach(function (k) {
+          var el = document.querySelector('#counts .pill[data-k="' + k + '"] b');
+          if (el) el.textContent = '-';
+        });
+        var clock2 = document.getElementById('hudClock');
+        if (clock2) clock2.textContent = '--:--';
+        var age2 = document.getElementById('hudAge');
+        if (age2) age2.textContent = 'no reading';
+        var sub2 = document.getElementById('hudSub');
+        if (sub2) sub2.textContent = 'waiting for the first reading';
+        var dot = document.querySelector('#hudDot') || document.querySelector('.hud-dot');
+        if (dot) dot.classList.add('is-stale');
+      });
   }
 
   resize();
