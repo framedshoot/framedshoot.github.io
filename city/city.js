@@ -31,6 +31,66 @@
     kerb: '#efe6d0'
   };
 
+  // ---------------------------------------------------------------- the hour
+  // The desk has a lighting module that owns html[data-city-hour]. The phone has
+  // none, so on this page this file is the single writer of that attribute - and
+  // only while nothing else has claimed it. Same three words and the same
+  // thresholds as the desk's index.html, so 9 pm means the same thing on both.
+  var HOUR = 'day';
+  var DAYPAL = {};
+  Object.keys(PAL).forEach(function (k) { DAYPAL[k] = PAL[k]; });
+
+  function hourMode() {
+    var h = new Date().getHours();
+    return (h >= 20 || h < 6) ? 'blue' : (h >= 17 ? 'late' : 'day');
+  }
+  // A colour at night: mixed toward the night ink, keeping its own hue so every
+  // building stays its company's colour, only darker. Alpha is preserved.
+  function night(c, k) {
+    if (HOUR === 'day' || !c) return c;
+    var m = String(c).match(/^(rgba?)\(([^)]+)\)$/i), rgb = null, a = 1;
+    if (m) {
+      var p = m[2].split(',').map(function (x) { return parseFloat(x); });
+      rgb = [p[0], p[1], p[2]]; a = p.length > 3 ? p[3] : 1;
+    } else if (/^#[0-9a-f]{6}$/i.test(c)) {
+      rgb = [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)];
+    } else if (/^#[0-9a-f]{3}$/i.test(c)) {
+      rgb = [parseInt(c[1] + c[1], 16), parseInt(c[2] + c[2], 16), parseInt(c[3] + c[3], 16)];
+    }
+    if (!rgb) return c;
+    var t = HOUR === 'blue' ? [24, 32, 54] : [96, 64, 34];
+    var amt = (k == null ? (HOUR === 'blue' ? 0.60 : 0.24) : k);
+    var out = rgb.map(function (v, i) { return Math.round(v + (t[i] - v) * amt); });
+    return m ? 'rgba(' + out.join(',') + ',' + a + ')' : 'rgb(' + out.join(',') + ')';
+  }
+  function applyHour() {
+    HOUR = hourMode();
+    Object.keys(DAYPAL).forEach(function (k) { PAL[k] = DAYPAL[k]; });
+    if (HOUR !== 'day') {
+      Object.keys(DAYPAL).forEach(function (k) { PAL[k] = night(DAYPAL[k]); });
+      if (HOUR === 'late') { PAL.skyTop = '#f7e3bd'; PAL.skyBottom = '#e7c79b'; }
+      else {
+        // the plate is the biggest surface on the page, so it is set by hand
+        // rather than mixed: a flat lavender ring around a night city reads as a
+        // mistake, and at 1280 it is the first thing the eye lands on.
+        PAL.skyTop = '#1b2338'; PAL.skyBottom = '#2c3550';
+        PAL.void = '#141a2b';
+        PAL.earth = '#20273a'; PAL.earthEdge = '#171d2c';
+        PAL.plate = '#283044'; PAL.plateEdge = 'rgba(8,12,20,.55)';
+        PAL.verge = '#2a3145'; PAL.kerb = '#333b52';
+        PAL.plot = '#2b3244'; PAL.plotEdge = 'rgba(8,12,20,.40)';
+        PAL.grid = 'rgba(200,214,240,.10)';
+        PAL.road = '#232a3b'; PAL.roadEdge = 'rgba(6,9,16,.60)';
+        PAL.dash = 'rgba(240,235,220,.38)';
+      }
+    }
+    groundKey = ''; groundCache = null;
+    if (typeof BUILDINGS !== 'undefined' && BUILDINGS.forEach) BUILDINGS.forEach(function (b) { b._k = null; });
+    if (!window.CITY_LIGHT && document.documentElement) {
+      document.documentElement.setAttribute('data-city-hour', HOUR);
+    }
+  }
+
   // Tilt on X: drag down tips the plate toward the viewer (more map from above),
   // drag up brings you down to street level. Both axes come out of one pair of
   // factors so every drawing, sprite and hit test follows for free.
@@ -159,13 +219,13 @@
     var scale = 0.72 + ((h % 40) / 100);
     var base = iso(tx, ty, 0);
     var trunkH = 12 * scale;
-    c.fillStyle = '#8a6a45';
+    c.fillStyle = night('#8a6a45');
     c.fillRect(base[0] - 1.1 * scale, base[1] - trunkH, 2.2 * scale, trunkH);
     var cx = base[0], cy = base[1] - trunkH;
     var r = 8.4 * scale;
     c.beginPath(); c.ellipse(cx, cy + 1.5, r * 1.02, r * 0.5, 0, 0, 7);
     c.fillStyle = 'rgba(58,42,24,.16)'; c.fill();
-    var tones = ['#7d8a52', '#6b7a46', '#8e9a5f'];
+    var tones = [night('#7d8a52'), night('#6b7a46'), night('#8e9a5f')];
     for (var k = 0; k < 3; k++) {
       var a = (k / 3) * 6.283 + (h % 17) / 17;
       c.beginPath();
@@ -173,7 +233,7 @@
       c.fillStyle = tones[k % 3]; c.fill();
     }
     c.beginPath(); c.arc(cx - r * 0.16, cy - r * 0.72, r * 0.55, 0, 7);
-    c.fillStyle = '#9aa769'; c.fill();
+    c.fillStyle = night('#9aa769'); c.fill();
   }
 
   function drawGround(c) {
@@ -239,8 +299,8 @@
     for (var k = 1; k < COLS; k++) {
       var rx = k * PLOT + (k - 1) * ROAD;
       poly(c, rectTiles(rx, -MARGIN, ROAD, H + 2 * MARGIN), PAL.road);
-      poly(c, rectTiles(rx, -MARGIN, 0.06, H + 2 * MARGIN), 'rgba(255,250,240,.55)');
-      poly(c, rectTiles(rx + ROAD - 0.06, -MARGIN, 0.06, H + 2 * MARGIN), 'rgba(255,250,240,.55)');
+      poly(c, rectTiles(rx, -MARGIN, 0.06, H + 2 * MARGIN), night('rgba(255,250,240,.55)'));
+      poly(c, rectTiles(rx + ROAD - 0.06, -MARGIN, 0.06, H + 2 * MARGIN), night('rgba(255,250,240,.55)'));
       c.save(); c.setLineDash([6, 7]);
       var r0 = iso(rx + ROAD / 2, -MARGIN + .1), r1 = iso(rx + ROAD / 2, H + MARGIN - .1);
       c.strokeStyle = PAL.dash; c.lineWidth = 1.2;
@@ -250,8 +310,8 @@
     for (var l = 1; l < ROWS; l++) {
       var ry = l * PLOT + (l - 1) * ROAD;
       poly(c, rectTiles(-MARGIN, ry, W + 2 * MARGIN, ROAD), PAL.road);
-      poly(c, rectTiles(-MARGIN, ry, W + 2 * MARGIN, 0.06), 'rgba(255,250,240,.55)');
-      poly(c, rectTiles(-MARGIN, ry + ROAD - 0.06, W + 2 * MARGIN, 0.06), 'rgba(255,250,240,.55)');
+      poly(c, rectTiles(-MARGIN, ry, W + 2 * MARGIN, 0.06), night('rgba(255,250,240,.55)'));
+      poly(c, rectTiles(-MARGIN, ry + ROAD - 0.06, W + 2 * MARGIN, 0.06), night('rgba(255,250,240,.55)'));
       c.save(); c.setLineDash([6, 7]);
       var q0 = iso(-MARGIN + .1, ry + ROAD / 2), q1 = iso(W + MARGIN - .1, ry + ROAD / 2);
       c.strokeStyle = PAL.dash; c.lineWidth = 1.2;
@@ -266,7 +326,7 @@
       for (var pj = 0; pj < ROWS; pj++) {
         if (used[pi2 + ',' + pj]) continue;
         var po = plotOrigin(pi2, pj);
-        poly(c, rectTiles(po[0] + 0.35, po[1] + 0.35, PLOT - 0.7, PLOT - 0.7), '#b9bd8b', 'rgba(74,56,34,.18)', 1);
+        poly(c, rectTiles(po[0] + 0.35, po[1] + 0.35, PLOT - 0.7, PLOT - 0.7), night('#b9bd8b'), 'rgba(74,56,34,.18)', 1);
         var seeds = [[0.95, 1.0], [2.5, 0.85], [1.1, 2.4], [2.75, 2.5], [1.9, 1.7], [3.05, 1.6]];
         for (var si = 0; si < seeds.length; si++) {
           drawTree(c, po[0] + seeds[si][0], po[1] + seeds[si][1], pi2 * 31 + pj * 7 + si);
@@ -326,14 +386,14 @@
       var z = zb + z0 + f * fh + fh * 0.26;
       for (var i = 0; i < cols; i++) {
         var u = (i + 0.5) * (len / cols) - ww / 2;
-        var lit = r() < 0.46;
+        var lit = r() < (HOUR === 'day' ? 0.46 : 0.66);
         var q;
         if (side === 'x') q = [iso(x0, y0 + u, z), iso(x0, y0 + u + ww, z), iso(x0, y0 + u + ww, z + wh), iso(x0, y0 + u, z + wh)];
         else q = [iso(x0 + u, y0, z), iso(x0 + u + ww, y0, z), iso(x0 + u + ww, y0, z + wh), iso(x0 + u, y0, z + wh)];
         if (lit) {
           var mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2;
           var glow = q.map(function (pt) { return [mx + (pt[0] - mx) * 1.9, my + (pt[1] - my) * 1.9]; });
-          poly(c, glow, 'rgba(255,214,140,.16)');
+          poly(c, glow, HOUR === 'day' ? 'rgba(255,214,140,.16)' : 'rgba(255,206,122,.34)');
           poly(c, q, f % 3 === 0 ? '#fff3d6' : '#f8e6c2');
         } else {
           poly(c, q, side === 'x' ? 'rgba(120,92,62,.30)' : 'rgba(104,78,52,.38)');
@@ -346,34 +406,34 @@
     var cx = b.x + b.w / 2, cy = b.y + b.d / 2, z = zb + b.h;
     if (b.roof === 'tank') {
       var tx = b.x + b.w * 0.70, ty = b.y + b.d * 0.30;
-      isoBox(c, tx - 0.24, ty - 0.24, 0.48, 0.48, z, 14, '#b5a184');
+      isoBox(c, tx - 0.24, ty - 0.24, 0.48, 0.48, z, 14, night('#b5a184'));
       var t0 = iso(tx, ty, z + 14);
-      c.beginPath(); c.ellipse(t0[0], t0[1], 0.24 * TW / 2, 0.24 * TH / 2, 0, 0, 7); c.fillStyle = '#cdbb9c'; c.fill();
-      isoBox(c, b.x + 0.45, b.y + b.d - 0.9, 0.5, 0.42, z, 7, '#a8967c');
+      c.beginPath(); c.ellipse(t0[0], t0[1], 0.24 * TW / 2, 0.24 * TH / 2, 0, 0, 7); c.fillStyle = night('#cdbb9c'); c.fill();
+      isoBox(c, b.x + 0.45, b.y + b.d - 0.9, 0.5, 0.42, z, 7, night('#a8967c'));
     } else if (b.roof === 'ac') {
-      isoBox(c, b.x + 0.42, b.y + 0.42, 0.6, 0.5, z, 9, '#ab9878');
-      isoBox(c, b.x + b.w - 1.05, b.y + b.d - 0.8, 0.5, 0.42, z, 6, '#ab9878');
-      isoBox(c, b.x + b.w - 1.15, b.y + 0.5, 0.36, 0.36, z, 5, '#bda98a');
+      isoBox(c, b.x + 0.42, b.y + 0.42, 0.6, 0.5, z, 9, night('#ab9878'));
+      isoBox(c, b.x + b.w - 1.05, b.y + b.d - 0.8, 0.5, 0.42, z, 6, night('#ab9878'));
+      isoBox(c, b.x + b.w - 1.15, b.y + 0.5, 0.36, 0.36, z, 5, night('#bda98a'));
     } else if (b.roof === 'antenna') {
       var m = iso(cx, cy, z);
       c.strokeStyle = '#8a7357'; c.lineWidth = 1.3;
       c.beginPath(); c.moveTo(m[0], m[1]); c.lineTo(m[0], m[1] - 34); c.stroke();
       c.beginPath(); c.arc(m[0], m[1] - 34, 2.2, 0, 7); c.fillStyle = '#ff8f7a'; c.fill();
       c.beginPath(); c.arc(m[0], m[1] - 34, 5.5, 0, 7); c.fillStyle = 'rgba(255,143,122,.22)'; c.fill();
-      isoBox(c, b.x + 0.5, b.y + b.d - 1.0, 0.55, 0.45, z, 8, '#ab9878');
+      isoBox(c, b.x + 0.5, b.y + b.d - 1.0, 0.55, 0.45, z, 8, night('#ab9878'));
     } else if (b.roof === 'dish') {
       var d = iso(cx + 0.5, cy - 0.5, z + 8);
       c.beginPath(); c.ellipse(d[0], d[1], 0.46 * TW / 2, 0.36 * TH / 2, -0.55, 0, 7);
       c.fillStyle = '#b3a084'; c.fill(); c.strokeStyle = '#c6b294'; c.lineWidth = 1; c.stroke();
-      isoBox(c, b.x + 0.45, b.y + b.d - 0.85, 0.45, 0.38, z, 6, '#ab9878');
+      isoBox(c, b.x + 0.45, b.y + b.d - 0.85, 0.45, 0.38, z, 6, night('#ab9878'));
     } else if (b.roof === 'garden') {
       poly(c, [iso(b.x + 0.28, b.y + 0.28, z + 1), iso(b.x + b.w - 0.28, b.y + 0.28, z + 1),
-               iso(b.x + b.w - 0.28, b.y + b.d - 0.28, z + 1), iso(b.x + 0.28, b.y + b.d - 0.28, z + 1)], '#8aa06f');
+               iso(b.x + b.w - 0.28, b.y + b.d - 0.28, z + 1), iso(b.x + 0.28, b.y + b.d - 0.28, z + 1)], night('#8aa06f'));
       var r = rnd(b.id + 'g');
       for (var i = 0; i < 5; i++) {
         var px = b.x + 0.6 + r() * (b.w - 1.2), py = b.y + 0.6 + r() * (b.d - 1.2);
         var s0 = iso(px, py, z + 2);
-        c.beginPath(); c.arc(s0[0], s0[1] - 4, 4.8, 0, 7); c.fillStyle = '#6f8f63'; c.fill();
+        c.beginPath(); c.arc(s0[0], s0[1] - 4, 4.8, 0, 7); c.fillStyle = night('#6f8f63'); c.fill();
       }
     } else if (b.roof === 'vents') {
       for (var v = 0; v < 3; v++) isoBox(c, b.x + 0.5 + v * 0.72, b.y + b.d * 0.55, 0.34, 0.34, z, 8, '#a89678');
@@ -389,11 +449,11 @@
     if (b.house) { drawHouse(c, b); return; }
     if (b.lot) { drawParking(c, b); return; }
     var accent = ACCENT[b.id] || '#f5d12c';
-    var body = b.body || '#3a374f';
+    var body = night(b.body || '#3a374f');
     var zb = b.base || 0;
-    if (zb) isoBox(c, b.x - 0.34, b.y - 0.34, b.w + 0.68, b.d + 0.68, 0, zb, '#cdb996');
-    isoBox(c, b.x - 0.12, b.y - 0.12, b.w + 0.24, b.d + 0.24, zb - 3, 8, '#cbb693');
-    isoBox(c, b.x - 0.06, b.y - 0.06, b.w + 0.12, b.d + 0.12, zb + 4, 12, '#c2ad8c');
+    if (zb) isoBox(c, b.x - 0.34, b.y - 0.34, b.w + 0.68, b.d + 0.68, 0, zb, night('#cdb996'));
+    isoBox(c, b.x - 0.12, b.y - 0.12, b.w + 0.24, b.d + 0.24, zb - 3, 8, night('#cbb693'));
+    isoBox(c, b.x - 0.06, b.y - 0.06, b.w + 0.12, b.d + 0.12, zb + 4, 12, night('#c2ad8c'));
     // stacked tiers give each company its own silhouette
     var tiers = b.tiers || [[0, 1]];
     var z = zb + 5, total = b.h - 5;
@@ -422,8 +482,8 @@
     }
     // per-company landmarks
     if (b.prop === 'chimney') {
-      isoBox(c, b.x + 0.30, b.y + 0.30, 0.55, 0.55, z, 42, '#b7a284');
-      isoBox(c, b.x + 0.26, b.y + 0.26, 0.63, 0.63, z + 42, 5, '#9d8a6f');
+      isoBox(c, b.x + 0.30, b.y + 0.30, 0.55, 0.55, z, 42, night('#b7a284'));
+      isoBox(c, b.x + 0.26, b.y + 0.26, 0.63, 0.63, z + 42, 5, night('#9d8a6f'));
       // loading bay
       poly(c, [iso(b.x + b.w + 0.003, b.y + 0.30, zb + 5), iso(b.x + b.w + 0.003, b.y + 1.55, zb + 5),
                iso(b.x + b.w + 0.003, b.y + 1.55, zb + 22), iso(b.x + b.w + 0.003, b.y + 0.30, zb + 22)], '#5d4a35');
@@ -433,15 +493,15 @@
       c.fillStyle = 'rgba(214,236,236,.95)'; c.fill();
       c.strokeStyle = 'rgba(120,150,150,.75)'; c.lineWidth = 1; c.stroke();
     } else if (b.prop === 'stack') {
-      isoBox(c, b.x + 0.35, b.y + 0.35, 0.9, 0.9, z, 16, '#b9a17c');
-      isoBox(c, b.x + 0.50, b.y + 0.50, 0.6, 0.6, z + 16, 12, '#c8b190');
+      isoBox(c, b.x + 0.35, b.y + 0.35, 0.9, 0.9, z, 16, night('#b9a17c'));
+      isoBox(c, b.x + 0.50, b.y + 0.50, 0.6, 0.6, z + 16, 12, night('#c8b190'));
     } else if (b.prop === 'wings') {
       isoBox(c, b.x, b.y + b.d - 0.7, b.w, 0.7, zb + 5, 26, body);
       isoBox(c, b.x + b.w - 0.7, b.y, 0.7, b.d - 0.7, zb + 5, 22, body);
     }
     if (b.crown) {
       var ctop = iso(b.x + b.w / 2, b.y + b.d / 2, z);
-      c.strokeStyle = '#b9a17c'; c.lineWidth = 1.6;
+      c.strokeStyle = night('#b9a17c'); c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(ctop[0], ctop[1]); c.lineTo(ctop[0], ctop[1] - 22); c.stroke();
       c.beginPath(); c.arc(ctop[0], ctop[1] - 22, 1.9, 0, 7); c.fillStyle = rgba(accent, 0.95); c.fill();
     }
@@ -508,20 +568,20 @@
   function drawHouse(c, b) {
     var M = HOME_MODELS[b.model] || HOME_MODELS.cottage;
     // garden plot
-    poly(c, rectTiles(b.x - 0.45, b.y - 0.40, b.w + 0.90, b.d + 0.80), '#cfd2ab', 'rgba(96,72,44,.22)', 1);
-    poly(c, rectTiles(b.x - 0.30, b.y - 0.26, b.w + 0.60, b.d + 0.52), '#c4cba0');
+    poly(c, rectTiles(b.x - 0.45, b.y - 0.40, b.w + 0.90, b.d + 0.80), night('#cfd2ab'), 'rgba(96,72,44,.22)', 1);
+    poly(c, rectTiles(b.x - 0.30, b.y - 0.26, b.w + 0.60, b.d + 0.52), night('#c4cba0'));
     // drive to the road
-    poly(c, rectTiles(b.x + b.w * 0.10, b.y + b.d + 0.02, b.w * 0.42, 0.55), '#ded3bb', 'rgba(96,72,44,.18)', 1);
+    poly(c, rectTiles(b.x + b.w * 0.10, b.y + b.d + 0.02, b.w * 0.42, 0.55), night('#ded3bb'), 'rgba(96,72,44,.18)', 1);
     // hedge along the back
     isoBox(c, b.x - 0.24, b.y - 0.20, b.w + 0.48, 0.16, 0, 7, '#8a9a6a');
     // walls
-    isoBox(c, b.x, b.y, b.w, b.d, 0, b.h, M.wall);
+    isoBox(c, b.x, b.y, b.w, b.d, 0, b.h, night(M.wall));
     var top = b.h, rh = b.w * M.rh, half = b.d / 2;
     var A = iso(b.x, b.y, top), B = iso(b.x + b.w, b.y, top),
         C = iso(b.x + b.w, b.y + b.d, top), D = iso(b.x, b.y + b.d, top),
         R1 = iso(b.x, b.y + half, top + rh), R2 = iso(b.x + b.w, b.y + half, top + rh);
-    poly(c, [A, B, R2, R1], shade(M.roof, -0.22), 'rgba(92,64,36,.28)', 1);
-    poly(c, [D, C, R2, R1], M.roof, 'rgba(92,64,36,.34)', 1);
+    poly(c, [A, B, R2, R1], night(shade(M.roof, -0.22)), 'rgba(92,64,36,.28)', 1);
+    poly(c, [D, C, R2, R1], night(M.roof), 'rgba(92,64,36,.34)', 1);
     poly(c, [A, D, R1], shade(M.wall, -0.06), 'rgba(92,64,36,.24)', 1);
     poly(c, [B, C, R2], shade(M.wall, 0.04), 'rgba(92,64,36,.24)', 1);
     if (b.model === 'manor') {
@@ -542,7 +602,7 @@
   }
 
   function drawParking(c, b) {
-    poly(c, rectTiles(b.x, b.y, b.w, b.d), '#b9b2a0', 'rgba(92,64,36,.24)', 1);
+    poly(c, rectTiles(b.x, b.y, b.w, b.d), night('#b9b2a0'), 'rgba(92,64,36,.24)', 1);
     for (var i = 0; i < 3; i++) {
       var u = b.x + 0.22 + i * (b.w - 0.44) / 3;
       poly(c, [iso(u, b.y + 0.18, 0.4), iso(u + 0.05, b.y + 0.18, 0.4),
@@ -770,7 +830,7 @@
 
   function drawDesk(p) {
     var x = p.slot.x + 0.16, y = p.slot.y + 0.20;
-    isoBox(ctx, x, y, 0.46, 0.34, 0, 8, '#b9a17c');
+    isoBox(ctx, x, y, 0.46, 0.34, 0, 8, night('#b9a17c'));
     var q = [iso(x + 0.05, y + 0.03, 8.4), iso(x + 0.41, y + 0.03, 8.4), iso(x + 0.41, y + 0.31, 8.4), iso(x + 0.05, y + 0.31, 8.4)];
     poly(ctx, q, '#fff0cf');
   }
@@ -928,9 +988,13 @@
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(-pw / 2, -ph / 2, pw, ph, Math.min(4, ph / 2));
       else ctx.rect(-pw / 2, -ph / 2, pw, ph);
-      ctx.fillStyle = 'rgba(255,252,245,.93)'; ctx.fill();
-      ctx.strokeStyle = 'rgba(120,92,58,.34)'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = 'rgba(70,48,28,.96)';
+      // over a night map the chip goes dark and the type goes to paper, the same
+      // way the desk's labels do, so a label never looks pasted on
+      ctx.fillStyle = HOUR === 'day' ? 'rgba(255,252,245,.93)' : 'rgba(18,22,34,.86)';
+      ctx.fill();
+      ctx.strokeStyle = HOUR === 'day' ? 'rgba(120,92,58,.34)' : 'rgba(248,241,227,.24)';
+      ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = HOUR === 'day' ? 'rgba(70,48,28,.96)' : 'rgba(242,233,216,.96)';
       for (t = 0; t < lines.length; t++) {
         ctx.fillText(lines[t], 0, -ph / 2 + 2.2 + (size + 1.3) * (t + 0.5) + 0.4);
       }
@@ -1060,13 +1124,13 @@
         stateAge = Math.max(0, Math.round((Date.now() - new Date(j.generated_at).getTime()) / 60000));
         buildPeople();
         paintHud();
-        if (SECTION === 'work') renderWork();
         document.getElementById('hudClock').textContent = fmtClock(new Date(j.generated_at));
       })
       .catch(function () { state = null; paintHud(); });
   }
 
   setInterval(function () {
+    if (hourMode() !== HOUR) applyHour();
     if (!state) return;
     stateAge = Math.max(0, Math.round((Date.now() - new Date(state.generated_at).getTime()) / 60000));
     paintHud();
@@ -1075,147 +1139,16 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 
   // ---------------------------------------------------------------- sections
+  // panels.js owns the panels and the rail on this page: it toggles them and
+  // renders Work, Money, Analysis, Vote and Settings from the same code the desk
+  // runs, so the phone and the desk cannot drift apart. This file only needs to
+  // know which section is up, because the city animates only while the map is.
   var SECTION = 'city';
-
-  function setSection(name) {
-    SECTION = name;
-    var panels = { city: 'stage', analytics: 'p-analytics', work: 'p-work', money: 'p-money' };
-    Object.keys(panels).forEach(function (k) {
-      var el = document.getElementById(panels[k]);
-      if (el) el.classList.toggle('is-on', k === name);
-    });
-    var btns = document.querySelectorAll('.rail-btn');
-    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('is-on', btns[i].getAttribute('data-section') === name);
-    if (name === 'city') resize();
-    if (name === 'analytics') renderAnalytics();
-    if (name === 'work') renderWork();
-    if (name === 'money') renderMoney();
-  }
-
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
-
-  function metricRow(k, v, why) {
-    var na = (v === null || v === undefined || v === '' || Number.isNaN(v));
-    return '<div class="metric"><span class="k">' + esc(k) + '</span><span class="v' + (na ? ' na' : '') + '">' +
-      (na ? 'unavailable' : esc(v)) + '</span></div>' + (na && why ? '<p class="why">' + esc(why) + '</p>' : '');
-  }
-
-  // the feed's generated_at is a 24-hour stamp; every other time on the page is
-  // 12-hour with am and pm, so convert it when it parses and show it as given when
-  // it does not. Never guess a time we cannot read.
-  function fmtStamp(s) {
-    if (!s) return 'at an unknown time';
-    var m = String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-    if (!m) return String(s);
-    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-    if (isNaN(d.getTime())) return String(s);
-    var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
-    var h = d.getHours(), ap = h < 12 ? 'am' : 'pm';
-    h = h % 12; if (h === 0) h = 12;
-    return d.getDate() + ' ' + mon + ' ' + d.getFullYear() + ', ' + h + ':' +
-      (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + ' ' + ap;
-  }
-
-  function renderAnalytics() {
-    var note = document.getElementById('anNote');
-    var body = document.getElementById('anBody');
-    note.textContent = 'What anyone can see on the channels: views, likes and comments per video. The deeper numbers need a private server, which this page does not have.';
-    fetch('analytics.json?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
-      .then(function (j) {
-        if (!j || !j.channels || !j.channels.length) throw new Error('empty');
-        var html = '';
-        j.channels.forEach(function (ch) {
-          html += '<div class="card"><h3>' + esc(ch.name || 'Channel') + '</h3>';
-          var vids = ch.videos || [];
-          if (!vids.length) html += '<p class="why">No video rows in the feed yet.</p>';
-          vids.forEach(function (v) {
-            html += '<div style="padding:8px 0;border-bottom:1px dashed rgba(120,92,58,.16)">' +
-              '<div style="font-size:12.5px;font-weight:600;margin-bottom:2px">' + esc(v.title || 'Untitled') + '</div>' +
-              '<div style="font-size:11px;color:#7c6448">' +
-              (v.published ? esc(v.published) + ' · ' : '') +
-              'views ' + (v.views == null ? 'unavailable' : esc(String(v.views))) +
-              ' · likes ' + (v.likes == null ? 'unavailable' : esc(String(v.likes))) +
-              ' · comments ' + (v.comments == null ? 'unavailable' : esc(String(v.comments))) +
-              '</div></div>';
-          });
-          html += '</div>';
-        });
-        body.innerHTML = html;
-        note.textContent = 'Read from analytics.json, generated ' + fmtStamp(j.generated_at) + '.';
-      })
-      .catch(function () {
-        note.textContent = 'No analytics feed has been published yet, so nothing here is measured.';
-        body.innerHTML = '<div class="card"><h3>Both channels</h3>' +
-          metricRow('Views per video', null, 'The desk that owns the numbers has not published a feed to city/analytics.json yet.') +
-          metricRow('Likes', null, 'Same feed.') +
-          metricRow('Comments', null, 'Same feed.') +
-          '</div><div class="card"><p class="why" style="margin:0">This section shows unavailable rather than a zero, because a zero would be a claim we have not measured.</p></div>';
-      });
-  }
-
-  function renderWork() {
-    var body = document.getElementById('workBody');
-    if (!state || !state.companies) { body.innerHTML = '<div class="card"><p class="why" style="margin:0">Waiting for live state.</p></div>'; return; }
-    var t = state.totals || {};
-    // The accents are used by the rows below, so they have to exist before the
-    // first row is built. Declared after its first use, `var` was hoisted as
-    // undefined and every render threw before the panel was written - which is
-    // why Work opened onto a title and nothing else.
-    var accent = { head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
-      community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
-      sales:'#a87c1f', analysis:'#1f6f8b' };
-    var html = '<div class="card"><h3>Right now</h3>' +
-      metricRow('Desks working', (t.working || 0) + ' of ' + (t.workers || 0)) +
-      metricRow('Waiting on someone else', t.waiting || 0) +
-      metricRow('Nothing assigned', t.idle || 0) +
-      metricRow('Blocked', t.blocked || 0) + '</div>';
-    // the operations table: sorted by hands short, because that is the question
-    // this card answers. Ties fall to whoever has more desks sitting empty.
-    var rows = state.companies.slice().sort(function (a, b) {
-      var sa = (a.blocked || 0) + (a.waiting || 0), sb = (b.blocked || 0) + (b.waiting || 0);
-      if (sb !== sa) return sb - sa;
-      if ((b.idle || 0) !== (a.idle || 0)) return (b.idle || 0) - (a.idle || 0);
-      return (b.workers || 0) - (a.workers || 0);
-    });
-    var quiet = rows.filter(function (c) {
-      return c.workers > 0 && !c.working && !c.waiting && !c.blocked;
-    });
-    html += '<div class="card"><h3>Hands short</h3>' +
-      '<div class="drow dhead"><span class="nm">Company</span><span class="n">Desks</span>' +
-      '<span class="n">Work</span><span class="n">Wait</span><span class="n">Idle</span><span class="n">Blk</span></div>';
-    rows.forEach(function (c) {
-      html += '<div class="drow"><i style="background:' + (accent[c.id] || '#8a7357') + '"></i>' +
-        '<span class="nm">' + esc(c.name) + '</span>' +
-        '<span class="n">' + (c.workers || 0) + '</span>' +
-        '<span class="n">' + (c.working || 0) + '</span>' +
-        '<span class="n">' + (c.waiting || 0) + '</span>' +
-        '<span class="n">' + (c.idle || 0) + '</span>' +
-        '<span class="n">' + (c.blocked || 0) + '</span></div>';
-    });
-    html += '<p class="why" style="margin:8px 0 0">' + (quiet.length
-      ? 'Doing nothing at all right now: ' + quiet.map(function (c) { return esc(c.name); }).join(', ') + '.'
-      : 'Every company has someone at work right now.') + '</p>' +
-      '<p class="why" style="margin:4px 0 0">Counts read ' + esc(agoText(stateAge)) +
-      ', from a snapshot built at ' + esc(fmtClock(new Date(state.generated_at))) + '.</p></div>';
-
-    state.companies.forEach(function (c) {
-      var st = c.blocked ? 'blocked' : (c.working ? 'working' : (c.waiting ? 'waiting' : 'idle'));
-      html += '<div class="drow"><i style="background:' + (accent[c.id] || '#8a7357') + '"></i>' +
-        '<span class="nm">' + esc(c.name) + '</span><span class="st">' + st + '</span>' +
-        '<span class="n">' + c.workers + '</span></div>';
-    });
-    html += '</div>';
-    body.innerHTML = html;
-  }
-
-  function renderMoney() {
-    document.getElementById('moneyBody').innerHTML =
-      '<div class="card"><p class="big">Nothing earned or spent has been recorded.</p>' +
-      '<p class="why" style="margin:0">This section only shows money that has actually been recorded somewhere we can read. ' +
-      'No sale has completed and no purchase has been made, so there is nothing to show. It will not display a zero as if it were a result.</p></div>';
-  }
-
+  window.addEventListener('citysection', function () {
+    var up = window.CITY_PANELS && window.CITY_PANELS.section;
+    if (up) SECTION = up;
+    if (SECTION === 'city') resize();
+  });
 
   // ------------------------------------------------------------ tap to open
   var OPEN = null;
@@ -1351,12 +1284,8 @@
   document.getElementById('sheetClose').addEventListener('click', closeSheet);
   window.__open = openCompany;
 
-  document.getElementById('rail').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.rail-btn') : null;
-    if (b) setSection(b.getAttribute('data-section'));
-  });
-
-  window.__city = { BUILDINGS: BUILDINGS, cam: cam, iso: iso };
+  window.__city = { BUILDINGS: BUILDINGS, cam: cam, iso: iso, hour: function () { return HOUR; } };
+  applyHour();
   resize();
   load();
   loop();

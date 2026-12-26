@@ -20,6 +20,10 @@
   --font-display:var(--font-text);
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --ease:cubic-bezier(.2,.7,.2,1); --dur-1:140ms;
+  /* names panels.css and city-app.js expect from the desk's token file */
+  --text:var(--ink); --line:var(--hair); --line-2:var(--hair-2);
+  --panel-2:var(--surface); --track:rgba(58,38,18,.10);
+  --r-pill:999px;
 }
 @keyframes d2-breathe{0%,100%{opacity:1}50%{opacity:.4}}
 @keyframes d2-fade{from{opacity:0}to{opacity:1}}
@@ -174,4 +178,146 @@ html,body{background:var(--paper);color:var(--ink);font-family:var(--font-text);
    phone the cell stays empty and the column explains itself. */
 @media (max-width:520px){
   .drow.dhead .nm{visibility:hidden}
+}
+
+
+/* ================================================== sections beyond the map ==
+   Analysis, Vote, Settings and Chat are rendered by panels.js and city-app.js,
+   the same files the desk loads, so the markup is identical and only the phone's
+   own scale is set here. */
+#p-analytics,#p-vote,#p-settings{
+  padding:calc(var(--band-h) + 56px + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
+  background:var(--paper);overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+#p-chat{
+  padding:calc(var(--band-h) + 56px + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
+  background:var(--paper);
+}
+#p-analytics .p-note,#p-vote .p-note,#p-settings .p-note{margin-bottom:var(--s4)}
+#p-analytics .an-big{font-size:30px}
+#p-analytics .an-plot{height:150px}
+#p-analytics .an-chips,#p-chat .chat-tools{margin:0 0 var(--s3)}
+
+/* the rail: city-app.js adds a mark and a group word; the mark is already drawn
+   by #rail::before, so only the group label is wanted here */
+.rail-mark{display:none}
+.rail-group{
+  font-family:var(--font-display);font-size:7px;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--dim);text-align:center;
+  margin:var(--s2) 0 1px;
+}
+
+/* ------------------------------------------------------------------ chat --- */
+.chat-list{display:flex;flex-direction:column;gap:var(--s2)}
+.chat-tools{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:0 var(--s3) 2px 0}
+.chat-tools::-webkit-scrollbar{display:none}
+.chat-tools .an-chip{flex:0 0 auto}
+.chat-day{display:flex;align-items:center;gap:var(--s2);
+  font-family:var(--font-display);font-size:9.5px;font-weight:600;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--dim);margin:var(--s3) 0 var(--s1)}
+.chat-day::after{content:'';flex:1 1 auto;height:1px;background:var(--hair)}
+.msg{display:grid;grid-template-columns:24px 1fr;gap:var(--s2)}
+.msg-av{width:24px;height:24px;border-radius:var(--r-pill);display:flex;align-items:center;
+  justify-content:center;font-family:var(--font-display);font-size:9.5px;font-weight:600;color:#fffdf8}
+.msg-b{min-width:0}
+.msg-h{display:flex;align-items:baseline;gap:6px;margin-bottom:2px}
+.msg-who{font-family:var(--font-display);font-size:11px;font-weight:600;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg-org{display:none}
+.msg-t{margin-left:auto;font-size:9.5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.msg-t::before{content:'\00b7';margin-right:4px;color:var(--hair-2)}
+.msg-x{font-size:12px;line-height:1.5;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hair);border-radius:3px var(--r2) var(--r2) var(--r2);
+  padding:8px 11px;display:inline-block;max-width:100%}
+.msg.is-state .msg-x{background:transparent;border-style:dashed;color:var(--muted)}
+.chat-foot{margin:var(--s4) 0 0;font-size:10.5px;color:var(--dim);line-height:1.5}
+.empty{text-align:center;padding:var(--s6) var(--s4);border:1px dashed var(--hair-2);
+  border-radius:var(--r3);background:rgba(255,253,248,.5)}
+.empty-ic{width:36px;height:36px;margin:0 auto var(--s3);border-radius:var(--r-pill);
+  display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-ink)}
+.empty-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.empty h3{margin:0 0 var(--s1);font-family:var(--font-display);font-size:15px;font-weight:600;color:var(--ink)}
+.empty p{margin:0;font-size:12px;color:var(--muted);line-height:1.5}
+
+/* ------------------------------------------------------------------ hire --- */
+.hire-btn{
+  position:absolute;z-index:7;left:var(--s3);bottom:calc(var(--s3) + var(--safe-b));
+  display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 var(--s4) 0 var(--s3);
+  border:1px solid var(--ink);border-radius:var(--r-pill);background:var(--ink);color:var(--paper);
+  font-family:var(--font-display);font-size:12px;font-weight:600;cursor:pointer;
+  box-shadow:0 6px 18px -8px rgba(34,26,17,.55);
+}
+.hire-btn svg{width:15px;height:15px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+
+/* ================================================================== night ===
+   The desk's registers, at the phone's scale: the map turns dark while the
+   chrome over it follows, and the panels stay paper because a table read at
+   midnight should not be a dark table. Thresholds and colours are the desk's
+   own (index.html picks blue after 20:00, late from 17:00). */
+html[data-city-hour="late"] #app.on-city,
+html[data-city-hour="blue"] #app.on-city{
+  --ink:#f8f1e3; --ink-2:rgba(248,241,227,.86); --muted:rgba(248,241,227,.78);
+  --dim:rgba(248,241,227,.58); --hair:rgba(248,241,227,.20); --hair-2:rgba(248,241,227,.30);
+  background:#0f1422;
+}
+html[data-city-hour="late"] #app.on-city #hud,
+html[data-city-hour="blue"] #app.on-city #hud{
+  background:linear-gradient(180deg,rgba(14,18,30,.62) 0%,rgba(14,18,30,.30) 62%,rgba(14,18,30,0) 100%);
+}
+html[data-city-hour="late"] #app.on-city #counts,
+html[data-city-hour="blue"] #app.on-city #counts{
+  background:linear-gradient(180deg,rgba(14,18,30,.42) 0%,rgba(14,18,30,.16) 72%,rgba(14,18,30,0) 100%);
+}
+html[data-city-hour="late"] #app.on-city .dot,
+html[data-city-hour="blue"] #app.on-city .dot{
+  box-shadow:0 0 0 3px rgba(123,216,143,.10),0 0 12px rgba(123,216,143,.5);
+}
+html[data-city-hour="late"] #app.on-city #rail,
+html[data-city-hour="blue"] #app.on-city #rail{
+  background:linear-gradient(180deg,rgba(18,23,36,.96) 0%,rgba(14,18,30,.98) 100%);
+  border-right-color:rgba(248,241,227,.10);
+}
+html[data-city-hour="late"] #app.on-city .rail-btn,
+html[data-city-hour="blue"] #app.on-city .rail-btn{color:rgba(248,241,227,.66)}
+html[data-city-hour="late"] #app.on-city .rail-btn.is-on,
+html[data-city-hour="blue"] #app.on-city .rail-btn.is-on{
+  background:rgba(248,241,227,.10);color:#f8f1e3;
+  box-shadow:inset 0 0 0 1px rgba(248,241,227,.14);
+}
+html[data-city-hour="late"] #app.on-city .rail-btn.is-on svg,
+html[data-city-hour="blue"] #app.on-city .rail-btn.is-on svg{stroke:var(--accent)}
+html[data-city-hour="late"] #app.on-city .hire-btn,
+html[data-city-hour="blue"] #app.on-city .hire-btn{
+  background:rgba(18,22,34,.86);border-color:rgba(248,241,227,.26);color:#f8f1e3;
+}
+html[data-city-hour="late"] #app.on-city #stage::before,
+html[data-city-hour="blue"] #app.on-city #stage::before{
+  background:radial-gradient(64% 46% at 50% 58%,rgba(255,206,122,.10),rgba(255,206,122,0) 74%);
+}
+
+/* seven buttons in a 56px rail: the longest word has to fit or it reads as a bug */
+#rail .rail-btn span{
+  font-size:7px;letter-spacing:0;max-width:100%;
+  overflow:hidden;white-space:nowrap;
+}
+
+/* ============================================ the rail, at 56px, seven deep ===
+   The desk pins Settings to the bottom of the rail and prints a group word above
+   Work. On a 360 phone both are furniture the rail cannot afford: the pinned row
+   lands on the bottom edge of the screen and the group word is wider than the
+   rail, so it spills across the map. Here the seven rows sit together, evenly,
+   with the icons a touch smaller so no label touches its icon. */
+#rail .rail-btn{gap:4px}
+#rail .rail-btn svg{width:17px;height:17px}
+@media (max-width:559px){
+  /* 60px, not 56: "SETTINGS" in bold at 7px needs the room, and four pixels off
+     the map is cheaper than a word with its last letter clipped */
+  :root{--rail-w:60px}
+  .rail-group{display:none}
+  #rail .rail-btn[data-section="settings"]{
+    margin-top:0;border-top:0;border-radius:var(--r2);padding-top:var(--s1);
+  }
+  #rail{gap:2px}
+  /* chips that run past the right edge look like a broken page: wrap them */
+  #p-chat .chat-tools,#p-analytics .an-chips{flex-wrap:wrap;overflow:visible;padding-right:0}
 }
