@@ -54,14 +54,15 @@
 
   function fit() {
     var m = MARGIN;
-    var plateW = (W + H + 2 * m) * TW / 2;
-    var plateH = (W + H + 2 * m) * TH / 2;
-    var s = Math.min((vw - 8) / plateW, (vh - 8) / plateH) * 1.22;
+    var bboxW = (W + H + 2 * m) * TW / 2;
+    var bboxH = cityTop() + (W + H + 2 * m) * TH / 2;
+    var mult = (vw / vh) > 1.15 ? 1.0 : 1.22;
+    var s = Math.min((vw - 8) / bboxW, (vh - 8) / bboxH) * mult;
     cam.scale = s;
-    // centre the plate itself, not the height headroom above it
-    var cx = (W - H) * TW / 4, cy = (W + H) * TH / 4;
+    var cx = (W - H) * TW / 4;
+    var cy = (-cityTop() + (W + H + 2 * m) * TH / 2) / 2;
     cam.ox = vw / 2 - cx * s;
-    cam.oy = vh * 0.50 - cy * s;
+    cam.oy = vh / 2 - cy * s;
     groundCache = null;
   }
 
@@ -557,13 +558,33 @@
     ctx.textBaseline = 'middle';
     var size = Math.max(8.5, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
     ctx.font = '600 ' + size.toFixed(1) + 'px Inter, -apple-system, "Segoe UI", Roboto, sans-serif';
-    for (var i = 0; i < BUILDINGS.length; i++) {
-      var b = BUILDINGS[i];
+    // back to front, and never over a building that stands in front of it
+    var order = BUILDINGS.slice().sort(function (a, b) {
+      return ((a.x + a.w) + (a.y + a.d)) - ((b.x + b.w) + (b.y + b.d));
+    });
+    for (var i = 0; i < order.length; i++) {
+      var b = order[i];
       var txt = LABELS[b.id] || '';
       if (!txt) continue;
       var o2 = plotOrigin(b.plot[0], b.plot[1]);
       var p = iso(o2[0] + PLOT - 0.55, o2[1] + PLOT + 0.60, 0);
       var X = p[0] * cam.scale + cam.ox, Y = p[1] * cam.scale + cam.oy;
+      var depth = (b.x + b.w) + (b.y + b.d);
+      var blocked = true, tries = 0;
+      while (blocked && tries < 4) {
+        blocked = false;
+        for (var k = 0; k < BUILDINGS.length; k++) {
+          var o = BUILDINGS[k];
+          if (o === b) continue;
+          if ((o.x + o.w) + (o.y + o.d) <= depth) continue;
+          if (!o._bx) continue;
+          var bx = o._bx * cam.scale + cam.ox, by = o._by * cam.scale + cam.oy;
+          var bw = o._s.width / dpr, bh = o._s.height / dpr;
+          if (X > bx && X < bx + bw && Y > by + bh * 0.12 && Y < by + bh) { blocked = true; break; }
+        }
+        if (blocked) { X += 14; Y += 22; tries++; }
+      }
+      if (blocked) continue;
       var tw = ctx.measureText(txt).width;
       var pw = tw + 10, ph = size + 7;
       ctx.beginPath();
