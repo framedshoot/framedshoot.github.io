@@ -448,6 +448,22 @@
     var hits = ray.intersectObjects(pickable, false);
     return hits.length ? hits[0].object.userData.building : null;
   }
+  // a finger is about 44px wide; the figures are about ten. So the nearest figure
+  // inside that radius wins over whatever building is under the same finger.
+  var wv = new THREE.Vector3();
+  function pickWorker(clientX, clientY) {
+    var r = canvas.getBoundingClientRect(), best = null, bestD = 44;
+    workerHits.forEach(function (h) {
+      wv.set(h.x, h.y, h.z).project(camera);
+      var sx = (wv.x * 0.5 + 0.5) * r.width + r.left;
+      var sy = (-wv.y * 0.5 + 0.5) * r.height + r.top;
+      if (wv.z > 1) return;
+      var d = Math.hypot(sx - clientX, sy - clientY);
+      if (d < bestD) { bestD = d; best = h; }
+    });
+    return best;
+  }
+
   function openBuilding(id) {
     if (!window.CITY_INTERIOR || !lastState) return;
     if (window.CITY_INTERIOR.open(id, lastState)) tapOpen = id;
@@ -460,8 +476,14 @@
 
   function up(e) {
     if (count() === 1 && moved < 7 && !(window.CITY_INTERIOR && window.CITY_INTERIOR.isOpen())) {
-      var id = pick(e.clientX, e.clientY);
-      if (id) openBuilding(id);
+      var who = pickWorker(e.clientX, e.clientY);
+      if (who && window.CITY_INTERIOR && lastState) {
+        window.CITY_INTERIOR.openWorker(who.w, lastState);
+        tapOpen = 'worker';
+      } else {
+        var id = pick(e.clientX, e.clientY);
+        if (id) openBuilding(id);
+      }
     }
     delete ptrs[e.pointerId]; if (count() === 0) pinch0 = 0;
   }
@@ -542,8 +564,10 @@
     return { x: x, z: z };
   }
 
+  var workerHits = [];                  // where each figure stands, for a finger-sized target
   function buildPeople(st) {
     while (peopleGroup.children.length) peopleGroup.remove(peopleGroup.children[0]);
+    workerHits.length = 0;
     var by = {};
     (st.workers || []).forEach(function (w) { (by[w.company] = by[w.company] || []).push(w); });
     var byId = {};
@@ -572,6 +596,7 @@
         pip.position.set(spot.x, 0.735, spot.z);
         [torso, head, legL, legR, armL, armR].forEach(function (m) { m.castShadow = true; });
         peopleGroup.add(torso, head, legL, legR, armL, armR, pip);
+        workerHits.push({ x: spot.x, y: 0.42, z: spot.z, w: w });
       });
     });
   }
@@ -605,6 +630,15 @@
     clear: function () { while (placed.children.length) placed.remove(placed.children[0]); }
   };
 
+  window.__workers = function () {
+    var r = canvas.getBoundingClientRect();
+    return workerHits.map(function (h) {
+      var v = new THREE.Vector3(h.x, h.y, h.z).project(camera);
+      return { role: h.w.role, company: h.w.company, state: h.w.state,
+        x: Math.round((v.x * 0.5 + 0.5) * r.width + r.left),
+        y: Math.round((-v.y * 0.5 + 0.5) * r.height + r.top) };
+    });
+  };
   window.__on = function (d) { return { at: d, m: onScreen(d), pts: fitPts.length, w: fitW, h: fitH, top: TOP_PAD }; };
   window.__corners = function () {
     var out = [], v = new THREE.Vector3(), r = { w: fitW, h: fitH };

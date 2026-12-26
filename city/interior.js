@@ -55,6 +55,28 @@
     return true;
   }
 
+  // one worker, opened by tapping the figure on the street
+  function openWorker(w, state) {
+    var el = document.getElementById('sheet');
+    if (!el || !w) return false;
+    state = state || {};
+    var comp = (state.companies || []).filter(function (c) { return c.id === w.company; })[0] ||
+               { name: w.company || 'Company' };
+    document.getElementById('sheetKicker').textContent = 'Worker';
+    document.getElementById('sheetName').textContent = w.role || 'Desk';
+    document.getElementById('sheetPurpose').textContent = comp.name + ' · ' + (w.state || 'idle');
+    document.getElementById('sheetStats').innerHTML =
+      '<span class="chip st-' + esc(w.state || 'idle') + '">' + esc(w.state || 'idle') + '</span>' +
+      '<span class="chip">' + (w.wakes || 0) + ' wake' + ((w.wakes === 1) ? '' : 's') + '</span>' +
+      (w.expires ? '<span class="chip">runs to ' + esc(String(w.expires).slice(0, 10)) + '</span>' : '');
+    document.getElementById('sheetList').innerHTML =
+      '<div class="flr"><div class="flr-hd"><span>Desk</span><em>' + esc(comp.name) + '</em></div>' +
+      '<div class="desk st-' + esc(w.state || 'idle') + '"><i></i><span class="role">' + esc(w.role || 'Desk') +
+      '</span><span class="chip">' + esc(w.state || 'idle') + '</span></div></div>';
+    el.hidden = false;
+    return true;
+  }
+
   function close() {
     var el = document.getElementById('sheet');
     if (el) el.hidden = true;
@@ -65,5 +87,5 @@
     return !!el && !el.hidden;
   }
 
-  window.CITY_INTERIOR = { open: open, close: close, isOpen: isOpen };
+  window.CITY_INTERIOR = { open: open, openWorker: openWorker, close: close, isOpen: isOpen };
 })();
