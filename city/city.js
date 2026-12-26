@@ -1089,6 +1089,22 @@
       (na ? 'unavailable' : esc(v)) + '</span></div>' + (na && why ? '<p class="why">' + esc(why) + '</p>' : '');
   }
 
+  // the feed's generated_at is a 24-hour stamp; every other time on the page is
+  // 12-hour with am and pm, so convert it when it parses and show it as given when
+  // it does not. Never guess a time we cannot read.
+  function fmtStamp(s) {
+    if (!s) return 'at an unknown time';
+    var m = String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return String(s);
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    if (isNaN(d.getTime())) return String(s);
+    var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    var h = d.getHours(), ap = h < 12 ? 'am' : 'pm';
+    h = h % 12; if (h === 0) h = 12;
+    return d.getDate() + ' ' + mon + ' ' + d.getFullYear() + ', ' + h + ':' +
+      (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + ' ' + ap;
+  }
+
   function renderAnalytics() {
     var note = document.getElementById('anNote');
     var body = document.getElementById('anBody');
@@ -1115,7 +1131,7 @@
           html += '</div>';
         });
         body.innerHTML = html;
-        note.textContent = 'Read from analytics.json, generated ' + (j.generated_at || 'at an unknown time') + '.';
+        note.textContent = 'Read from analytics.json, generated ' + fmtStamp(j.generated_at) + '.';
       })
       .catch(function () {
         note.textContent = 'No analytics feed has been published yet, so nothing here is measured.';
