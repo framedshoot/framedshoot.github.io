@@ -16,3 +16,9 @@
 - lighting: hemisphere 0.72->0.34, ambient 0.14->0.07, window 1.35->1.85, spots 3.0->4.4 tighter falloff. This is the single change that moves the room furthest toward the references.
 - city default frame: OVERSCAN 0.78, desktop zoom 0.92 (a8abbef), trees 110. Near dead strip gone.
 - state refreshed 18:09:07, 26/21/1/4/0.
+
+## 18:19 - password gate, isometric light slice
+- gate.js: one hash, field is type=password, placeholder "password", no forced capitals, no mask. Old eight-character code and the first password both fail on the live page (tested with playwright at 430x860).
+- final hash 34eb7658... only its SHA-256 is in the page; nothing else stored.
+- room-2d.js: warm pool under each desk lamp (iso-projected rings, rgba(255,186,92)), window wedge widening off the wall (alpha .20), isometric board cut to title + headline number "5/5 at work".
+- NEXT, in this order: (1) measure draw calls / triangles / frame time / fps on a throttled low-end profile at 360x800 and 1080x1920; (2) isometric density pass (books, floor boxes, cables, paper stacks, angled chair) with instancing and baked pools inside that budget; (3) tally field in state.json from build_state.py with an explicit unreadable state and a "not voted yet" line.
