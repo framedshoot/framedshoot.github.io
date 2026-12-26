@@ -806,6 +806,7 @@
       pan.set(px, 0, pz);                 // a resize keeps where he dragged to
       dist = Math.min(Math.max(dist, MIN_D), maxDistance());
     }
+    if (window.CITY_CAM) window.CITY_CAM.resize();
   }
   window.addEventListener('resize', resize);
   // the stage can change size without a window resize (fonts, the rail settling)
@@ -1568,7 +1569,7 @@
   };
 
   function loop(now) {
-    applyCamera();
+
     var n2 = now || performance.now();
     animateCrew(n2);
     if (LIGHT) { LIGHT.frame(n2); LIGHT.render(); } else renderer.render(scene, camera);

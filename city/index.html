@@ -146,5 +146,13 @@
     window.CITY3D.onLight(light);
   } catch (e) { console.warn('city-light: not installed', e); }
 </script>
+<script type="module">
+  import { createCityCamera } from './city-cam.js';
+  try {
+    const cam = createCityCamera({ THREE: window.THREE, scene: window.CITY3D.scene,
+      camera: window.CITY3D.camera, renderer: window.CITY3D.renderer });
+    window.CITY_CAM = cam;
+  } catch (e) { console.warn('city-cam: not installed', e); }
+</script>
 </body>
 </html>
