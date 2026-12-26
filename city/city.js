@@ -23,8 +23,8 @@
     plot: '#f6ecd9',
     plotEdge: 'rgba(120,92,58,.20)',
     grid: 'rgba(140,110,72,.13)',
-    road: '#ded0b6',
-    roadEdge: 'rgba(120,92,58,.18)',
+    road: '#b8a486',
+    roadEdge: 'rgba(90,68,42,.30)',
     dash: 'rgba(255,252,244,.85)',
     verge: '#e7dcc4'
   };
@@ -53,14 +53,15 @@
   }
 
   function fit() {
-    var bb = worldBBox();
-    var padX = 10, padY = 10;
-    var sx = (vw - padX * 2) / (bb.x1 - bb.x0);
-    var sy = (vh - padY * 2) / (bb.y1 - bb.y0);
-    var s = Math.min(sx, sy) * 1.20;
+    var m = MARGIN;
+    var plateW = (W + H + 2 * m) * TW / 2;
+    var plateH = (W + H + 2 * m) * TH / 2;
+    var s = Math.min((vw - 8) / plateW, (vh - 8) / plateH) * 1.22;
     cam.scale = s;
-    cam.ox = (vw - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s;
-    cam.oy = (vh - (bb.y1 - bb.y0) * s) / 2 - bb.y0 * s;
+    // centre the plate itself, not the height headroom above it
+    var cx = (W - H) * TW / 4, cy = (W + H) * TH / 4;
+    cam.ox = vw / 2 - cx * s;
+    cam.oy = vh * 0.50 - cy * s;
     groundCache = null;
   }
 
@@ -130,6 +131,8 @@
     for (var k = 1; k < COLS; k++) {
       var rx = k * PLOT + (k - 1) * ROAD;
       poly(c, rectTiles(rx, -MARGIN, ROAD, H + 2 * MARGIN), PAL.road);
+      poly(c, rectTiles(rx, -MARGIN, 0.06, H + 2 * MARGIN), 'rgba(255,250,240,.55)');
+      poly(c, rectTiles(rx + ROAD - 0.06, -MARGIN, 0.06, H + 2 * MARGIN), 'rgba(255,250,240,.55)');
       c.save(); c.setLineDash([6, 7]);
       var r0 = iso(rx + ROAD / 2, -MARGIN + .1), r1 = iso(rx + ROAD / 2, H + MARGIN - .1);
       c.strokeStyle = PAL.dash; c.lineWidth = 1.2;
@@ -139,6 +142,8 @@
     for (var l = 1; l < ROWS; l++) {
       var ry = l * PLOT + (l - 1) * ROAD;
       poly(c, rectTiles(-MARGIN, ry, W + 2 * MARGIN, ROAD), PAL.road);
+      poly(c, rectTiles(-MARGIN, ry, W + 2 * MARGIN, 0.06), 'rgba(255,250,240,.55)');
+      poly(c, rectTiles(-MARGIN, ry + ROAD - 0.06, W + 2 * MARGIN, 0.06), 'rgba(255,250,240,.55)');
       c.save(); c.setLineDash([6, 7]);
       var q0 = iso(-MARGIN + .1, ry + ROAD / 2), q1 = iso(W + MARGIN - .1, ry + ROAD / 2);
       c.strokeStyle = PAL.dash; c.lineWidth = 1.2;
@@ -170,16 +175,16 @@
     sales:'#a87c1f', analysis:'#1f6f8b'
   };
   var BUILDINGS = [
-    { id:'head', plot:[0,0], ox:0.12, oy:0.12, w:2.85, d:2.85, h:124, roof:'tank', body:'#d9a05b' },
-    { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#93b3aa' },
-    { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#b996c2' },
-    { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.05, d:2.95, h:96, roof:'vents', body:'#cf8a6c' },
+    { id:'head', plot:[0,0], ox:0.12, oy:0.12, w:2.85, d:2.85, h:124, roof:'tank', body:'#d9a05b', tiers:[[0,0.74],[0.42,0.26]] },
+    { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#93b3aa', prop:'dome' },
+    { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#b996c2', tiers:[[0,0.5],[0.4,0.3],[0.8,0.2]] },
+    { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.05, d:2.95, h:92, roof:'vents', body:'#cf8a6c', prop:'chimney' },
     { id:'analysis', plot:[2,2], ox:0.25, oy:0.25, w:2.90, d:2.90, h:176, base:18, roof:'antenna', body:'#e0cba6', founder:true },
-    { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:112, roof:'dish', body:'#96a9c6' },
-    { id:'testing', plot:[1,1], ox:0.30, oy:0.30, w:2.35, d:2.35, h:84, roof:'ac', body:'#9dbb92' },
-    { id:'community', plot:[0,2], ox:0.34, oy:0.34, w:2.25, d:2.25, h:76, roof:'garden', body:'#d59db2' },
-    { id:'sales', plot:[1,2], ox:0.30, oy:0.30, w:2.45, d:2.45, h:94, roof:'tank', body:'#dcb96a' },
-    { id:'infra', plot:[1,3], ox:0.26, oy:0.26, w:2.70, d:2.70, h:138, roof:'dish', body:'#a3aabc' }
+    { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:104, roof:'dish', body:'#96a9c6', prop:'stack' },
+    { id:'testing', plot:[1,1], ox:0.30, oy:0.30, w:2.35, d:2.35, h:86, roof:'ac', body:'#9dbb92', tiers:[[0,0.62],[0.34,0.38]] },
+    { id:'community', plot:[0,2], ox:0.34, oy:0.34, w:2.25, d:2.25, h:58, roof:'garden', body:'#d59db2', prop:'wings' },
+    { id:'sales', plot:[1,2], ox:0.30, oy:0.30, w:2.45, d:2.45, h:96, roof:'tank', body:'#dcb96a', tiers:[[0,0.86],[0.30,0.14]] },
+    { id:'infra', plot:[1,3], ox:0.16, oy:0.16, w:2.95, d:2.95, h:74, roof:'dish', body:'#a3aabc', tiers:[[0,1]] }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -260,9 +265,11 @@
     } else if (b.roof === 'vents') {
       for (var v = 0; v < 3; v++) isoBox(c, b.x + 0.5 + v * 0.72, b.y + b.d * 0.55, 0.34, 0.34, z, 8, '#a89678');
     }
-    // parapet lip
-    poly(c, [iso(b.x, b.y, z + 2.5), iso(b.x + b.w, b.y, z + 2.5), iso(b.x + b.w, b.y + b.d, z + 2.5), iso(b.x, b.y + b.d, z + 2.5)],
-      'rgba(0,0,0,0)', rgba(accent, 0.45), 1.4);
+    // parapet lip, on the top tier only
+    var ti = b.tiers ? b.tiers[b.tiers.length - 1][0] : 0;
+    poly(c, [iso(b.x + ti, b.y + ti, z + 2.5), iso(b.x + b.w - ti, b.y + ti, z + 2.5),
+             iso(b.x + b.w - ti, b.y + b.d - ti, z + 2.5), iso(b.x + ti, b.y + b.d - ti, z + 2.5)],
+      'rgba(0,0,0,0)', rgba(accent, 0.40), 1.3);
   }
 
   function drawBuilding(c, b) {
@@ -270,21 +277,53 @@
     var body = b.body || '#3a374f';
     var zb = b.base || 0;
     if (zb) isoBox(c, b.x - 0.34, b.y - 0.34, b.w + 0.68, b.d + 0.68, 0, zb, '#cdb996');
-    // stone base course, drawn before the body so its top face never shows through
     isoBox(c, b.x - 0.12, b.y - 0.12, b.w + 0.24, b.d + 0.24, zb - 3, 8, '#cbb693');
     isoBox(c, b.x - 0.06, b.y - 0.06, b.w + 0.12, b.d + 0.12, zb + 4, 12, '#c2ad8c');
-    isoBox(c, b.x, b.y, b.w, b.d, zb + 5, b.h - 5, body);
-    // entrance, on the right face
-    var ey = b.y + b.d * 0.5;
-    poly(c, [iso(b.x + b.w + 0.002, ey - 0.30, zb + 4), iso(b.x + b.w + 0.002, ey + 0.30, zb + 4),
-             iso(b.x + b.w + 0.002, ey + 0.30, zb + 21), iso(b.x + b.w + 0.002, ey - 0.30, zb + 21)], '#fff8ea');
-    poly(c, [iso(b.x + b.w + 0.002, ey - 0.34, zb + 21), iso(b.x + b.w + 0.002, ey + 0.34, zb + 21),
-             iso(b.x + b.w + 0.002, ey + 0.34, zb + 24), iso(b.x + b.w + 0.002, ey - 0.34, zb + 24)], rgba(accent, 0.9));
-    windows(c, b, 'x', b.x + b.w, b.y + 0.16, b.d - 0.32, 24, b.h - 16, 'w', zb);
-    windows(c, b, 'y', b.x + 0.16, b.y + b.d, b.w - 0.32, 24, b.h - 16, 'v', zb);
-    // sign band
-    poly(c, [iso(b.x + b.w + 0.002, b.y + 0.26, zb + b.h - 13), iso(b.x + b.w + 0.002, b.y + b.d - 0.26, zb + b.h - 13),
-             iso(b.x + b.w + 0.002, b.y + b.d - 0.26, zb + b.h - 5), iso(b.x + b.w + 0.002, b.y + 0.26, zb + b.h - 5)], rgba(accent, 0.92));
+    // stacked tiers give each company its own silhouette
+    var tiers = b.tiers || [[0, 1]];
+    var z = zb + 5, total = b.h - 5;
+    for (var i = 0; i < tiers.length; i++) {
+      var inset = tiers[i][0], h = tiers[i][1] * total;
+      var tx = b.x + inset, ty = b.y + inset, tw = b.w - 2 * inset, td = b.d - 2 * inset;
+      isoBox(c, tx, ty, tw, td, z, h, body);
+      if (i === 0) {
+        // entrance, on the right face
+        var ey = ty + td * 0.5;
+        poly(c, [iso(tx + tw + 0.002, ey - 0.30, zb + 4), iso(tx + tw + 0.002, ey + 0.30, zb + 4),
+                 iso(tx + tw + 0.002, ey + 0.30, zb + 21), iso(tx + tw + 0.002, ey - 0.30, zb + 21)], '#fff8ea');
+        poly(c, [iso(tx + tw + 0.002, ey - 0.34, zb + 21), iso(tx + tw + 0.002, ey + 0.34, zb + 21),
+                 iso(tx + tw + 0.002, ey + 0.34, zb + 24), iso(tx + tw + 0.002, ey - 0.34, zb + 24)], rgba(accent, 0.9));
+      }
+      var wz0 = Math.max(24, z - zb + 3), wz1 = z - zb + h - 6;
+      if (wz1 - wz0 > 12) {
+        windows(c, b, 'x', tx + tw, ty + 0.16, td - 0.32, wz0, wz1, 'w' + i, zb);
+        windows(c, b, 'y', tx + 0.16, ty + td, tw - 0.32, wz0, wz1, 'v' + i, zb);
+      }
+      if (i === tiers.length - 1) {
+        poly(c, [iso(tx + tw + 0.002, ty + 0.26, z + h - 12), iso(tx + tw + 0.002, ty + td - 0.26, z + h - 12),
+                 iso(tx + tw + 0.002, ty + td - 0.26, z + h - 4), iso(tx + tw + 0.002, ty + 0.26, z + h - 4)], rgba(accent, 0.92));
+      }
+      z += h;
+    }
+    // per-company landmarks
+    if (b.prop === 'chimney') {
+      isoBox(c, b.x + 0.30, b.y + 0.30, 0.55, 0.55, z, 42, '#b7a284');
+      isoBox(c, b.x + 0.26, b.y + 0.26, 0.63, 0.63, z + 42, 5, '#9d8a6f');
+      // loading bay
+      poly(c, [iso(b.x + b.w + 0.003, b.y + 0.30, zb + 5), iso(b.x + b.w + 0.003, b.y + 1.55, zb + 5),
+               iso(b.x + b.w + 0.003, b.y + 1.55, zb + 22), iso(b.x + b.w + 0.003, b.y + 0.30, zb + 22)], '#5d4a35');
+    } else if (b.prop === 'dome') {
+      var dc = iso(b.x + b.w / 2, b.y + b.d / 2, z);
+      c.beginPath(); c.ellipse(dc[0], dc[1], b.w * TW * 0.36, b.d * TH * 0.42, 0, Math.PI, 0);
+      c.fillStyle = 'rgba(214,236,236,.95)'; c.fill();
+      c.strokeStyle = 'rgba(120,150,150,.75)'; c.lineWidth = 1; c.stroke();
+    } else if (b.prop === 'stack') {
+      isoBox(c, b.x + 0.35, b.y + 0.35, 0.9, 0.9, z, 16, '#b9a17c');
+      isoBox(c, b.x + 0.50, b.y + 0.50, 0.6, 0.6, z + 16, 12, '#c8b190');
+    } else if (b.prop === 'wings') {
+      isoBox(c, b.x, b.y + b.d - 0.7, b.w, 0.7, zb + 5, 26, body);
+      isoBox(c, b.x + b.w - 0.7, b.y, 0.7, b.d - 0.7, zb + 5, 22, body);
+    }
     if (b.founder) founderRoom(c, b, zb);
     roofProp(c, b, accent, zb);
   }
@@ -369,6 +408,143 @@
   }
 
   // ------------------------------------------------------------------- frame
+  // ------------------------------------------------------------------ people
+  var PEOPLE = [];
+  function roadList(n, isX) { var a = [], k; for (k = 1; k < n; k++) a.push(k * PLOT + (k - 1) * ROAD + ROAD / 2); return a; }
+  var RX = roadList(COLS), RY = roadList(ROWS);
+  function nearestLine(v, list) {
+    var best = list[0], d = 1e9;
+    for (var i = 0; i < list.length; i++) { var dd = Math.abs(list[i] - v); if (dd < d) { d = dd; best = list[i]; } }
+    return best;
+  }
+  function nodesFor(b) {
+    var o = plotOrigin(b.plot[0], b.plot[1]);
+    var apron = { x: o[0] + PLOT - 0.55, y: o[1] + PLOT - 0.55 };
+    return { apron: apron, anchor: { x: nearestLine(apron.x, RX), y: nearestLine(apron.y, RY) } };
+  }
+  function routeOnRoads(a, b) {
+    var pts = [];
+    if (Math.abs(a.y - b.y) > 0.02) pts.push({ x: a.x, y: b.y });
+    pts.push({ x: b.x, y: b.y });
+    return pts;
+  }
+  function deskSlots(b, n) {
+    var o = plotOrigin(b.plot[0], b.plot[1]);
+    var x0 = b.x + 0.30, x1 = o[0] + PLOT - 0.10;
+    var y0 = b.y + b.d + 0.26, y1 = o[1] + PLOT - 0.10;
+    var cols = Math.min(n, 4), rows = Math.max(1, Math.ceil(n / cols)), out = [];
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        if (out.length >= n) break;
+        var fx = cols === 1 ? 0.5 : c / (cols - 1);
+        var fy = rows === 1 ? 0.55 : 0.25 + 0.6 * (r / (rows - 1));
+        out.push({ x: x0 + fx * (x1 - x0), y: y0 + fy * (y1 - y0) });
+      }
+    }
+    return out;
+  }
+
+  var COMPANY_ACCENT = {
+    head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
+    community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
+    sales:'#a87c1f', analysis:'#1f6f8b'
+  };
+
+  function buildPeople() {
+    if (!state || !state.workers) return;
+    var byCompany = {};
+    BUILDINGS.forEach(function (b) { byCompany[b.id] = b; });
+    var counts = {}, slotsCache = {};
+    PEOPLE = [];
+    state.workers.forEach(function (w, idx) {
+      var b = byCompany[w.company];
+      if (!b) return;
+      counts[w.company] = (counts[w.company] || 0) + 1;
+      var slotIndex = counts[w.company] - 1;
+      var total = 0;
+      state.workers.forEach(function (o) { if (o.company === w.company) total++; });
+      if (!slotsCache[w.company]) slotsCache[w.company] = deskSlots(b, total);
+      var slot = slotsCache[w.company][slotIndex] || { x: b.x + 0.5, y: b.y + b.d + 0.5 };
+      var nodes = nodesFor(b);
+      var door = { x: b.x + b.w + 0.34, y: b.y + b.d * 0.5 };
+      var plaza = { x: nodes.apron.x, y: nodes.apron.y };
+      var target = w.state === 'working' ? slot : (w.state === 'idle' ? plaza : door);
+      var start = { x: nodes.anchor.x, y: nodes.anchor.y };
+      var path = [start].concat(routeOnRoads(nodes.anchor, nodes.anchor)).concat([nodes.apron, target]);
+      PEOPLE.push({
+        id: w.id, role: w.role, company: w.company, state: w.state, wakes: w.wakes || 0,
+        color: COMPANY_ACCENT[w.company] || '#8a7357',
+        x: start.x, y: start.y, path: path, leg: 0, moving: true,
+        speed: 0.85 + (idx % 5) * 0.06, phase: idx * 1.7, seed: idx * 0.9,
+        target: target, slot: slot, door: door, nodes: nodes, building: b
+      });
+    });
+  }
+
+  function stepPeople(dt) {
+    for (var i = 0; i < PEOPLE.length; i++) {
+      var p = PEOPLE[i];
+      if (!p.path || p.leg >= p.path.length) { p.moving = false; continue; }
+      var to = p.path[p.leg];
+      var dx = to.x - p.x, dy = to.y - p.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var step = p.speed * dt;
+      if (dist <= step || dist < 0.001) {
+        p.x = to.x; p.y = to.y; p.leg++;
+        p.moving = p.leg < p.path.length;
+      } else {
+        p.x += dx / dist * step; p.y += dy / dist * step;
+        p.dir = (dx - dy) >= 0 ? 1 : -1;
+        p.moving = true;
+      }
+      p.phase += dt * (p.moving ? 9 : 0);
+    }
+  }
+
+  function drawDesk(p) {
+    var x = p.slot.x + 0.16, y = p.slot.y + 0.20;
+    isoBox(ctx, x, y, 0.46, 0.34, 0, 8, '#b9a17c');
+    var q = [iso(x + 0.05, y + 0.03, 8.4), iso(x + 0.41, y + 0.03, 8.4), iso(x + 0.41, y + 0.31, 8.4), iso(x + 0.05, y + 0.31, 8.4)];
+    poly(ctx, q, '#fff0cf');
+  }
+
+  function drawPerson(p, t) {
+    var s = iso(p.x, p.y, 0), x = s[0], y = s[1];
+    var moving = p.moving && p.leg < (p.path ? p.path.length : 0);
+    var sw = moving ? Math.sin(p.phase) : 0;
+    var bob = moving ? Math.abs(Math.sin(p.phase)) * 1.5 : Math.sin(t / 780 + p.seed) * 0.55;
+    var baseY = y - bob;
+    // ground contact
+    ctx.beginPath(); ctx.ellipse(x, y, 6.2, 3.0, 0, 0, 7);
+    ctx.fillStyle = 'rgba(96,70,40,.22)'; ctx.fill();
+    var dark = shade(p.color, -0.30), mid = p.color;
+    // legs
+    ctx.strokeStyle = '#4a3a2c'; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 1.3, baseY - 9); ctx.lineTo(x - 1.3 + sw * 2.4, baseY - 0.4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 1.3, baseY - 9); ctx.lineTo(x + 1.3 - sw * 2.4, baseY - 0.4); ctx.stroke();
+    // body
+    ctx.fillStyle = mid;
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x - 3.5, baseY - 20, 7, 11.5, 2.2); } else { ctx.rect(x - 3.5, baseY - 20, 7, 11.5); }
+    ctx.fill();
+    ctx.fillStyle = dark;
+    ctx.fillRect(x - 3.5, baseY - 20, 2.4, 11.5);
+    // arms
+    ctx.strokeStyle = mid; ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.moveTo(x - 3.2, baseY - 17.5); ctx.lineTo(x - 4.6, baseY - 10 - sw * 1.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 3.2, baseY - 17.5); ctx.lineTo(x + 4.6, baseY - 10 + sw * 1.6); ctx.stroke();
+    // head
+    ctx.beginPath(); ctx.arc(x, baseY - 23.4, 3.9, 0, 7);
+    ctx.fillStyle = '#e9b78d'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, baseY - 24.6, 3.9, Math.PI * 1.02, Math.PI * 2.02);
+    ctx.fillStyle = '#40302a'; ctx.fill();
+    // state pip
+    var pip = p.state === 'working' ? '#4f8a52' : p.state === 'waiting' ? '#d99a1f' : p.state === 'blocked' ? '#c0392b' : '#9a8264';
+    ctx.beginPath(); ctx.arc(x, baseY - 31.5, 2.1, 0, 7);
+    ctx.fillStyle = pip; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,252,244,.9)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
   var LABELS = {
     head:'HEAD OFFICE', research:'RESEARCH', production:'PRODUCTION', publishing:'PUBLISHING',
     community:'COMMUNITY', learning:'LEARNING', testing:'TESTING', infra:'INFRASTRUCTURE',
@@ -383,14 +559,20 @@
     ctx.font = '600 ' + size.toFixed(1) + 'px Inter, -apple-system, "Segoe UI", Roboto, sans-serif';
     for (var i = 0; i < BUILDINGS.length; i++) {
       var b = BUILDINGS[i];
-      var p = iso(b.x + b.w / 2 + 0.30, b.y + b.d + 0.86, 0);
-      var X = p[0] * cam.scale + cam.ox, Y = p[1] * cam.scale + cam.oy;
       var txt = LABELS[b.id] || '';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255,250,240,.92)';
-      ctx.strokeText(txt, X, Y);
-      ctx.fillStyle = 'rgba(74,52,30,.92)';
-      ctx.fillText(txt, X, Y);
+      if (!txt) continue;
+      var o2 = plotOrigin(b.plot[0], b.plot[1]);
+      var p = iso(o2[0] + PLOT - 0.55, o2[1] + PLOT + 0.60, 0);
+      var X = p[0] * cam.scale + cam.ox, Y = p[1] * cam.scale + cam.oy;
+      var tw = ctx.measureText(txt).width;
+      var pw = tw + 10, ph = size + 7;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(X - pw / 2, Y - ph / 2, pw, ph, ph / 2);
+      else ctx.rect(X - pw / 2, Y - ph / 2, pw, ph);
+      ctx.fillStyle = 'rgba(255,252,245,.94)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(120,92,58,.28)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(74,52,30,.95)';
+      ctx.fillText(txt, X, Y + 0.5);
     }
     ctx.restore();
   }
@@ -406,17 +588,40 @@
 
     // entities, painted back to front
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var ents = BUILDINGS.map(function (b) {
-      return { d: (b.x + b.w) + (b.y + b.d), b: b };
-    }).sort(function (p, q) { return p.d - q.d; });
-    for (var i = 0; i < ents.length; i++) {
-      var b = ents[i].b, sp = buildingSprite(b);
-      ctx.drawImage(sp, (b._bx * cam.scale + cam.ox) - b._pad / dpr, (b._by * cam.scale + cam.oy) - b._pad / dpr, sp.width / dpr, sp.height / dpr);
+    var ents = [];
+    for (var bi2 = 0; bi2 < BUILDINGS.length; bi2++) {
+      var bb = BUILDINGS[bi2];
+      ents.push({ d: (bb.x + bb.w) + (bb.y + bb.d), b: bb });
     }
+    for (var pi = 0; pi < PEOPLE.length; pi++) {
+      ents.push({ d: PEOPLE[pi].x + PEOPLE[pi].y + 0.30, p: PEOPLE[pi] });
+    }
+    ents.sort(function (m, n) { return m.d - n.d; });
+    var t = performance.now();
+    for (var i = 0; i < ents.length; i++) {
+      var e = ents[i];
+      if (e.b) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var sp = buildingSprite(e.b);
+        ctx.drawImage(sp, (e.b._bx * cam.scale + cam.ox) - e.b._pad / dpr, (e.b._by * cam.scale + cam.oy) - e.b._pad / dpr, sp.width / dpr, sp.height / dpr);
+      } else {
+        ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
+        if (e.p.state === 'working') drawDesk(e.p);
+        drawPerson(e.p, t);
+      }
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawLabels();
   }
 
-  function loop() { render(); requestAnimationFrame(loop); }
+  var last = 0;
+  function loop(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    stepPeople(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
 
   // ------------------------------------------------------------------ resize
   function resize() {
@@ -491,6 +696,7 @@
       .then(function (j) {
         state = j;
         stateAge = Math.max(0, Math.round((Date.now() - new Date(j.generated_at).getTime()) / 60000));
+        buildPeople();
         paintHud();
         document.getElementById('hudClock').textContent = fmtClock(new Date(j.generated_at));
       })
