@@ -24,7 +24,6 @@
   var LOCK_CLASS = 'fsg-locked';
   var GATE_ID = 'fsGate';
   var SHEET_ID = 'fsGateSheet';
-  var BTN_ID = 'fsGateBtn';
 
   // Two hashes, one password: the exact string and its normalised form.
   var SEED = [
@@ -111,12 +110,6 @@
     '#' + GATE_ID + ' .fsg-err{min-height:16px;margin-top:9px;font-size:12px;color:#c2503f}',
     '#' + GATE_ID + ' .fsg-fine{margin:14px 0 0;font-size:11px;line-height:1.45;color:#9a8264}',
     '#' + GATE_ID + ' .fsg-keep{margin:11px 0 0;font-size:11.5px;color:#7c6448}',
-    '#' + BTN_ID + '{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));',
-    '  z-index:2147482000;width:38px;height:38px;border-radius:11px;border:1px solid rgba(122,92,58,.28);',
-    '  background:rgba(255,253,247,.92);color:#7c6448;display:flex;align-items:center;justify-content:center;',
-    '  cursor:pointer;padding:0;box-shadow:0 6px 16px -10px rgba(70,48,20,.5);-webkit-tap-highlight-color:transparent}',
-    '#' + BTN_ID + ':hover{color:#2f2418;border-color:rgba(122,92,58,.5)}',
-    '#' + BTN_ID + ' svg{width:17px;height:17px;display:block}',
     '#' + SHEET_ID + '{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;',
     '  justify-content:center;padding:20px;background:rgba(20,14,6,.42);',
     '  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#2f2418}',
@@ -143,9 +136,6 @@
   ].join('\n');
 
   var HEX = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z" fill="#f5d12c"/></svg>';
-  var LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/>' +
-    '<path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>';
 
   function injectCSS() {
     if (document.getElementById('fsGateCSS')) return;
@@ -233,35 +223,53 @@
     var gate = document.getElementById(GATE_ID);
     if (gate) gate.remove();
     document.documentElement.classList.remove(LOCK_CLASS);
-    addLockButton();
+    watchSettings();
     try { window.dispatchEvent(new Event('framegate:unlocked')); } catch (e) {}
   }
 
   function lockDown() {
     lsDel(TOKEN_KEY);
-    removeLockButton();
     closeSheet();
     injectCSS();
     document.documentElement.classList.add(LOCK_CLASS);
     paintGate();
   }
 
-  // ------------------------------------------------------------ lock button
-  function addLockButton() {
-    if (document.getElementById(BTN_ID) || !document.body) return;
-    var b = document.createElement('button');
-    b.id = BTN_ID;
-    b.type = 'button';
-    b.title = 'Password and this device';
-    b.setAttribute('aria-label', 'Password and this device');
-    b.innerHTML = LOCK_ICON;
-    b.addEventListener('click', openSheet);
-    document.body.appendChild(b);
+  // ------------------------------------------------------- settings entry
+  // There is no floating button: the city's camera module owns the bottom-right
+  // corner on the phone. The way in is the Settings section he already has, so
+  // the gate puts one card at the top of that panel and keeps it there when the
+  // panel is re-rendered.
+  var CARD_ID = 'fsgSetCard';
+
+  function settingsEntry() {
+    var body = document.getElementById('setBody');
+    if (!body || !document.body.contains(body)) return;
+    if (document.getElementById(CARD_ID)) return;
+    // A page can place its own entry: any element with data-framegate="open".
+    if (body.querySelector('[data-framegate="open"]')) return;
+
+    var card = document.createElement('div');
+    card.id = CARD_ID;
+    card.className = 'card';
+    card.innerHTML = [
+      '<h3>The password on this device</h3>',
+      '<p style="margin:0 0 10px;font-size:12px;line-height:1.5;color:#7c6448">',
+      'Change it here and it works on this device straight away. You also get the line to send for everywhere.</p>',
+      '<button type="button" id="fsgSetOpen" style="width:100%;padding:10px 12px;border-radius:9px;border:0;',
+      'background:#0e0e11;color:#f7efe1;font:inherit;font-weight:600;font-size:13px;cursor:pointer">Change the password</button>'
+    ].join('');
+    body.insertBefore(card, body.firstChild);
+    card.querySelector('#fsgSetOpen').addEventListener('click', openSheet);
   }
 
-  function removeLockButton() {
-    var b = document.getElementById(BTN_ID);
-    if (b) b.remove();
+  function watchSettings() {
+    settingsEntry();
+    if (!window.MutationObserver || !document.body) return;
+    if (watchSettings.on) return;
+    watchSettings.on = true;
+    var obs = new MutationObserver(function () { settingsEntry(); });
+    obs.observe(document.body, { childList: true, subtree: true });
   }
 
   // ---------------------------------------------------------------- settings
@@ -369,18 +377,20 @@
   injectCSS();
   if (!unlocked()) document.documentElement.classList.add(LOCK_CLASS);
 
+  // Paint as soon as <body> exists, not at DOMContentLoaded: this file sits in the
+  // head, and a page that loads a big script before </body> would otherwise leave a
+  // blank screen where the password box belongs.
   function boot() {
-    if (unlocked()) { addLockButton(); return; }
-    paintGate();
+    if (unlocked()) { watchSettings(); return; }
+    if (document.body) { paintGate(); return; }
+    requestAnimationFrame(boot);
   }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  boot();
 
   window.FrameGate = {
     version: '2',
     isUnlocked: function () { return unlocked(); },
-    openSettings: openSheet,
+    openSettings: openSheet,   // window.FrameGate.openSettings()
     lock: lockDown,
     // for the desk's own screenshots: set this before the page loads, or call it
     unlockWithToken: function (hash) { if (hash) { lsSet(TOKEN_KEY, hash); openUp(); } }

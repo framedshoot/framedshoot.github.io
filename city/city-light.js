@@ -46,7 +46,7 @@ const PRESETS = {
     fillColor: 0xffffff, fillIntensity: 0.20,
     exposure: 0.92,
     lamp: 0.0, lampSize: 0.30, halo: 0.0, haloSize: 1.05,
-    beacon: 0.18, pool: 0.0, windows: 0.12, ground: 1.0
+    beacon: 0.18, pool: 0.0, windows: 0.0, ground: 1.0
   },
   late: {
     sky: 0xf3e6cd, fog: 0xf3e6cd, fogDensity: 0.0068,
@@ -55,14 +55,14 @@ const PRESETS = {
     fillColor: 0xffe9d0, fillIntensity: 0.16,
     exposure: 1.00,
     lamp: 0.22, lampSize: 0.30, halo: 0.18, haloSize: 1.05,
-    beacon: 0.40, pool: 0.14, windows: 0.55, ground: 1.0
+    beacon: 0.40, pool: 0.14, windows: 0.45, ground: 1.0
   },
   blue: {
     sky: 0x252d47, fog: 0x2c3550, fogDensity: 0.0090,
     sunColor: 0xa8bce6, sunIntensity: 0.55, sunAz: 2.90, sunEl: 14, sunRadius: 52,
-    hemiSky: 0x5a6f99, hemiGround: 0x414757, hemiIntensity: 2.05,
-    fillColor: 0x6f86b8, fillIntensity: 0.14,
-    exposure: 1.16,
+    hemiSky: 0x54688f, hemiGround: 0x3f4454, hemiIntensity: 2.15,
+    fillColor: 0x9aaed6, fillIntensity: 1.65,
+    exposure: 1.20,
     lamp: 1.0, lampSize: 0.24, halo: 0.42, haloSize: 0.85,
     beacon: 1.0, pool: 0.90, windows: 1.0, ground: 0.55
   }
@@ -119,7 +119,7 @@ export function createCityLight(opts) {
   sun.shadow.radius = 4;
   sun.target.position.copy(center);
   scene.add(hemi, sun, sun.target, fill);
-  fill.position.set(center.x + 26, 22, center.z + 30);
+  fill.position.set(center.x + 26, 16, center.z - 30);
   fill.target.position.copy(center);
   scene.add(fill.target);
 
@@ -347,6 +347,89 @@ export function createCityLight(opts) {
   groundMesh.renderOrder = 1;
   scene.add(groundMesh);
 
+  // ---------------------------------------------------------------- lit windows
+  // A city at eight in the evening is mostly lit windows. These are geometry,
+  // not lights and not a texture: every window on every building merged into
+  // one buffer with one additive material, so the whole skyline costs a single
+  // draw call. About two in five are lit, and which two is seeded per building
+  // so the towers do not all switch on in step with each other.
+  //
+  // Windows follow the tiers, not the footprint: a setback tower would otherwise
+  // have lit panes floating in the air above its own shoulders.
+  const WIN_CW = 0.21, WIN_CH = 0.28, WIN_W = 0.16, WIN_H = 0.20;
+  function windowGeometry() {
+    const pos = [], col = [], index = [];
+    const c = new THREE.Color();
+    let n = 0;
+    BUILDINGS.forEach(function (b, bi) {
+      const p = plotOf(b);
+      const top = (b.h || 0) / 60;
+      const base = (b.base || 0) / 60;
+      if (top - base < 0.5) return;
+      const seed = mulberry(9973 + bi * 131);
+      // a tall tower at two in five looks occupied; a low block at the same
+      // density reads as three dots, so the small ones run busier
+      const low = (top - base) < 2.0;
+      const density = low ? (0.72 + seed() * 0.14) : (0.46 + seed() * 0.20);
+      const tiers = (b.tiers && b.tiers.length) ? b.tiers : [[0, 1]];
+      tiers.forEach(function (t, ti) {
+        const y0 = base + (top - base) * t[0];
+        const y1 = (ti + 1 < tiers.length) ? base + (top - base) * tiers[ti + 1][0] : top;
+        const tw = b.w * t[1], td = b.d * t[1];
+        const x0 = p.x + (b.w - tw) / 2, z0 = p.z + (b.d - td) / 2;
+        const faces = [
+          { nx: 0, nz: -1, along: tw, ax: x0, az: z0, dx: 1, dz: 0 },
+          { nx: 0, nz: 1, along: tw, ax: x0, az: z0 + td, dx: 1, dz: 0 },
+          { nx: -1, nz: 0, along: td, ax: x0, az: z0, dx: 0, dz: 1 },
+          { nx: 1, nz: 0, along: td, ax: x0 + tw, az: z0, dx: 0, dz: 1 }
+        ];
+        faces.forEach(function (f) {
+          const cols = Math.max(1, Math.floor((f.along - 0.08) / WIN_CW));
+          const rows = Math.max(1, Math.floor((y1 - y0 - 0.14) / WIN_CH));
+          const pad = (f.along - cols * WIN_CW) / 2 + WIN_CW / 2;
+          const ox = f.nx * 0.008, oz = f.nz * 0.008;
+          for (let r = 0; r < rows; r++) {
+            for (let q = 0; q < cols; q++) {
+              if (seed() > density) continue;
+              const u = pad + q * WIN_CW;
+              const cx = f.ax + f.dx * u + ox;
+              const cz = f.az + f.dz * u + oz;
+              const y = y0 + 0.18 + r * WIN_CH;
+              const hw = WIN_W / 2, hh = WIN_H / 2;
+              pos.push(
+                cx - f.dx * hw, y - hh, cz - f.dz * hw,
+                cx + f.dx * hw, y - hh, cz + f.dz * hw,
+                cx + f.dx * hw, y + hh, cz + f.dz * hw,
+                cx - f.dx * hw, y + hh, cz - f.dz * hw
+              );
+              // warm, with a few cool offices and a little variation per window
+              const cool = seed() < 0.08;
+              const k = 0.70 + seed() * 0.60;
+              c.set(cool ? 0xdfe9ff : 0xffcf8e).multiplyScalar(k);
+              for (let v = 0; v < 4; v++) col.push(c.r, c.g, c.b);
+              index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+              n += 4;
+            }
+          }
+        });
+      });
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(index);
+    g.computeBoundingSphere();
+    return g;
+  }
+  const winMat = new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+  });
+  const winMesh = new THREE.Mesh(windowGeometry(), winMat);
+  winMesh.frustumCulled = false;
+  winMesh.renderOrder = 5;
+  scene.add(winMesh);
+
   // ---------------------------------------------------------------- car lights
   // Headlights and taillights as one instanced mesh with per-instance colours.
   // The cars themselves arrive after this module does (the props kit builds on
@@ -505,14 +588,20 @@ export function createCityLight(opts) {
         gain: (cfg && cfg.gain) || 1 });
     });
   }
-  (function autoEmissive() {
+  // Architecture owns the window maps and may register them, but a material
+  // that is drawn and never registered would leave blue hour with dark
+  // buildings and both desks guessing whose bug it is. So anything carrying an
+  // emissive map is picked up as well, at init and again for a few seconds
+  // after start, when the buildings have landed.
+  function scanEmissive() {
     scene.traverse(function (o) {
-      if (!o.material) return;
+      if (!o.material || !o.visible) return;
       (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
-        if (m && m.emissiveMap && (m.userData && m.userData.windows)) registerEmissive(m);
+        if (m && m.emissiveMap) registerEmissive(m);
       });
     });
-  })();
+  }
+  scanEmissive();
 
   function apply() {
     const dir = new THREE.Vector3(
@@ -541,6 +630,7 @@ export function createCityLight(opts) {
     poolMat.opacity = CUR.pool;
     groundMesh.material.opacity = CUR.ground;
     carMat.opacity = CUR.windows > 0.6 ? 1 : CUR.windows * 0.8;
+    winMat.opacity = CUR.windows * 0.95;
     for (let i = 0; i < emissive.length; i++) {
       emissive[i].m.emissiveIntensity = emissive[i].base * (0.35 + CUR.windows * 1.9) * emissive[i].gain;
     }
@@ -553,6 +643,9 @@ export function createCityLight(opts) {
     Object.keys(TGT).forEach(function (k) {
       if (TGT[k] && TGT[k].isColor) TGT[k].copy(s[k]); else TGT[k] = s[k];
     });
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.setAttribute('data-city-hour', mode);
+    }
     if (instant) {
       Object.keys(CUR).forEach(function (k) {
         if (CUR[k] && CUR[k].isColor) CUR[k].copy(TGT[k]); else CUR[k] = TGT[k];
@@ -565,6 +658,9 @@ export function createCityLight(opts) {
     return mode;
   }
   apply();
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.setAttribute('data-city-hour', mode);
+  }
   buildCarLights();
 
   // ---------------------------------------------------------------- frame
@@ -586,7 +682,11 @@ export function createCityLight(opts) {
       if (!moving) settling = false;
     }
     carScanT += dt;
-    if (!carLights && carScanT > 0.6 && carScanTries < 16) { carScanT = 0; carScanTries++; buildCarLights(); }
+    if (carScanT > 0.6 && carScanTries < 16) {
+      carScanT = 0; carScanTries++;
+      if (!carLights) buildCarLights();
+      scanEmissive();
+    }
   }
 
   function frame(now) {
@@ -605,6 +705,7 @@ export function createCityLight(opts) {
     lampCore.visible = CUR.lamp > 0.005;
     lampHalo.visible = CUR.halo > 0.005;
     pools.visible = CUR.pool > 0.005;
+    winMesh.visible = CUR.windows > 0.02;
     if (carLights) carLights.visible = carMat.opacity > 0.01;
   }
 
@@ -619,13 +720,14 @@ export function createCityLight(opts) {
   function setBloom(on) { bloomOn = !!on; }
 
   function dispose() {
-    scene.remove(hemi, sun, sun.target, fill, fill.target, posts, lampHalo, lampCore, beacons, pools, groundMesh);
+    scene.remove(hemi, sun, sun.target, fill, fill.target, posts, lampHalo, lampCore, beacons, pools, groundMesh, winMesh);
     if (carLights) scene.remove(carLights);
     posts.geometry.dispose(); postMat.dispose();
     lampCore.geometry.dispose(); lampHalo.geometry.dispose();
     beaconGeo.dispose(); beaconMat.dispose();
     poolGeo.dispose(); poolMat.dispose();
     groundMesh.geometry.dispose(); groundMesh.material.dispose(); ground.tex.dispose();
+    winMesh.geometry.dispose(); winMat.dispose();
     if (carLights) { carLights.geometry.dispose(); carMat.dispose(); }
     if (bloom) { bloom.sceneRT.dispose(); bloom.a.dispose(); bloom.b.dispose(); }
     scene.fog = was.fog;
@@ -641,7 +743,8 @@ export function createCityLight(opts) {
     return {
       mode: mode, lamps: lamps.length, beacons: beaconSpots.length,
       cars: carLights ? Math.round(carLights.count / 4) : 0,
-      drawCalls: 7 + (carLights ? 1 : 0) + (bloomOn ? 5 : 0),
+      windows: winMesh.geometry.index ? winMesh.geometry.index.count / 6 : 0,
+      drawCalls: 8 + (carLights ? 1 : 0) + (bloomOn ? 5 : 0),
       shadows: renderer.shadowMap.enabled, bloom: bloomOn,
       exposure: CUR.exposure, fogDensity: CUR.fogDensity
     };
@@ -656,6 +759,7 @@ export function createCityLight(opts) {
     render: render,
     setBloom: setBloom,
     registerEmissive: registerEmissive,
+    refreshEmissive: scanEmissive,
     setCars: function (meshes) { carSource = meshes; carLights = null; buildCarLights(); },
     refreshCars: function () { if (!carLights) buildCarLights(); },
     stats: stats,
