@@ -80,6 +80,7 @@
     <div class="tabs">
       <button class="tab is-on" id="tabIso" type="button">Isometric</button>
       <button class="tab" id="tabFp" type="button">First person</button>
+      <span id="fpNote" hidden style="font-size:11px;color:#a9a08a;align-self:center">first person needs a larger screen</span>
     </div>
   </header>
   <div id="stage">
@@ -102,8 +103,34 @@
 </div>
 <script src="room-data.js"></script>
 <script src="room-2d.js"></script>
-<script src="vendor/three.min.js"></script>
-<script src="room-3d.js"></script>
+<script>
+  // First person is desktop only. A phone never downloads three.js (650 KB) and
+  // never creates a WebGL context; the isometric room is the whole page there.
+  function canDo3D() {
+    // a touch-first small screen is a phone: 2D only, no WebGL at all. Anything
+    // else has to actually have WebGL before it is offered the 3D view.
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var small = Math.min(screen.width || 9999, screen.height || 9999) < 820;
+    if (coarse && small) return false;
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) { return false; }
+  }
+  window.CITY_CAN_3D = canDo3D();
+  window.CITY_LOAD_3D = function (done) {
+    if (window.ROOM_3D) return done();
+    var a = document.createElement('script');
+    a.src = 'vendor/three.min.js';
+    a.onload = function () {
+      var b = document.createElement('script');
+      b.src = 'room-3d.js';
+      b.onload = done;
+      document.body.appendChild(b);
+    };
+    document.body.appendChild(a);
+  };
+</script>
 <script>
 (function () {
   var iso = document.getElementById('iso');
@@ -174,8 +201,18 @@
     if (!isIso && window.ROOM_3D && room) window.ROOM_3D.start(room, fp);
     if (isIso && window.ROOM_3D) window.ROOM_3D.stop();
   }
+  if (!window.CITY_CAN_3D) tabFp.hidden = true;
   tabIso.addEventListener('click', function () { show('iso'); });
-  tabFp.addEventListener('click', function () { show('fp'); });
+  tabFp.addEventListener('click', function () {
+    if (!window.CITY_CAN_3D) {
+      var note = document.getElementById('fpNote');
+      if (note) note.hidden = false;
+      return;
+    }
+    if (window.ROOM_3D) { show('fp'); return; }
+    tabFp.textContent = 'Loading\u2026';
+    window.CITY_LOAD_3D(function () { tabFp.textContent = 'First person'; show('fp'); });
+  });
 
   fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
