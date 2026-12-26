@@ -205,6 +205,39 @@
         box(g, bn.x - 0.18, bn.z - 0.18, 0.36, 0.36, 12, '#4a4f63', '#2b2f42', '#3a3f55', ox, oy);
       } });
     });
+    // the lift block, the stairs and the meeting table, in the same place the
+    // first person view puts them
+    room.props.filter(function (p) { return p.kind === 'lift'; }).forEach(function (lf) {
+      items.push({ z: lf.z + lf.d / 2, draw: function () {
+        shadow(g, lf.x - lf.w / 2, lf.z - lf.d / 2, lf.w, lf.d, ox, oy, 0.3);
+        box(g, lf.x - lf.w / 2, lf.z - lf.d / 2, lf.w, lf.d, 36, '#8e97a3', '#4d5666', '#6f7885', ox, oy);
+        var d0 = iso(g, lf.x - lf.w / 2, lf.z, ox, oy);
+        rect(g, d0.x, d0.y - 34, 3, 32, '#3c4453');
+        rect(g, d0.x + 1, d0.y - 31, 2, 2, '#ffe7b0');
+      } });
+    });
+    room.props.filter(function (p) { return p.kind === 'stairs'; }).forEach(function (st) {
+      items.push({ z: st.z + st.d / 2, draw: function () {
+        var n = 9, rise = 0.158 * 15, run = st.d / n;
+        for (var i = 0; i < n; i++) {
+          box(g, st.x - st.w / 2, st.z + st.d / 2 - run - i * run, st.w, run, rise * (i + 1),
+            '#a8683a', '#6b3f1c', '#8a5326', ox, oy);
+        }
+        var top = iso(g, st.x - st.w / 2, st.z, ox, oy);
+        g.strokeStyle = '#8a6a1e'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(top.x, top.y - rise * n - 13); g.lineTo(top.x, top.y - 13); g.stroke();
+      } });
+    });
+    room.props.filter(function (p) { return p.kind === 'meeting'; }).forEach(function (mt) {
+      items.push({ z: mt.z + mt.d / 2, draw: function () {
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c2) {
+          var cx = mt.x + c2[0] * (mt.w / 2 + 0.30), cz = mt.z + c2[1] * (mt.d / 2 + 0.30);
+          box(g, cx - 0.22, cz - 0.22, 0.44, 0.44, 11, '#3a3f55', '#22263a', '#2f3448', ox, oy);
+        });
+        shadow(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, ox, oy, 0.28);
+        box(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, 11, '#a8683a', '#6b3f1c', '#8a5326', ox, oy);
+      } });
+    });
     items.sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { it.draw(); });
     labels(g, W);
 

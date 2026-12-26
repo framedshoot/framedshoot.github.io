@@ -1,8 +1,31 @@
+  function seatedFigure(shirt, skin, hairCol) {
+    var g = new THREE.Group();
+    var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 0.58, 12), mat(shirt)));
+    torso.position.y = 0.82; g.add(torso);
+    var lap = solid(bx(0.34, 0.15, 0.40, '#2f3448')); lap.position.set(0, 0.52, 0.14); g.add(lap);
+    [-1, 1].forEach(function (s2) {
+      var shin = solid(bx(0.125, 0.44, 0.145, '#2f3448'));
+      shin.position.set(s2 * 0.10, 0.26, 0.32); g.add(shin);
+      var foot = solid(bx(0.14, 0.08, 0.22, '#1c1e2a'));
+      foot.position.set(s2 * 0.10, 0.05, 0.40); g.add(foot);
+      var arm = solid(bx(0.10, 0.44, 0.12, shirt));
+      arm.position.set(s2 * 0.235, 0.68, 0.06); g.add(arm);
+      var hand = bx(0.09, 0.09, 0.10, skin);
+      hand.position.set(s2 * 0.235, 0.46, 0.12); g.add(hand);
+    });
+    var neck = solid(cy(0.062, 0.062, 0.09, 8, skin)); neck.position.y = 1.14; g.add(neck);
+    var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(skin)));
+    head.position.y = 1.29; g.add(head);
+    var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.131, 14, 12), mat(hairCol)));
+    hair.scale.set(1, 0.72, 1); hair.position.set(0, 1.34, -0.012); g.add(hair);
+    return g;
+  }
+
 // The first-person view of the same room description. You stand in it at eye
 // height, your hands are in front of you, and the HUD names who is at which desk.
 (function () {
   var renderer = null, scene = null, camera = null, raf = 0, running = false;
-  var yaw = 0, pitch = 0, keys = {}, host = null, roomRef = null, hands = null;
+  var yaw = 0, pitch = 0, keys = {}, host = null, roomRef = null;
   var eye = 1.62, walk = 3.1;
 
   function mat(col, rough) {
@@ -167,29 +190,150 @@
     return g;
   }
 
-  function handsGroup() {
-    var hands = new THREE.Group();
-    [-1, 1].forEach(function (sgn) {
-      var sleeve = solid(bx(0.145, 0.145, 0.34, '#2c3040'));
-      sleeve.position.set(sgn * 0.31, -0.34, -0.30);
-      sleeve.rotation.x = -0.34; sleeve.rotation.z = sgn * 0.05;
-      var wrist = bx(0.10, 0.095, 0.10, '#d9a479');
-      wrist.position.set(sgn * 0.305, -0.285, -0.50);
-      var hand = bx(0.135, 0.075, 0.21, '#e8b48c');
-      hand.position.set(sgn * 0.30, -0.26, -0.60);
-      hand.rotation.x = -0.16;
-      var thumb = bx(0.048, 0.055, 0.10, '#e8b48c');
-      thumb.position.set(sgn * 0.222, -0.252, -0.585);
-      hands.add(sleeve, wrist, hand, thumb);
-      for (var f = 0; f < 4; f++) {
-        var fin = bx(0.027, 0.045, 0.085, '#e8b48c');
-        fin.position.set(sgn * (0.30 - 0.048 + f * 0.032), -0.252, -0.735 + Math.abs(f - 1.5) * 0.006);
-        fin.rotation.x = -0.26;
-        hands.add(fin);
-      }
+  // --- the lift, the stairs and the meeting table ----------------------------
+  // The lift is set into the right wall with two sliding doors. The stairs climb
+  // the same wall. The table sits on the open floor in front of them, and the
+  // path from the doors to the chair is what the called figure walks.
+  var liftRef = null, doors = [], lampMat = null, pathPts = null, seatPt = null;
+  var act = { on: false, phase: 'off', t: 0, i: 0, door: 0, idle: 0, next: 0, who: -1,
+              fig: null, seated: null, tag: null, pos: null, target: null };
+
+  function liftGroup(lf) {
+    var g = new THREE.Group();
+    var H = 2.44, dw = lf.d / 2 - 0.035, frameCol = '#7d5a2e';
+    var shaft = solid(bx(0.10, H, lf.d + 0.04, '#171a2a'));
+    shaft.position.set(lf.x + lf.w / 2 + 0.02, H / 2, lf.z); g.add(shaft);
+    var inner = new THREE.Mesh(new THREE.PlaneGeometry(lf.d - 0.1, H - 0.2),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#3c4256') }));
+    inner.position.set(lf.x - 0.02, H / 2, lf.z); inner.rotation.y = -Math.PI / 2; g.add(inner);
+    [-1, 1].forEach(function (s) {
+      var jamb = solid(bx(lf.w, H, 0.10, frameCol));
+      jamb.position.set(lf.x, H / 2, lf.z + s * (lf.d / 2 + 0.03)); g.add(jamb);
     });
-    hands.traverse(function (o) { o.castShadow = false; o.receiveShadow = false; });
-    return hands;
+    var lintel = solid(bx(lf.w + 0.02, 0.16, lf.d + 0.16, frameCol));
+    lintel.position.set(lf.x, H - 0.03, lf.z); g.add(lintel);
+    // a lit strip over the doors: the thing that says lift rather than cupboard
+    var strip = new THREE.Mesh(new THREE.PlaneGeometry(lf.d * 0.62, 0.07),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe7b0') }));
+    strip.position.set(lf.x - lf.w / 2 - 0.005, H - 0.24, lf.z);
+    strip.rotation.y = -Math.PI / 2; g.add(strip);
+    var floorStrip = solid(bx(lf.w + 0.04, 0.02, lf.d + 0.06, '#b9c2cc'));
+    floorStrip.position.set(lf.x, 0.012, lf.z); g.add(floorStrip);
+    [-1, 1].forEach(function (s) {
+      var door = solid(bx(0.07, H - 0.24, dw, '#98a1ad'));
+      door.position.set(lf.x - lf.w / 2 + 0.07, (H - 0.24) / 2 + 0.01, lf.z + s * dw / 2);
+      var seam = new THREE.Mesh(new THREE.PlaneGeometry(dw * 0.9, H - 0.36),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color('#b3bbc4') }));
+      seam.position.set(0.045, 0, 0); seam.rotation.y = Math.PI / 2; door.add(seam);
+      g.add(door); doors.push({ mesh: door, side: s, base: lf.z + s * dw / 2, dw: dw });
+    });
+    // the call panel: a small plate with a lamp that lights while a call is running
+    var plate = solid(bx(0.05, 0.20, 0.14, '#2b2f42'));
+    plate.position.set(lf.x - lf.w / 2 + 0.02, 1.18, lf.z + lf.d / 2 + 0.14); g.add(plate);
+    lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#6a5330') });
+    var lamp = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), lampMat);
+    lamp.position.set(lf.x - lf.w / 2 - 0.01, 1.18, lf.z + lf.d / 2 + 0.14);
+    lamp.rotation.y = -Math.PI / 2; g.add(lamp);
+    g.userData.lamp = lamp;
+    return g;
+  }
+
+  function stairsGroup(st) {
+    var g = new THREE.Group();
+    var n = 9, rise = 0.158, run = st.d / n;
+    for (var i = 0; i < n; i++) {
+      var h = (i + 1) * rise;
+      var step = solid(bx(st.w, h, run, i % 2 ? '#8a5326' : '#96602f'));
+      step.position.set(st.x, h / 2, st.z + st.d / 2 - run / 2 - i * run);
+      g.add(step);
+      var nose = solid(bx(st.w + 0.02, 0.03, 0.04, '#c08a4e'));
+      nose.position.set(st.x, h - 0.015, st.z + st.d / 2 - run - i * run + 0.02);
+      g.add(nose);
+    }
+    // a handrail on the room side, rising with the flight
+    var railTop = n * rise;
+    var rail = solid(bx(0.045, 0.045, Math.hypot(st.d, railTop), '#8a6a1e'));
+    rail.position.set(st.x - st.w / 2 + 0.04, railTop / 2 + 0.86, st.z);
+    rail.rotation.x = -Math.atan2(railTop, st.d);
+    g.add(rail);
+    for (var b = 0; b <= 3; b++) {
+      var bz = st.z + st.d / 2 - 0.12 - b * (st.d / 3.2);
+      var bh = railTop * (1 - b / 3.4);
+      var post = solid(bx(0.04, 0.9, 0.04, '#8a6a1e'));
+      post.position.set(st.x - st.w / 2 + 0.04, bh + 0.42, bz);
+      g.add(post);
+    }
+    return g;
+  }
+
+  function meetingGroup(mt, seat) {
+    var g = new THREE.Group();
+    var top = solid(bx(mt.w, 0.07, mt.d, '#a86b3c'));
+    top.position.set(mt.x, 0.735, mt.z); g.add(top);
+    var under = solid(bx(mt.w - 0.16, 0.05, mt.d - 0.14, '#8a5326'));
+    under.position.set(mt.x, 0.70, mt.z); g.add(under);
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (c) {
+      var leg = solid(bx(0.07, 0.70, 0.07, '#6b3f1c'));
+      leg.position.set(mt.x + c[0] * (mt.w / 2 - 0.12), 0.35, mt.z + c[1] * (mt.d / 2 - 0.12));
+      g.add(leg);
+    });
+    // four chairs; the near one is where the called figure sits
+    var spots = [
+      { x: seat.x, z: seat.z, ry: Math.PI },
+      { x: mt.x, z: mt.z + mt.d / 2 + 0.34, ry: 0 },
+      { x: mt.x - mt.w / 2 - 0.36, z: mt.z, ry: -Math.PI / 2 },
+      { x: mt.x + mt.w / 2 + 0.36, z: mt.z, ry: Math.PI / 2 }
+    ];
+    spots.forEach(function (s2, i) {
+      var ch = chairGroup(0, i === 0 ? '#3b4157' : '#2b2f42');
+      ch.position.set(s2.x, 0, s2.z); ch.rotation.y = s2.ry; g.add(ch);
+    });
+    var pad = new THREE.Mesh(new THREE.PlaneGeometry(mt.w + 1.5, mt.d + 1.5), mat('#6d3a2c'));
+    pad.rotation.x = -Math.PI / 2; pad.position.set(mt.x, 0.005, mt.z); g.add(pad);
+    return g;
+  }
+
+  // the standing figure: the same torso and head as the people at the desks, with
+  // legs and arms so it can walk
+  function figureGroup(shirt, skin, hairCol) {
+    var g = new THREE.Group();
+    var legL = new THREE.Group(), legR = new THREE.Group();
+    [[legL, -0.10], [legR, 0.10]].forEach(function (pair) {
+      var lg = pair[0]; lg.position.set(pair[1], 0.74, 0);
+      var leg = solid(bx(0.135, 0.70, 0.155, '#2f3448')); leg.position.y = -0.35; lg.add(leg);
+      var shoe = solid(bx(0.15, 0.09, 0.25, '#1c1e2a')); shoe.position.set(0, -0.72, 0.05); lg.add(shoe);
+      g.add(lg);
+    });
+    var armL = new THREE.Group(), armR = new THREE.Group();
+    [[armL, -0.245], [armR, 0.245]].forEach(function (pair) {
+      var ar = pair[0]; ar.position.set(pair[1], 1.42, 0);
+      var arm = solid(bx(0.105, 0.58, 0.125, shirt)); arm.position.y = -0.29; ar.add(arm);
+      var hand = bx(0.095, 0.10, 0.105, skin); hand.position.y = -0.62; ar.add(hand);
+      g.add(ar);
+    });
+    var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 0.66, 12), mat(shirt)));
+    torso.position.y = 1.06; g.add(torso);
+    var neck = solid(cy(0.062, 0.062, 0.09, 8, skin)); neck.position.y = 1.41; g.add(neck);
+    var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(skin)));
+    head.position.y = 1.56; g.add(head);
+    var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.131, 14, 12), mat(hairCol)));
+    hair.scale.set(1, 0.72, 1); hair.position.set(0, 1.61, -0.012); g.add(hair);
+    g.userData.parts = { legL: legL, legR: legR, armL: armL, armR: armR };
+    return g;
+  }
+
+  // the same person sitting in the meeting chair
+  function seatedFigure(shirt, skin, hairCol) {
+    var g = new THREE.Group();
+    var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 0.60, 12), mat(shirt)));
+    torso.position.y = 0.96; g.add(torso);
+    var lap = solid(bx(0.34, 0.16, 0.34, '#2f3448')); lap.position.set(0, 0.62, 0.16); g.add(lap);
+    var neck = solid(cy(0.062, 0.062, 0.09, 8, skin)); neck.position.y = 1.29; g.add(neck);
+    var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(skin)));
+    head.position.y = 1.44; g.add(head);
+    var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.131, 14, 12), mat(hairCol)));
+    hair.scale.set(1, 0.72, 1); hair.position.set(0, 1.49, -0.012); g.add(hair);
+    return g;
   }
 
   function build(room) {
@@ -312,18 +456,24 @@
       var p = room.people[i];
       if (p) {
         var shirt = ['#c05a44', '#3f6fae', '#7a58a8', '#4f8a52', '#a87c1f', '#b5557f'][i % 6];
+        var hairCol = i % 3 ? '#2b2118' : '#5a3a22';
+        p.shirtCol = shirt; p.hairCol = hairCol;
         var cz = d.z + (d.side ? -0.78 : 0.78);
         var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.23, 0.58, 10), mat(shirt)));
         torso.position.set(d.x, 1.02, cz);
         var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), mat('#e8b48c')));
         head.position.set(d.x, 1.42, cz);
-        var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(i % 3 ? '#2b2118' : '#5a3a22')));
+        var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(hairCol)));
         hair.scale.set(1, 0.72, 1);
         hair.position.set(d.x, 1.47, cz - (d.side ? 0.02 : -0.02));
         scene.add(torso, head, hair);
         var tag = makeTag(p.role, p.state);
         tag.position.set(d.x, 0.99, cz + (d.side ? -0.16 : 0.16));
         scene.add(tag);
+        p.deskBody = [torso, head, hair];
+        p.tag = tag;
+        p.tagHome = tag.position.clone();
+        p.seatZ = cz;
       }
     });
 
@@ -365,25 +515,154 @@
       scene.add(face);
     });
 
-    hands = handsGroup();
-    hands.scale.set(1.4, 1.4, 1.4);
-    hands.rotation.x = 0.12;
-    scene.add(hands);
+    doors = []; liftRef = null; pathPts = room.liftPath || null; seatPt = null;
+    act.on = false; act.phase = 'off'; act.idle = 0; act.next = 0; act.who = -1;
+    act.fig = null; act.seated = null; act.tag = null; act.door = 0;
+    room.props.filter(function (p) { return p.kind === 'lift'; }).forEach(function (lf) {
+      liftRef = lf; scene.add(liftGroup(lf));
+    });
+    room.props.filter(function (p) { return p.kind === 'stairs'; }).forEach(function (st) {
+      scene.add(stairsGroup(st));
+    });
+    room.props.filter(function (p) { return p.kind === 'meeting'; }).forEach(function (mt) {
+      var seat = room.props.filter(function (p) { return p.kind === 'meetingseat'; })[0];
+      seatPt = seat; scene.add(meetingGroup(mt, seat));
+    });
+
+  }
+
+
+  // --- the call: doors part, the figure steps out and walks the path, and the
+  // nameplate only says "in the meeting room" once it is actually sitting.
+  function insideLift() { return new THREE.Vector3(liftRef.x - liftRef.w / 2 + 0.10, 0, liftRef.z); }
+  function pt(o) { return new THREE.Vector3(o.x, 0, o.z); }
+
+  function startCall(who) {
+    if (act.on || !liftRef || !pathPts || !seatPt || !roomRef) return;
+    var p = roomRef.people[who]; if (!p) return;
+    act.on = true; act.who = who; act.phase = 'open'; act.door = 0; act.i = 0; act.t = 0;
+    act.walkPhase = 0;
+    act.pos = insideLift();
+    act.bwd = pathPts.slice(0, -1).reverse().concat([{ x: insideLift().x, z: insideLift().z }]);
+    act.fig = figureGroup(p.shirtCol || '#c05a44', '#e8b48c', p.hairCol || '#2b2118');
+    act.fig.position.copy(act.pos);
+    act.fig.rotation.y = Math.PI / 2;  // facing out of the doors, toward -x
+    scene.add(act.fig);
+    (p.deskBody || []).forEach(function (m) { m.visible = false; });
+    if (p.tag) { p.tag.visible = true; p.tag.userData.setState('walking'); }
+    if (lampMat) lampMat.color.set('#ffd98a');
+  }
+
+  function finishCall() {
+    var p = roomRef && roomRef.people[act.who];
+    if (act.fig) { scene.remove(act.fig); act.fig = null; }
+    if (act.seated) { scene.remove(act.seated); act.seated = null; }
+    if (p) {
+      (p.deskBody || []).forEach(function (m) { m.visible = true; });
+      if (p.tag) { p.tag.position.copy(p.tagHome); p.tag.userData.setState(p.state); }
+    }
+    act.on = false; act.phase = 'off'; act.door = 0; act.who = -1;
+    if (lampMat) lampMat.color.set('#6a5330');
+  }
+
+  function stepCall(dt) {
+    if (!liftRef || !pathPts || !seatPt || !roomRef || !roomRef.people.length) return;
+    if (!act.on) {
+      act.idle += dt;
+      if (act.idle > 5.5) { act.idle = 0; startCall(act.next % roomRef.people.length); act.next++; }
+      return;
+    }
+    var p = roomRef.people[act.who], speed = 1.5;
+    // the doors track the state of the call, not the clock
+    var want = (act.phase === 'open' || act.phase === 'out') ? 1 : (act.phase === 'close' || act.phase === 'in') ? 0 : 1;
+    act.door += Math.max(-dt / 0.9, Math.min(dt / 0.9, want - act.door));
+    for (var dI = 0; dI < doors.length; dI++) {
+      var dd = doors[dI];
+      dd.mesh.position.z = dd.base + dd.side * act.door * dd.dw * 0.96;
+    }
+
+    if (act.phase === 'open') {
+      if (act.door >= 1) { act.phase = 'out'; act.i = 0; act.target = pt(pathPts[0]); }
+      return;
+    }
+    if (act.phase === 'out' || act.phase === 'walk' || act.phase === 'back') {
+      var stepLen = speed * dt;
+      var dist = act.pos.distanceTo(act.target);
+      if (dist <= stepLen) { act.pos.copy(act.target); act.i++; arrive(); }
+      else { act.pos.addScaledVector(act.target.clone().sub(act.pos).normalize(), stepLen); }
+      var dir = act.target.clone().sub(act.pos);
+      if (dir.lengthSq() > 1e-5) act.fig.rotation.y = Math.atan2(dir.x, dir.z);
+      act.fig.position.set(act.pos.x, 0, act.pos.z);
+      act.walkPhase += dt * 9.0;
+      var pa = act.fig.userData.parts, sw = Math.sin(act.walkPhase);
+      pa.legL.rotation.x = sw * 0.62; pa.legR.rotation.x = -sw * 0.62;
+      pa.armL.rotation.x = -sw * 0.5; pa.armR.rotation.x = sw * 0.5;
+      act.fig.position.y = Math.abs(sw) * 0.02;
+      if (p && p.tag) p.tag.position.set(act.pos.x, 1.95, act.pos.z);
+      return;
+    }
+    if (act.phase === 'sit') {
+      act.t += dt;
+      if (act.t > 0.35) {
+        scene.remove(act.fig); act.fig = null;
+        act.seated = seatedFigure(p.shirtCol || '#c05a44', '#e8b48c', p.hairCol || '#2b2118');
+        act.seated.position.set(seatPt.x, 0, seatPt.z);
+        act.seated.rotation.y = 0;  // facing the table and the room
+        scene.add(act.seated);
+        if (p.tag) { p.tag.position.set(seatPt.x, 1.66, seatPt.z); p.tag.userData.setState('in the meeting room'); }
+        act.phase = 'seated'; act.t = 0;
+      }
+      return;
+    }
+    if (act.phase === 'seated') {
+      act.t += dt;
+      if (act.t > 7.5) {
+        scene.remove(act.seated); act.seated = null;
+        act.fig = figureGroup(p.shirtCol || '#c05a44', '#e8b48c', p.hairCol || '#2b2118');
+        act.fig.position.set(seatPt.x, 0, seatPt.z);
+        scene.add(act.fig);
+        if (p.tag) p.tag.userData.setState('walking');
+        act.phase = 'back'; act.i = 0; act.target = pt(act.bwd[0]);
+      }
+      return;
+    }
+    if (act.phase === 'in') { act.phase = 'close'; return; }
+    if (act.phase === 'close') {
+      if (act.door <= 0.01) finishCall();
+      return;
+    }
+  }
+
+  function arrive() {
+    if (act.phase === 'out' || act.phase === 'walk') {
+      if (act.i >= pathPts.length) { act.phase = 'sit'; act.t = 0; }
+      else { act.target = pt(pathPts[act.i]); act.phase = 'walk'; }
+    } else if (act.phase === 'back') {
+      if (act.i >= act.bwd.length) { act.phase = 'in'; }
+      else { act.target = pt(act.bwd[act.i]); }
+    }
   }
 
   function makeTag(role, state) {
     var c = document.createElement('canvas');
     c.width = 256; c.height = 64;
-    var g = c.getContext('2d');
-    g.fillStyle = 'rgba(12,14,24,.82)'; g.fillRect(0, 0, 256, 64);
-    g.strokeStyle = 'rgba(244,236,216,.35)'; g.strokeRect(1, 1, 254, 62);
-    g.fillStyle = '#f4ecd8'; g.font = '22px ui-sans-serif, system-ui, sans-serif';
-    g.fillText(role.slice(0, 18), 12, 28);
-    g.fillStyle = '#9fd6b4'; g.font = '18px ui-sans-serif, system-ui, sans-serif';
-    g.fillText(state, 12, 52);
     var tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    function paint(st) {
+      var g = c.getContext('2d');
+      g.clearRect(0, 0, 256, 64);
+      g.fillStyle = 'rgba(12,14,24,.82)'; g.fillRect(0, 0, 256, 64);
+      g.strokeStyle = 'rgba(244,236,216,.35)'; g.strokeRect(1, 1, 254, 62);
+      g.fillStyle = '#f4ecd8'; g.font = '22px ui-sans-serif, system-ui, sans-serif';
+      g.fillText(role.slice(0, 18), 12, 28);
+      g.fillStyle = '#9fd6b4'; g.font = '18px ui-sans-serif, system-ui, sans-serif';
+      g.fillText(st, 12, 52);
+      tex.needsUpdate = true;
+    }
+    paint(state);
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
     sp.scale.set(0.98, 0.25, 1);
+    sp.userData.setState = paint;
     return sp;
   }
 
@@ -424,10 +703,20 @@
       // the desks off the bottom, so portrait gets a narrower lens and a small
       // downward tilt that puts a desk and the person at it in the middle
       var portrait = (host.clientHeight || 1) > (host.clientWidth || 1) * 1.15;
-      yaw = 0; pitch = portrait ? -0.19 : -0.02;
-      camera = new THREE.PerspectiveCamera(portrait ? 57 : 70, 1, 0.05, 60);
-      camera.position.set(room.w / 2, eye, room.d - (portrait ? 0.85 : 1.15));
+      // stand in the back-left corner, pulled back, and look across the desks to
+      // the board so the lift and the stairs along the right wall are in frame
+      var cx = portrait ? 1.15 : 0.82, cz = room.d - (portrait ? 0.62 : 0.66);
+      var ax = room.w * (portrait ? 0.62 : 0.56), az = 1.2;
+      yaw = Math.atan2(-(ax - cx), -(az - cz));
+      pitch = portrait ? -0.13 : -0.035;
+      camera = new THREE.PerspectiveCamera(portrait ? 62 : 76, 1, 0.05, 60);
+      camera.position.set(cx, eye, cz);
     }
+    window.__act = act;
+    window.__room3d = {
+      call: function (i) { startCall(typeof i === 'number' ? i : 0); },
+      step: function (n) { for (var k = 0; k < (n || 1); k++) stepCall(0.05); }
+    };
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
     host.appendChild(hudFor(room));
@@ -448,9 +737,14 @@
 
   function stop() { running = false; if (raf) cancelAnimationFrame(raf); }
 
+  var lastT = 0;
   function loop() {
     if (!running) return;
     raf = requestAnimationFrame(loop);
+    var nowT = performance.now();
+    var dt = lastT ? Math.min(0.05, (nowT - lastT) / 1000) : 0.016;
+    lastT = nowT;
+    stepCall(dt);
     var sp = walk * 0.016;
     var fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -465,12 +759,6 @@
     camera.rotation.set(0, 0, 0);
     camera.rotateY(yaw);
     camera.rotateX(pitch);
-    if (hands) {
-      hands.position.copy(camera.position);
-      hands.rotation.copy(camera.rotation);
-      var t = performance.now() / 1000;
-      hands.position.y -= 0.30 + Math.sin(t * 1.6) * 0.004;
-    }
     renderer.render(scene, camera);
   }
 

@@ -61,10 +61,31 @@
     room.props.push({ kind: 'bin', x: 1.05, z: room.d - 1.55 });
     room.props.push({ kind: 'cabinet', x: 0.42, z: room.d * 0.42, w: 0.5, d: 2.0 });
     room.props.push({ kind: 'cabinet', x: room.w - 0.42, z: 0.95, w: 0.5, d: 1.6 });
-    room.props.push({ kind: 'plant', x: room.w - 0.9, z: room.d - 1.0 });
+    room.props.push({ kind: 'plant', x: 2.2, z: room.d - 0.55 });
     room.props.push({ kind: 'rug', x: room.w / 2, z: room.d / 2, w: Math.min(3.4, room.w * 0.34), d: Math.min(2.4, room.d * 0.30) });
-    room.props.push({ kind: 'plant', x: room.w - 0.7, z: room.d - 0.8 });
+    room.props.push({ kind: 'plant', x: 3.5, z: room.d - 0.5 });
     room.props.push({ kind: 'plant', x: room.w - 0.8, z: 0.9 });
+
+    // the lift and the stairs are one block against the right wall, clear of the
+    // desks, and the meeting table takes the open floor in front of them. The
+    // walk from the lift doors to the chair is the path the room is built around.
+    var liftZ = Math.min(4.0, room.d * 0.56);
+    var lift = { kind: 'lift', x: room.w - 0.45, z: liftZ, w: 0.90, d: 1.25 };
+    room.props.push(lift);
+    room.props.push({ kind: 'stairs', x: room.w - 0.46, z: room.d - 1.75, w: 0.92, d: 1.9 });
+    var mtX = Math.min(5.9, room.w - 3.4);
+    var mtZ = room.d - 1.35;
+    room.props.push({ kind: 'meeting', x: mtX, z: mtZ, w: 1.7, d: 0.95 });
+    // where the figure sits: the near side of the table, facing the room
+    room.props.push({ kind: 'meetingseat', x: mtX, z: mtZ - 0.95, facing: 1 });
+    // the way a called person walks: out of the doors, across the floor, to the chair
+    room.liftPath = [
+      { x: lift.x - lift.w / 2 - 0.15, z: lift.z },
+      { x: lift.x - 1.05, z: lift.z + 0.35 },
+      { x: mtX + 1.35, z: mtZ - 0.45 },
+      { x: mtX + 0.55, z: mtZ - 0.85 },
+      { x: mtX, z: mtZ - 0.95 }
+    ];
     for (var wI = 0; wI < 3; wI++) {
       room.props.push({ kind: 'window', x: 0.06, z: 1.4 + wI * (room.d - 2.8) / 2, w: 1.5 });
     }
