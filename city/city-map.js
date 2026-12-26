@@ -91,6 +91,12 @@
 
   function placeBubble() {
     if (!live) return;
+    // place once per camera position, not on every tick: the bubble has to step around
+    // the names, the names have to step around the bubble, and re-deciding both twenty
+    // times a second is how you get a jitter instead of a layout
+    var cam = window.CITY3D && window.CITY3D.camera;
+    var camKey = cam ? [cam.position.x, cam.position.y, cam.position.z].map(function (v) { return v.toFixed(2); }).join(',') : '';
+    if (live.__camKey === camKey && live.__placed) return;
     var w = findWorker(live.dataset.company);
     if (!w) { live.style.visibility = 'hidden'; return; }
     var stage = document.getElementById('stage');
@@ -112,8 +118,31 @@
     }
     x = Math.max(bw / 2 + 4, Math.min(r.width - bw / 2 - 4, x));
     y = Math.max(bh + 6, y);
+    // step around the names: a bubble sitting on a label takes that building off the
+    // map for as long as it is up, which is the same fault as a name in empty grass
+    var boxes = (window.CITY3D && window.CITY3D.labelBoxes) ? window.CITY3D.labelBoxes() : [];
+    var clashes = function (cx) {
+      var l2 = cx - bw / 2, t2 = y - bh, r2 = l2 + bw;
+      for (var i = 0; i < boxes.length; i++) {
+        var q = boxes[i];
+        if (l2 < q.x + q.w + 5 && r2 + 5 > q.x && t2 < q.y + q.h + 5 && y + 5 > q.y) return true;
+      }
+      return false;
+    };
+    if (clashes(x)) {
+      var steps = [-(bw * 0.62), (bw * 0.62), -(bw * 1.25), (bw * 1.25)];
+      for (var k = 0; k < steps.length; k++) {
+        var nx = x + steps[k];
+        if (nx - bw / 2 < 4 || nx + bw / 2 > r.width - 4) continue;
+        if (!clashes(nx)) { x = nx; break; }
+      }
+    }
     live.style.transform = 'translate(' + Math.round(x - bw / 2) + 'px,' + Math.round(y - bh) + 'px)';
     live.style.visibility = 'visible';
+    live.__camKey = camKey;
+    live.__placed = true;
+    // the names dodge the bubble's new position, once, then stop
+    if (window.CITY3D && window.CITY3D.relayout) window.CITY3D.relayout();
   }
 
   function killBubble() {

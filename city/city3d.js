@@ -1765,9 +1765,22 @@
     return { x: mine.ax, y: mine.ay, skyline: topY, w: r.width, h: r.height };
   }
 
+  // where every visible name sits right now, so the speech bubble can step around them
+  // instead of landing on one: a bubble that covers a name takes a building off the map
+  function labelBoxes() {
+    var out = [];
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      if (!l.box || l.el.style.visibility === 'hidden') continue;
+      out.push({ x: l.box.x, y: l.box.y, w: l.box.w, h: l.box.h });
+    }
+    return out;
+  }
+
   window.CITY3D = {
     THREE: THREE, scene: scene, camera: camera, renderer: renderer,
-    buildingPoint: buildingPoint,
+    buildingPoint: buildingPoint, labelBoxes: labelBoxes,
+    relayout: function () { lastKey = ''; },
     onLight: function (l) { LIGHT = l; },
     onArch: function (a) { ARCH = a; },
     _unusedOnArch: function (a) {
