@@ -416,21 +416,11 @@
   }
   function reserveDesk(s) { reserve({ role: s.role, company: s.company }); }
 
-  /* ---- the hour, published for the stylesheet ---------------------------
-     The lighting module owns the hour and hands itself over as
-     window.CITY_LIGHT (setMode / getMode). The chrome follows it from CSS, so
-     the only thing needed here is to mirror the mode onto <html> as
-     data-city-hour. If the module is not there, no attribute is set and the
-     chrome stays ink on paper, which is the day treatment. */
-  function followHour() {
-    var el = document.documentElement, last = null;
-    setInterval(function () {
-      var m = (window.CITY_LIGHT && window.CITY_LIGHT.getMode) ? window.CITY_LIGHT.getMode() : null;
-      if (!m || m === last) return;
-      last = m;
-      el.setAttribute('data-city-hour', m);
-    }, 1500);
-  }
+  /* ---- the hour ----------------------------------------------------------
+     The lighting module owns the hour and writes it on <html> itself as
+     data-city-hour (day / late / blue). This file must not write that
+     attribute: two writers is how the chrome ends up a beat behind the sky.
+     The stylesheet keys off the attribute; nothing here touches it. */
 
   /* ---- boot ------------------------------------------------------------- */
   function boot() {
@@ -439,7 +429,6 @@
     buildChatSection();
     buildHire();
     paintSection();
-    followHour();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

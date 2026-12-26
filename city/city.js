@@ -816,7 +816,7 @@
   }
 
   var LABELS = {
-    head:'HEAD OFFICE', research:'RESEARCH', production:'PRODUCTION', publishing:'PUBLISHING',
+    head:'HQ', research:'RESEARCH', production:'PRODUCTION', publishing:'PUBLISHING',
     community:'COMMUNITY', learning:'LEARNING', testing:'TESTING', infra:'INFRASTRUCTURE',
     sales:'SALES', analysis:'ANALYSIS'
   };
@@ -857,10 +857,21 @@
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var base = vw < 700 ? 7.4 : Math.max(8.5, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
+    var base = vw < 700 ? 8.1 : Math.max(8.5, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
     var order = BUILDINGS.slice().sort(function (a, b) {
       return ((a.x + a.w) + (a.y + a.d)) - ((b.x + b.w) + (b.y + b.d));
     });
+    // A phone cannot carry ten labels: rank them by the desks a building
+    // actually holds, keep the top four, and let a tap open the rest. Above
+    // 420 the map has room for all of them.
+    if (vw <= 420) {
+      var wc = {};
+      ((state && state.companies) || []).forEach(function (c) { wc[c.id] = c.workers || 0; });
+      order = order.slice().sort(function (a, b) {
+        var d = (wc[b.id] || 0) - (wc[a.id] || 0);
+        return d !== 0 ? d : 0;
+      }).slice(0, 4);
+    }
     for (var i = 0; i < order.length; i++) {
       var b = order[i];
       var txt = LABELS[b.id] || '';
@@ -1147,6 +1158,13 @@
     var body = document.getElementById('workBody');
     if (!state || !state.companies) { body.innerHTML = '<div class="card"><p class="why" style="margin:0">Waiting for live state.</p></div>'; return; }
     var t = state.totals || {};
+    // The accents are used by the rows below, so they have to exist before the
+    // first row is built. Declared after its first use, `var` was hoisted as
+    // undefined and every render threw before the panel was written - which is
+    // why Work opened onto a title and nothing else.
+    var accent = { head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
+      community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
+      sales:'#a87c1f', analysis:'#1f6f8b' };
     var html = '<div class="card"><h3>Right now</h3>' +
       metricRow('Desks working', (t.working || 0) + ' of ' + (t.workers || 0)) +
       metricRow('Waiting on someone else', t.waiting || 0) +
@@ -1181,9 +1199,6 @@
       '<p class="why" style="margin:4px 0 0">Counts read ' + esc(agoText(stateAge)) +
       ', from a snapshot built at ' + esc(fmtClock(new Date(state.generated_at))) + '.</p></div>';
 
-    var accent = { head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
-      community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
-      sales:'#a87c1f', analysis:'#1f6f8b' };
     state.companies.forEach(function (c) {
       var st = c.blocked ? 'blocked' : (c.working ? 'working' : (c.waiting ? 'waiting' : 'idle'));
       html += '<div class="drow"><i style="background:' + (accent[c.id] || '#8a7357') + '"></i>' +
