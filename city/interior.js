@@ -72,7 +72,8 @@
     document.getElementById('sheetList').innerHTML =
       '<div class="flr"><div class="flr-hd"><span>Desk</span><em>' + esc(comp.name) + '</em></div>' +
       '<div class="desk st-' + esc(w.state || 'idle') + '"><i></i><span class="role">' + esc(w.role || 'Desk') +
-      '</span><span class="chip">' + esc(w.state || 'idle') + '</span></div></div>';
+      '</span><span class="chip">' + esc(w.state || 'idle') + '</span></div></div>' +
+      '<p class="why" style="margin:12px 2px 0">Changing a worker is done by telling Instinct in the app, not from this page.</p>';
     el.hidden = false;
     return true;
   }
