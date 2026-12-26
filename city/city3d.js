@@ -597,12 +597,12 @@
     if (!b) return;
     var p = place(b), h = px(b.h);
     var g = new THREE.Group();
-    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
+    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xc0392b }));
-    var halo = new THREE.Mesh(new THREE.SphereGeometry(0.40, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xc0392b, transparent: true, opacity: 0.20, depthWrite: false }));
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xd8452f, transparent: true, opacity: 0.26, depthWrite: false }));
     g.add(bulb, halo);
-    g.position.set(p.x + b.w / 2, h + 0.60, p.y + b.d / 2);
+    g.position.set(p.x + b.w / 2, h + 0.78, p.y + b.d / 2);
     g.userData.waiting = worst.waiting;
     scene.add(g);
     bottleneck = g;
@@ -990,7 +990,10 @@
     layoutLabels();
     sampleQuality(now || performance.now());
     if (PERF) perfTick(now || performance.now());
-    if (bottleneck) bottleneck.rotation.y += 0.01;
+    if (bottleneck) {
+      var pulse = 1 + 0.16 * Math.sin(now * 0.004);
+      bottleneck.children[1].scale.setScalar(pulse);
+    }
     requestAnimationFrame(loop);
   }
   loop();
