@@ -229,3 +229,4 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);
   border:1px solid rgba(120,92,58,.4);color:#46301c;font:600 10.5px/1.25 Inter,system-ui,sans-serif;
   letter-spacing:.04em;white-space:nowrap;will-change:transform}
 @media (min-width:760px){.lab3d{font-size:11.5px;padding:3px 9px 4px}}
+@media (max-width:520px){.lab3d{font-size:8px;line-height:1.2;padding:2px 5px 2px;border-radius:6px;letter-spacing:.03em}}

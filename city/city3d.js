@@ -132,6 +132,22 @@
     grass.receiveShadow = true;
     scene.add(grass);
 
+    // a treeline on the map's own far edge: without it the horizon is a soft
+    // cream fade; with it the top of the frame ends on something
+    (function treeline() {
+      var n = 44, tl = new THREE.InstancedMesh(new THREE.ConeGeometry(0.55, 1.5, 5),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color('#4d5c42') }), n);
+      var tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3();
+      for (var i2 = 0; i2 < n; i2++) {
+        var tx = -3.4 - grnd() * 3.4, tz = -2 + (H + 4) * (i2 / (n - 1));
+        var sc = 0.8 + grnd() * 0.7;
+        tp.set(tx, 0.75 * sc, tz); ts.set(sc, sc, sc);
+        tm.compose(tp, tq, ts); tl.setMatrixAt(i2, tm);
+      }
+      tl.instanceMatrix.needsUpdate = true;
+      scene.add(tl);
+    })();
+
     var water = new THREE.Mesh(new THREE.PlaneGeometry(RX1 - RX0, 360),
       new THREE.MeshLambertMaterial({ color: new THREE.Color('#48798a') }));
     water.rotation.x = -Math.PI / 2;
@@ -149,13 +165,13 @@
     // rather than scattered over the whole bank: the far side has to read as a
     // place the workers come from, and a place needs a shape
     var houses = [];
-    for (var i = 0; i < 27; i++) {
-      var hrow = Math.floor(i / 9), hcol = i % 9;
+    for (var i = 0; i < 64; i++) {
+      var hrow = Math.floor(i / 8), hcol = i % 8;
       houses.push({
-        x: FARM + 1.4 + hrow * 2.3,
-        z: bz - 9.6 + hcol * 2.4 + (hrow % 2 ? 1.1 : 0),
-        w: 0.95 + grnd() * 0.5,
-        h: 0.55 + grnd() * 0.35
+        x: FARM + 1.2 + hrow * 1.55,
+        z: bz - 6.6 + hcol * 1.7 + (hrow % 2 ? 0.75 : 0),
+        w: 0.55 + grnd() * 0.28,
+        h: 0.34 + grnd() * 0.2
       });
     }
     var hm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
@@ -408,28 +424,45 @@
     // biggest on screen first, so a far view keeps the labels that carry and
     // drops the ones that would have to be dragged away from their building
     placed.sort(function (a, b) { return (b.size || 0) - (a.size || 0) || a.box.depth - b.box.depth; });
-    var taken = [];
-    placed.forEach(function (l) {
-      var b = l.box;
-      // no sliding: a label sits on its own building or it is not shown. Sliding
-      // is what turned a far view into a stack of tags over the middle of the block.
-
+    var taken = [], dropped = [];
+    // no sliding sideways: a label sits on its own building or it is not shown.
+    // Sliding is what turned a far view into a stack of tags over the middle.
+    // Stepping it above or below its own building is a stagger, not a slide, and
+    // it is what lets all ten names be readable at rest on a phone.
+    function tryPlace(l, dy) {
+      var b = { x: l.box.x, y: l.box.y + dy, w: l.box.w, h: l.box.h };
+      // nudge a pill back inside the frame instead of dropping it: on a phone the
+      // outermost buildings sit right on the edge and their names were being lost
+      if (b.x + b.w > r.width - 2) b.x = r.width - 2 - b.w;
+      if (b.x < 2) b.x = 2;
       if (b.y < top) b.y = top;             // clamp before testing, or the test lies
-      // a label that still has nowhere to sit is dropped rather than stacked
-      var stillHit = false;
       for (var j = 0; j < taken.length; j++) {
         var t2 = taken[j];
         if (b.x < t2.x + t2.w + pad && b.x + b.w + pad > t2.x &&
-            b.y < t2.y + t2.h + pad && b.y + b.h + pad > t2.y) { stillHit = true; break; }
+            b.y < t2.y + t2.h + pad && b.y + b.h + pad > t2.y) return null;
       }
-      if (stillHit) { l.el.style.visibility = 'hidden'; return; }
-      if (b.x < 2 || b.x + b.w > r.width - 2 || b.y + b.h > r.height - 2) {
-        l.el.style.visibility = 'hidden';
-        return;
-      }
-      taken.push(b);
+      if (b.x < 2 || b.x + b.w > r.width - 2 || b.y + b.h > r.height - 2) return null;
+      return b;
+    }
+    placed.forEach(function (l) {
+      var b = tryPlace(l, 0);
+      if (!b) { dropped.push(l); return; }
+      taken.push(b); l.box = b;
       l.el.style.visibility = 'visible';
       l.el.style.transform = 'translate(' + Math.round(b.x) + 'px,' + Math.round(b.y) + 'px)';
+    });
+    dropped.forEach(function (l) {
+      var offs = [1.5, -1.5, 2.6, -2.6], k, b2;
+      for (k = 0; k < offs.length; k++) {
+        b2 = tryPlace(l, offs[k] * l.box.h);
+        if (b2) {
+          taken.push(b2);
+          l.el.style.visibility = 'visible';
+          l.el.style.transform = 'translate(' + Math.round(b2.x) + 'px,' + Math.round(b2.y) + 'px)';
+          return;
+        }
+      }
+      l.el.style.visibility = 'hidden';
     });
   }
 
@@ -712,10 +745,66 @@
     // no portrait frame can hold. A wide screen keeps the three-quarter view.
     // a lower pitch flattens the ground and makes the frame emptier, not fuller:
     // portrait keeps the three-quarter height and fills vertically instead
-    if (!window.__moved) { az = (w / h < 0.95) ? -0.12 : -0.78; pol = 0.78; }
+    if (!window.__moved) { az = (w / h < 0.95) ? -0.12 : -0.78; pol = (w / h < 0.95) ? 0.92 : 0.78; }
     var px = pan.x, pz = pan.z;
     var fitD = fitDistance();
-    if (!window.__moved) { dist = fitD; pan.set(0, 0, 0); }
+    if (!window.__moved) {
+      // portrait: the map's footprint is nearly square and a phone band is 3:1, so
+      // containing it leaves half the band empty. Fill it instead and let the top
+      // of the frame be sky, anchored on the bridge so the water and the far bank
+      // stay in view. Measured: projected height at the contained fit tells us how
+      // far in to come (size goes as 1/distance, so one step is exact, two settle
+      // the perspective change from re-aiming). The city takes 80% of the band;
+      // the sky is capped at a fifth, with the treeline giving the horizon an edge.
+      if (w / h < 0.95) {
+        var band0 = Math.max(80, fitH - TOP_PAD), d0 = fitD, k2, m0;
+        // fit the district, not the whole map. The ten work buildings and their
+        // names have to be in frame; the residential blocks are scenery and may
+        // crop. Fitting the map instead crops four of the ten, which is why their
+        // pills never appeared - they were not colliding, they were off the edge.
+        var dx0 = 1e9, dx1 = -1e9, dz0 = 1e9, dz1 = -1e9;
+        (window.CITY_BUILDINGS || []).forEach(function (b) {
+          var p0 = place(b);
+          if (p0.x < dx0) dx0 = p0.x;
+          if (p0.x + b.w > dx1) dx1 = p0.x + b.w;
+          if (p0.y < dz0) dz0 = p0.y;
+          if (p0.y + b.d > dz1) dz1 = p0.y + b.d;
+        });
+        if (dx0 > dx1) { dx0 = W * 0.25; dx1 = W * 0.95; dz0 = H * 0.2; dz1 = H * 0.8; }
+        var dcx = (dx0 + dx1) / 2, dcz = (dz0 + dz1) / 2;
+        var dcorners = [
+          new THREE.Vector3(dx0, 3.2, dz0), new THREE.Vector3(dx1, 3.2, dz0),
+          new THREE.Vector3(dx0, 3.2, dz1), new THREE.Vector3(dx1, 3.2, dz1)];
+        target.x = dcx; target.z = dcz;
+        // the district fills the width and 62% of the band; the rest of the band is
+        // sky above and village below
+        var d0 = fitD, k2, m0;
+        for (k2 = 0; k2 < 4; k2++) {
+          applyCamera(d0);
+          camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+          var mx0 = 1e9, mx1 = -1e9, my0 = 1e9, my1 = -1e9;
+          dcorners.forEach(function (c2) {
+            projV.copy(c2).project(camera);
+            var sx2 = (projV.x * 0.5 + 0.5) * fitW, sy2 = (-projV.y * 0.5 + 0.5) * fitH;
+            if (sx2 < mx0) mx0 = sx2; if (sx2 > mx1) mx1 = sx2;
+            if (sy2 < my0) my0 = sy2; if (sy2 > my1) my1 = sy2;
+          });
+          var rr = Math.max((mx1 - mx0) / (fitW - 8), (my1 - my0) / (band0 * 0.62));
+          if (Math.abs(rr - 1) < 0.01) break;
+          d0 = Math.max(MIN_D, d0 * rr);
+        }
+        dist = Math.max(MIN_D, d0);
+        applyCamera(dist);
+        camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+        projV.set((RIVER_X0 + RIVER_X1) / 2, 0.4, H * 0.5).project(camera);
+        var sy = (-projV.y * 0.5 + 0.5) * fitH;
+        viewY = sy - fitH * 0.66;
+        applyView();
+      } else {
+        dist = fitD; target.x = W / 2; target.z = H / 2;
+      }
+      pan.set(0, 0, 0);
+    }
 
 
     else {
@@ -730,7 +819,10 @@
   function applyCamera(useDist) {
     var r = useDist || dist;
     var tx = target.x + pan.x, ty = target.y + pan.y, tz = target.z + pan.z;
-    scene.fog.near = r * 0.95; scene.fog.far = r * 2.0;
+    // haze belongs at the far edge of the map, not in the middle of it: pin it to
+    // the camera distance plus the map's own depth, so the streets stay clear
+    // right up to the horizon instead of dissolving into cream
+    scene.fog.near = r + 8; scene.fog.far = r + 13;
     camera.position.set(
       tx + r * Math.sin(pol) * Math.cos(az),
       ty + r * Math.cos(pol),
@@ -1017,7 +1109,7 @@
       inst(torsoGeo, mat, list, function (s, v) { v.set(s.x, 0.375 * FS, s.z); });
       var arms = [];
       list.forEach(function (s) { arms.push({ x: s.x - 0.132, z: s.z }); arms.push({ x: s.x + 0.132, z: s.z }); });
-      inst(armGeo, mat, arms, function (a, v) { v.set(a.x, 0.365, a.z); });
+      inst(armGeo, mat, arms, function (a, v) { v.set(a.x, 0.365 * FS, a.z); });
     });
 
     // the state pip keeps its own colour per state
