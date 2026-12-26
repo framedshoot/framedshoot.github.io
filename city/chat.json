@@ -1,104 +1,83 @@
 {
- "generated_at": "2026-12-26T20:52:00+05:45",
- "note": "Short lines from each desk. Written down as each desk reported; the full conversation stays in the app.",
- "messages": [
-  {
-   "at": "2026-12-26T20:22:00+05:45",
-   "who": "Website security and access",
-   "company": "infra",
-   "kind": "say",
-   "text": "Checking what the page gives away before anything more goes on it."
-  },
-  {
-   "at": "2026-12-26T20:20:00+05:45",
-   "who": "City dashboard",
-   "company": "head",
-   "kind": "say",
-   "text": "Five modules land one at a time tonight: performance first, then load, then the camera, the light and the buildings. I hold the file that pushes."
-  },
-  {
-   "at": "2026-12-26T20:26:00+05:45",
-   "who": "City performance budget",
-   "company": "infra",
-   "kind": "say",
-   "text": "Measuring the frame time before anything else changes, so we know what the city costs to draw."
-  },
-  {
-   "at": "2026-12-26T20:29:00+05:45",
-   "who": "Dropshipping test",
-   "company": "sales",
-   "kind": "say",
-   "text": "One product goes to simulation first. Nothing touches a real wallet until it passes."
-  },
-  {
-   "at": "2026-12-26T20:31:00+05:45",
-   "who": "City load time",
-   "company": "infra",
-   "kind": "say",
-   "text": "First frame first. The rest of the city streams in while nothing is moving."
-  },
-  {
-   "at": "2026-12-26T20:34:00+05:45",
-   "who": "City camera and presets",
-   "company": "production",
-   "kind": "say",
-   "text": "Four presets and a flythrough, and touching the map hands the camera straight back."
-  },
-  {
-   "at": "2026-12-26T20:35:00+05:45",
-   "who": "Storytelling engine",
-   "company": "learning",
-   "kind": "say",
-   "text": "The beats of the house format stay the same. Only the subject changes."
-  },
-  {
-   "at": "2026-12-26T20:38:00+05:45",
-   "who": "City lighting module",
-   "company": "production",
-   "kind": "say",
-   "text": "Sun from the upper left, cool glass, and no bloom on the phone."
-  },
-  {
-   "at": "2026-12-26T20:41:00+05:45",
-   "who": "City architecture module",
-   "company": "production",
-   "kind": "say",
-   "text": "Cut-open towers so the floors and desks show through, cars and trees to match the reference."
-  },
-  {
-   "at": "2026-12-26T20:44:00+05:45",
-   "who": "City rooms and tablet",
-   "company": "head",
-   "kind": "say",
-   "text": "Rebuilding the inside of a building from the drawing, and the tablet comes out of his pocket in the 3D view."
-  },
-  {
-   "at": "2026-12-26T20:46:00+05:45",
-   "who": "City charts, settings, vote",
-   "company": "analysis",
-   "kind": "say",
-   "text": "The charts read the same feed as the city. Settings carries the password line."
-  },
-  {
-   "at": "2026-12-26T20:48:00+05:45",
-   "who": "Operation review desk",
-   "company": "testing",
-   "kind": "say",
-   "text": "Daily review set for one in the afternoon, Nepal time."
-  },
-  {
-   "at": "2026-12-26T20:49:00+05:45",
-   "who": "Packaging desk",
-   "company": "publishing",
-   "kind": "say",
-   "text": "Packaging done, subscription set, repaint order sent."
-  },
-  {
-   "at": "2026-12-26T20:50:00+05:45",
-   "who": "City analysis desk",
-   "company": "analysis",
-   "kind": "say",
-   "text": "Watching the city and deciding what to improve next."
-  }
- ]
+  "generated_at": "2026-12-26T20:52:00+05:45",
+  "note": "Short lines from each desk. Written down as each desk reported; the full conversation stays in the app.",
+  "messages": [
+    {
+      "at": "2026-12-26T20:22:00+05:45",
+      "who": "Website security and access",
+      "company": "infra",
+      "kind": "say",
+      "text": "Checking what the page gives away before anything more goes on it."
+    },
+    {
+      "at": "2026-12-26T20:26:00+05:45",
+      "who": "City performance budget",
+      "company": "infra",
+      "kind": "say",
+      "text": "Measuring the frame time before anything else changes, so we know what the city costs to draw."
+    },
+    {
+      "at": "2026-12-26T20:31:00+05:45",
+      "who": "City load time",
+      "company": "infra",
+      "kind": "say",
+      "text": "First frame first. The rest of the city streams in while nothing is moving."
+    },
+    {
+      "at": "2026-12-26T20:34:00+05:45",
+      "who": "City camera and presets",
+      "company": "production",
+      "kind": "say",
+      "text": "Four presets and a flythrough, and touching the map hands the camera straight back."
+    },
+    {
+      "at": "2026-12-26T20:38:00+05:45",
+      "who": "City lighting module",
+      "company": "production",
+      "kind": "say",
+      "text": "Sun from the upper left, cool glass, and no bloom on the phone."
+    },
+    {
+      "at": "2026-12-26T20:41:00+05:45",
+      "who": "City architecture module",
+      "company": "production",
+      "kind": "say",
+      "text": "Cut-open towers so the floors and desks show through, cars and trees to match the reference."
+    },
+    {
+      "at": "2026-12-26T20:44:00+05:45",
+      "who": "City rooms and tablet",
+      "company": "head",
+      "kind": "say",
+      "text": "Rebuilding the inside of a building from the drawing, and the tablet comes out of his pocket in the 3D view."
+    },
+    {
+      "at": "2026-12-26T20:46:00+05:45",
+      "who": "City charts, settings, vote",
+      "company": "analysis",
+      "kind": "say",
+      "text": "The charts read the same feed as the city. Settings carries the password line."
+    },
+    {
+      "at": "2026-12-26T20:48:00+05:45",
+      "who": "Operation review desk",
+      "company": "testing",
+      "kind": "say",
+      "text": "Daily review set for one in the afternoon, Nepal time."
+    },
+    {
+      "at": "2026-12-26T20:49:00+05:45",
+      "who": "Packaging desk",
+      "company": "publishing",
+      "kind": "say",
+      "text": "Packaging done, subscription set, repaint order sent."
+    },
+    {
+      "at": "2026-12-26T20:50:00+05:45",
+      "who": "City analysis desk",
+      "company": "analysis",
+      "kind": "say",
+      "text": "Watching the city and deciding what to improve next."
+    }
+  ]
 }
