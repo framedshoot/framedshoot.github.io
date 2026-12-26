@@ -52,17 +52,35 @@
     return { x0: x0, y0: y0, x1: x1, y1: y1 };
   }
 
-  function fit() {
+  function sceneBBox() {
+    var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+    function add(x, y, z) {
+      var p = iso(x, y, z);
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
     var m = MARGIN;
-    var bboxW = (W + H + 2 * m) * TW / 2;
-    var bboxH = cityTop() + (W + H + 2 * m) * TH / 2;
-    var mult = 1.0;
-    var s = Math.min((vw - 8) / bboxW, (vh - 8) / bboxH) * mult;
+    add(-m, -m, 0); add(W + m, -m, 0); add(-m, H + m, 0); add(W + m, H + m, 0);
+    for (var i = 0; i < BUILDINGS.length; i++) {
+      var b = BUILDINGS[i];
+      var top = (b.base || 0) + b.h + (b.founder ? 66 : 30);
+      var xs = [b.x, b.x + b.w], ys = [b.y, b.y + b.d];
+      for (var k = 0; k < 4; k++) { add(xs[k & 1], ys[k >> 1], 0); add(xs[k & 1], ys[k >> 1], top); }
+    }
+    return { x0: minX, y0: minY, x1: maxX, y1: maxY };
+  }
+
+  function fit() {
+    var bb = sceneBBox();
+    var padX = 16, padT = vw < 700 ? 92 : 66, padB = 24;
+    var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
+    var s = Math.min(availW / (bb.x1 - bb.x0), availH / (bb.y1 - bb.y0));
     cam.scale = s;
-    var cx = (W - H) * TW / 4;
-    var cy = (W + H + 2 * m) * TH / 4 + cityTop() * 0.22;
-    cam.ox = vw / 2 - cx * s;
-    cam.oy = vh * 0.56 - cy * s;
+    cam.ox = padX + (availW - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s;
+    var vAlign = vw < 700 ? 0.30 : 0.5;
+    cam.oy = padT + (availH - (bb.y1 - bb.y0) * s) * vAlign - bb.y0 * s;
     groundCache = null;
   }
 
@@ -177,15 +195,15 @@
   };
   var BUILDINGS = [
     { id:'head', plot:[0,0], ox:0.22, oy:0.22, w:2.55, d:2.55, h:196, roof:'tank', body:'#d9a05b', tiers:[[0,0.66],[0.34,0.22],[0.62,0.12]], crown:true },
-    { id:'research', plot:[1,0], ox:0.34, oy:0.34, w:2.30, d:2.30, h:96, roof:'ac', body:'#93b3aa', prop:'dome' },
-    { id:'learning', plot:[2,0], ox:0.26, oy:0.26, w:2.45, d:2.45, h:152, roof:'garden', body:'#b996c2', tiers:[[0,0.52],[0.30,0.26],[0.58,0.14],[0.82,0.08]] },
-    { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.15, d:3.05, h:64, roof:'vents', body:'#cf8a6c', prop:'chimney' },
-    { id:'analysis', plot:[2,2], ox:0.40, oy:0.40, w:2.30, d:2.30, h:300, base:20, roof:'antenna', body:'#e0cba6', founder:true, spire:true, tiers:[[0,0.82],[0.20,0.18]] },
-    { id:'publishing', plot:[2,1], ox:0.34, oy:0.34, w:2.20, d:2.20, h:148, roof:'dish', body:'#96a9c6', prop:'stack', tiers:[[0,0.84],[0.22,0.16]] },
-    { id:'testing', plot:[1,1], ox:0.32, oy:0.32, w:2.25, d:2.25, h:78, roof:'ac', body:'#9dbb92', tiers:[[0,0.62],[0.34,0.38]] },
-    { id:'community', plot:[0,2], ox:0.30, oy:0.30, w:2.55, d:2.55, h:46, roof:'garden', body:'#d59db2', prop:'wings' },
-    { id:'sales', plot:[1,2], ox:0.36, oy:0.36, w:2.20, d:2.20, h:118, roof:'tank', body:'#dcb96a', tiers:[[0,0.80],[0.26,0.20]] },
-    { id:'infra', plot:[1,3], ox:0.46, oy:0.46, w:2.15, d:2.15, h:214, roof:'dish', body:'#a3aabc', tiers:[[0,0.78],[0.26,0.22]], crown:true }
+    { id:'research', plot:[2,2], ox:0.34, oy:0.34, w:2.30, d:2.30, h:96, roof:'ac', body:'#93b3aa', prop:'dome' },
+    { id:'learning', plot:[1,1], ox:0.26, oy:0.26, w:2.45, d:2.45, h:152, roof:'garden', body:'#b996c2', tiers:[[0,0.52],[0.30,0.26],[0.58,0.14],[0.82,0.08]] },
+    { id:'production', plot:[0,2], ox:0.10, oy:0.10, w:3.15, d:3.05, h:64, roof:'vents', body:'#cf8a6c', prop:'chimney' },
+    { id:'analysis', plot:[1,0], ox:0.40, oy:0.40, w:2.30, d:2.30, h:300, base:20, roof:'antenna', body:'#e0cba6', founder:true, spire:true, tiers:[[0,0.82],[0.20,0.18]] },
+    { id:'publishing', plot:[0,1], ox:0.34, oy:0.34, w:2.20, d:2.20, h:148, roof:'dish', body:'#96a9c6', prop:'stack', tiers:[[0,0.84],[0.22,0.16]] },
+    { id:'testing', plot:[1,2], ox:0.32, oy:0.32, w:2.25, d:2.25, h:78, roof:'ac', body:'#9dbb92', tiers:[[0,0.62],[0.34,0.38]] },
+    { id:'community', plot:[1,3], ox:0.30, oy:0.30, w:2.55, d:2.55, h:46, roof:'garden', body:'#d59db2', prop:'wings' },
+    { id:'sales', plot:[2,1], ox:0.36, oy:0.36, w:2.20, d:2.20, h:118, roof:'tank', body:'#dcb96a', tiers:[[0,0.80],[0.26,0.20]] },
+    { id:'infra', plot:[2,0], ox:0.46, oy:0.46, w:2.15, d:2.15, h:214, roof:'dish', body:'#a3aabc', tiers:[[0,0.78],[0.26,0.22]], crown:true }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -564,60 +582,107 @@
     sales:'SALES', analysis:'ANALYSIS'
   };
 
+  function boxOccludes(b, X, Y) {
+    var depth = (b.x + b.w) + (b.y + b.d);
+    for (var k = 0; k < BUILDINGS.length; k++) {
+      var o = BUILDINGS[k];
+      if (o === b || !o._bx) continue;
+      if ((o.x + o.w) + (o.y + o.d) <= depth) continue;
+      var bx = o._bx * cam.scale + cam.ox + o._pad / dpr;
+      var by = o._by * cam.scale + cam.oy + o._pad / dpr;
+      var bw = o._s.width / dpr - 2 * o._pad / dpr;
+      var bh = o._s.height / dpr - 2 * o._pad / dpr;
+      if (X > bx && X < bx + bw && Y > by && Y < by + bh) return true;
+    }
+    return false;
+  }
+
   function drawLabels() {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var size = Math.max(8.5, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
-    ctx.font = '600 ' + size.toFixed(1) + 'px Inter, -apple-system, "Segoe UI", Roboto, sans-serif';
-    // back to front, and never over a building that stands in front of it
+    var base = vw < 700 ? Math.max(6.6, Math.min(8.6, 8.4 * Math.sqrt(cam.scale))) : Math.max(8, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
     var order = BUILDINGS.slice().sort(function (a, b) {
       return ((a.x + a.w) + (a.y + a.d)) - ((b.x + b.w) + (b.y + b.d));
     });
+    ctx.font = '600 ' + base.toFixed(1) + 'px Inter, -apple-system, "Segoe UI", Roboto, sans-serif';
+    var placed = [];
     for (var i = 0; i < order.length; i++) {
       var b = order[i];
       var txt = LABELS[b.id] || '';
       if (!txt) continue;
-      var o2 = plotOrigin(b.plot[0], b.plot[1]);
-      var p = iso(o2[0] + PLOT - 0.55, o2[1] + PLOT + 0.60, 0);
-      var X = p[0] * cam.scale + cam.ox, Y = p[1] * cam.scale + cam.oy;
-      var depth = (b.x + b.w) + (b.y + b.d);
-      // try clear ground beside the plot before giving up on the label
-      var cand = [[0, 0], [-1.6, 0], [1.6, 0], [-1.6, -1.4], [1.6, -1.4], [0, -2.4], [-2.9, 0.9], [2.9, 0.9], [-2.9, -2.2], [2.9, -2.2], [0, 1.6]];
-      var placed = false;
-      for (var ci = 0; ci < cand.length && !placed; ci++) {
-        var q = iso(o2[0] + PLOT - 0.55 + cand[ci][0], o2[1] + PLOT + 0.60 + cand[ci][1], 0);
-        var lx = q[0] * cam.scale + cam.ox, ly = q[1] * cam.scale + cam.oy;
-        var hit = false;
-        for (var k = 0; k < BUILDINGS.length; k++) {
-          var o = BUILDINGS[k];
-          if (o === b || !o._bx) continue;
-          if ((o.x + o.w) + (o.y + o.d) <= depth) continue;
-          var bx = o._bx * cam.scale + cam.ox, by = o._by * cam.scale + cam.oy;
-          var bw = o._s.width / dpr, bh = o._s.height / dpr;
-          if (lx > bx + bw * 0.20 && lx < bx + bw * 0.80 && ly > by + bh * 0.55 && ly < by + bh) { hit = true; break; }
+      if (vw < 700) {
+        
+        var rpv = iso(b.x + b.w / 2, b.y + b.d / 2, (b.base || 0) + b.h + 0.4);
+        var RX2 = rpv[0] * cam.scale + cam.ox, RY2 = rpv[1] * cam.scale + cam.oy;
+        var pww = ctx.measureText(txt).width + 8, phh = base + 5;
+        var XX = RX2, YY = RY2 - 7 - phh / 2;
+        for (var g2 = 0; g2 < 6; g2++) {
+          var c2 = false;
+          for (var q2 = 0; q2 < placed.length; q2++) {
+            var p2 = placed[q2];
+            if (Math.abs(XX - p2.x) < (pww / 2 + p2.w / 2 + 2) &&
+                Math.abs(YY - p2.y) < (phh / 2 + p2.h / 2 + 1.5)) { c2 = true; break; }
+          }
+          if (!c2) break;
+          YY -= (phh + 2);
         }
-        if (!hit) { X = lx; Y = ly; placed = true; }
+        placed.push({ x: XX, y: YY, w: pww, h: phh });
+        ctx.strokeStyle = 'rgba(120,92,58,.34)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(XX, YY + phh / 2); ctx.lineTo(RX2, RY2); ctx.stroke();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(XX - pww / 2, YY - phh / 2, pww, phh, phh / 2);
+        else ctx.rect(XX - pww / 2, YY - phh / 2, pww, phh);
+        ctx.fillStyle = 'rgba(255,252,245,.95)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(120,92,58,.30)'; ctx.stroke();
+        ctx.fillStyle = 'rgba(74,52,30,.96)';
+        ctx.fillText(txt, XX, YY + 0.5);
+        continue;
       }
-      if (!placed) continue;
-      var anchor = iso(o2[0] + PLOT - 0.12, o2[1] + PLOT - 0.12, 0);
-      var ax = anchor[0] * cam.scale + cam.ox, ay = anchor[1] * cam.scale + cam.oy;
-      if (Math.abs(ax - X) + Math.abs(ay - Y) > 14) {
-        ctx.strokeStyle = 'rgba(120,92,58,.42)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(ax, ay); ctx.stroke();
-        ctx.beginPath(); ctx.arc(ax, ay, 2.2, 0, 7);
+      var f0 = iso(b.x, b.y + b.d, 0), f1 = iso(b.x + b.w, b.y + b.d, 0);
+      var faceW = Math.abs(f1[0] - f0[0]) * cam.scale;
+      var lines = [txt];
+      var size = base;
+      if (ctx.measureText(txt).width > faceW + 26 && txt.indexOf(' ') > 0) {
+        var parts = txt.split(' ');
+        var cut = Math.ceil(parts.length / 2);
+        lines = [parts.slice(0, cut).join(' '), parts.slice(cut).join(' ')];
+      }
+      var widest = 0;
+      for (var li = 0; li < lines.length; li++) widest = Math.max(widest, ctx.measureText(lines[li]).width);
+      var pw = widest + 11, ph = lines.length * (size + 1.5) + 6;
+      var zc = Math.min(b.h * 0.62, b.h - 9);
+      if (zc < 6) zc = b.h * 0.5;
+      var cp = iso(b.x + b.w / 2, b.y + b.d, zc);
+      var X = cp[0] * cam.scale + cam.ox, Y = cp[1] * cam.scale + cam.oy;
+      var clash = false;
+      for (var qi = 0; qi < placed.length; qi++) {
+        var pq = placed[qi];
+        if (Math.abs(X - pq.x) < (pw / 2 + pq.w / 2 + 2) && Math.abs(Y - pq.y) < (ph / 2 + pq.h / 2 + 1)) { clash = true; break; }
+      }
+      if (clash) continue;
+      placed.push({ x: X, y: Y, w: pw, h: ph });
+      var fx = X, fy = Y, lifted = 0;
+      for (var st = 0; st < 16; st++) {
+        if (!boxOccludes(b, X, Y)) break;
+        Y -= 14; lifted += 14;
+      }
+      if (boxOccludes(b, X, Y)) continue;
+      if (lifted > 0) {
+        ctx.strokeStyle = 'rgba(120,92,58,.40)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(X, Y + ph / 2); ctx.lineTo(fx, fy); ctx.stroke();
+        ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, 7);
         ctx.fillStyle = 'rgba(120,92,58,.62)'; ctx.fill();
       }
-      var tw = ctx.measureText(txt).width;
-      var pw = tw + 10, ph = size + 7;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(X - pw / 2, Y - ph / 2, pw, ph, ph / 2);
+      if (ctx.roundRect) ctx.roundRect(X - pw / 2, Y - ph / 2, pw, ph, Math.min(5, ph / 2));
       else ctx.rect(X - pw / 2, Y - ph / 2, pw, ph);
-      ctx.fillStyle = 'rgba(255,252,245,.94)'; ctx.fill();
-      ctx.strokeStyle = 'rgba(120,92,58,.28)'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = 'rgba(74,52,30,.95)';
-      ctx.fillText(txt, X, Y + 0.5);
+      ctx.fillStyle = 'rgba(255,252,245,.93)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(120,92,58,.30)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(74,52,30,.96)';
+      for (var t = 0; t < lines.length; t++) {
+        ctx.fillText(lines[t], X, Y - ph / 2 + 3 + (size + 1.5) * (t + 0.5) + 0.5);
+      }
     }
     ctx.restore();
   }
