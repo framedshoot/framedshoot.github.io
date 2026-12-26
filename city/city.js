@@ -56,13 +56,13 @@
     var m = MARGIN;
     var bboxW = (W + H + 2 * m) * TW / 2;
     var bboxH = cityTop() + (W + H + 2 * m) * TH / 2;
-    var mult = (vw / vh) > 1.15 ? 1.0 : 1.42;
+    var mult = 1.0;
     var s = Math.min((vw - 8) / bboxW, (vh - 8) / bboxH) * mult;
     cam.scale = s;
     var cx = (W - H) * TW / 4;
-    var cy = (-cityTop() + (W + H + 2 * m) * TH / 2) / 2;
+    var cy = (W + H + 2 * m) * TH / 4 + cityTop() * 0.22;
     cam.ox = vw / 2 - cx * s;
-    cam.oy = vh / 2 - cy * s;
+    cam.oy = vh * 0.56 - cy * s;
     groundCache = null;
   }
 
