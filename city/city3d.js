@@ -59,58 +59,74 @@
   var roadMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.road) });
   var plotMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.plot) });
 
-  for (var i = 0; i < COLS; i++) {
-    for (var j = 0; j < ROWS; j++) {
-      var o = [i * (PLOT + ROAD), j * (PLOT + ROAD)];
-      var plot = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 0.03, PLOT), plotMat);
-      plot.position.set(o[0] + PLOT / 2, 0.026, o[1] + PLOT / 2);
-      plot.receiveShadow = true;
-      plate.add(plot);
+  (function plots() {
+    var im = new THREE.InstancedMesh(new THREE.BoxGeometry(PLOT, 0.03, PLOT), plotMat, COLS * ROWS);
+    im.receiveShadow = true;
+    var m = new THREE.Matrix4(), n = 0;
+    for (var i = 0; i < COLS; i++) {
+      for (var j = 0; j < ROWS; j++) {
+        m.makeTranslation(i * (PLOT + ROAD) + PLOT / 2, 0.026, j * (PLOT + ROAD) + PLOT / 2);
+        im.setMatrixAt(n++, m);
+      }
     }
-  }
+    im.instanceMatrix.needsUpdate = true;
+    plate.add(im);
+  })();
   // road strips between the plots - they run on past the block, so the ground
-  // beyond it reads as the rest of the city instead of empty sand
+  // beyond it reads as the rest of the city instead of empty sand.
+  // One instanced mesh per direction: the whole street grid is two draw calls.
   var OUT = 25;                          // the slab reaches 25 units (100 m) past the block
-  for (var r = 1; r < COLS; r++) {
-    var rx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT), roadMat);
-    rx.position.set(r * (PLOT + ROAD) - ROAD / 2, 0.02, H / 2);
-    plate.add(rx);
-  }
-  for (var r2 = 1; r2 < ROWS; r2++) {
-    var rz = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * OUT, 0.02, ROAD), roadMat);
-    rz.position.set(W / 2, 0.02, r2 * (PLOT + ROAD) - ROAD / 2);
-    plate.add(rz);
-  }
-  // the same grid carried out on every side of the block
-  for (var gx = -OUT; gx < W + OUT; gx += (PLOT + ROAD)) {
-    if (gx > -MARGIN && gx < W + MARGIN) continue;
-    var lx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT), roadMat);
-    lx.position.set(gx, 0.019, H / 2); plate.add(lx);
-  }
-  for (var gz = -OUT; gz < H + OUT; gz += (PLOT + ROAD)) {
-    if (gz > -MARGIN && gz < H + MARGIN) continue;
-    var lz = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * OUT, 0.02, ROAD), roadMat);
-    lz.position.set(W / 2, 0.019, gz); plate.add(lz);
-  }
-  // and low neighbour blocks on the far side of those streets
-  var nbMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.verge) });
-  var nseed = 11, nrnd = function () { nseed = (nseed * 1103515245 + 12345) % 2147483648; return nseed / 2147483648; };
-  for (var bi = -6; bi < COLS + 6; bi++) {
-    for (var bj = -6; bj < ROWS + 6; bj++) {
-      var cx = bi * (PLOT + ROAD) + PLOT / 2, cz = bj * (PLOT + ROAD) + PLOT / 2;
-      if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
-      // the two rings nearest the block are houses from the kit; plain blocks beyond
-      var nring = Math.max(Math.abs(bi < 0 ? bi : (bi >= COLS ? bi - COLS + 1 : 0)),
-                           Math.abs(bj < 0 ? bj : (bj >= ROWS ? bj - ROWS + 1 : 0)));
-      if (nring <= 2) continue;
-      if (nrnd() < 0.18) continue;
-      var nh = 0.7 + nrnd() * 1.5, nw = PLOT * (0.6 + nrnd() * 0.3);
-      var nb = new THREE.Mesh(new THREE.BoxGeometry(nw, nh, nw * (0.7 + nrnd() * 0.5)), nbMat);
-      nb.position.set(cx, nh / 2, cz);
-      nb.castShadow = true; nb.receiveShadow = true;
-      plate.add(nb);
+  (function roads() {
+    var xs = [], zs = [], gx, gz;
+    for (var r = 1; r < COLS; r++) xs.push(r * (PLOT + ROAD) - ROAD / 2);
+    for (gx = -OUT; gx < W + OUT; gx += (PLOT + ROAD)) {
+      if (!(gx > -MARGIN && gx < W + MARGIN)) xs.push(gx);
     }
-  }
+    for (var r2 = 1; r2 < ROWS; r2++) zs.push(r2 * (PLOT + ROAD) - ROAD / 2);
+    for (gz = -OUT; gz < H + OUT; gz += (PLOT + ROAD)) {
+      if (!(gz > -MARGIN && gz < H + MARGIN)) zs.push(gz);
+    }
+    var geoX = new THREE.BoxGeometry(ROAD, 0.02, H + 2 * OUT);
+    var geoZ = new THREE.BoxGeometry(W + 2 * OUT, 0.02, ROAD);
+    var imX = new THREE.InstancedMesh(geoX, roadMat, xs.length);
+    var imZ = new THREE.InstancedMesh(geoZ, roadMat, zs.length);
+    var m = new THREE.Matrix4();
+    xs.forEach(function (x, i) { m.makeTranslation(x, 0.02, H / 2); imX.setMatrixAt(i, m); });
+    zs.forEach(function (z, i) { m.makeTranslation(W / 2, 0.02, z); imZ.setMatrixAt(i, m); });
+    imX.instanceMatrix.needsUpdate = true; imZ.instanceMatrix.needsUpdate = true;
+    plate.add(imX, imZ);
+  })();
+
+  // and low neighbour blocks on the far side of those streets: one unit box,
+  // scaled per instance, so the whole outer ring is a single draw call
+  (function blocks() {
+    var nbMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.verge) });
+    var nseed = 11, nrnd = function () { nseed = (nseed * 1103515245 + 12345) % 2147483648; return nseed / 2147483648; };
+    var spots = [];
+    for (var bi = -6; bi < COLS + 6; bi++) {
+      for (var bj = -6; bj < ROWS + 6; bj++) {
+        var cx = bi * (PLOT + ROAD) + PLOT / 2, cz = bj * (PLOT + ROAD) + PLOT / 2;
+        if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
+        var nring = Math.max(Math.abs(bi < 0 ? bi : (bi >= COLS ? bi - COLS + 1 : 0)),
+                             Math.abs(bj < 0 ? bj : (bj >= ROWS ? bj - ROWS + 1 : 0)));
+        if (nring <= 2) continue;
+        if (nrnd() < 0.18) continue;
+        spots.push({ x: cx, z: cz, h: 0.7 + nrnd() * 1.5, w: PLOT * (0.6 + nrnd() * 0.3), d: nrnd() * 0.5 });
+      }
+    }
+    if (!spots.length) return;
+    var im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), nbMat, spots.length);
+    im.castShadow = true; im.receiveShadow = true;
+    var m = new THREE.Matrix4(), q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+    spots.forEach(function (b, i) {
+      pv.set(b.x, b.h / 2, b.z);
+      sv.set(b.w, b.h, b.w * (0.7 + b.d));
+      m.compose(pv, q, sv);
+      im.setMatrixAt(i, m);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    plate.add(im);
+  })();
 
   // ---------------------------------------------------------------- facades
   function windowTexture(base, accent) {
@@ -244,21 +260,14 @@
   }
 
   // trees out on the open ground around the block
+  var treeSpots = [];
   (function () {
     var seed = 7, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
     for (var n = 0; n < 26; n++) {
       var x = -14 + rnd() * (W + 28), z = -14 + rnd() * (H + 28);
       var inside = x > -MARGIN - 1 && x < W + MARGIN + 1 && z > -MARGIN - 1 && z < H + MARGIN + 1;
       if (inside) continue;
-      var sc = 0.5 + rnd() * 0.45;
-      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.24 * sc, 5),
-        new THREE.MeshLambertMaterial({ color: 0x8a6b46 }));
-      trunk.position.set(x, 0.12 * sc, z);
-      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.2 * sc, 0.62 * sc, 6),
-        new THREE.MeshLambertMaterial({ color: new THREE.Color(n % 3 ? '#7d8f5a' : '#8b9a63') }));
-      cone.position.set(x, 0.24 * sc + 0.31 * sc, z);
-      cone.castShadow = true;
-      scene.add(trunk, cone);
+      treeSpots.push({ x: x, z: z, sc: 0.5 + rnd() * 0.45 });
     }
   })();
 
@@ -304,20 +313,36 @@
   // trees along the plate edge
   var trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a6a45 });
   var leafMat = new THREE.MeshLambertMaterial({ color: 0x8fa26a });
-  function tree(x, z) {
-    var g = new THREE.Group();
-    var t = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.30, 5), trunkMat);
-    t.position.y = 0.15; g.add(t);
-    var l = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 7), leafMat);
-    l.position.y = 0.58; g.add(l);
-    g.position.set(x, 0, z);
-    scene.add(g);
-  }
+  function tree(x, z) { treeSpots.push({ x: x, z: z, sc: 1 }); }
   for (var ti = 0; ti < 26; ti++) {
     var side = ti % 2;
     var tx = side ? W + MARGIN - 0.3 : MARGIN - 0.3;
     tree(tx, MARGIN + (ti * 0.7) % (H + 2 * MARGIN - 0.6));
   }
+
+  // every tree is two instanced meshes: one draw call for all the trunks and one
+  // for all the crowns, instead of two per tree
+  (function buildTrees() {
+    if (!treeSpots.length) return;
+    var trunkGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.30, 5);
+    var leafGeo = new THREE.ConeGeometry(0.22, 0.62, 7);
+    var trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
+    var leaves = new THREE.InstancedMesh(leafGeo, leafMat, treeSpots.length);
+    leaves.castShadow = true;
+    var m = new THREE.Matrix4(), q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+    treeSpots.forEach(function (t, i) {
+      sv.setScalar(t.sc);
+      pv.set(t.x, 0.15 * t.sc, t.z);
+      m.compose(pv, q, sv);
+      trunks.setMatrixAt(i, m);
+      pv.set(t.x, 0.58 * t.sc, t.z);
+      m.compose(pv, q, sv);
+      leaves.setMatrixAt(i, m);
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    leaves.instanceMatrix.needsUpdate = true;
+    scene.add(trunks, leaves);
+  })();
 
   // ---------------------------------------------------------------- camera
   var target = new THREE.Vector3(W / 2, 1.2, H / 2);
@@ -677,7 +702,15 @@
     if (location.search.indexOf('noprops') >= 0) { propsBuilt = true; return; }
     propsBuilt = true;
     var S = 0.25, i, j, k;
-    var grp = new THREE.Group();
+    var carsByRank = {}, housesByRank = {};
+    function addCar(rank, x, z, rot) {
+      if (nearBuilding(x, z)) return;
+      (carsByRank[rank] = carsByRank[rank] || []).push({ x: x, z: z, r: rot });
+    }
+    function addHouse(rank, x, z, rot) {
+      (housesByRank[rank] = housesByRank[rank] || []).push({ x: x, z: z, r: rot });
+    }
+
     // a residential ring on the grid outside the block
     for (i = -6; i < COLS + 6; i++) {
       for (j = -6; j < ROWS + 6; j++) {
@@ -685,25 +718,18 @@
         if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
         var ring = Math.max(Math.abs(i < 0 ? i : (i >= COLS ? i - COLS + 1 : 0)),
                             Math.abs(j < 0 ? j : (j >= ROWS ? j - ROWS + 1 : 0)));
-        if (ring > 2) continue;
-        if (((i * 7 + j * 5) % 10) < 4) continue;          // gaps, not a solid wall
-        var rank = 1 + (((i * 3 + j * 5) % 5) + 5) % 5;
-        var h = kit.house({ rank: rank, scale: S });
-        h.position.set(cx, 0.03, cz);
-        h.rotation.y = ((i * 3 + j) % 4) * Math.PI / 2;
-        grp.add(h);
+        if (ring > 3) continue;
+        if (((i * 7 + j * 5) % 10) < 3) continue;          // gaps, not a solid wall
+        addHouse(1 + (((i * 3 + j * 5) % 5) + 5) % 5, cx, cz, ((i * 3 + j) % 4) * Math.PI / 2);
       }
     }
-    // cars parked along the kerb of every street
+    // cars along the kerb of every street in and around the block
     for (k = 1; k < COLS; k++) {
       var rx = k * (PLOT + ROAD) - ROAD / 2;
       for (var q = 0; q < ROWS; q++) {
         if ((k + q) % 2) continue;
         var side = ((k + q) % 2) ? 1 : -1;
-        var car = kit.vehicle({ rank: 1 + ((k + q) % 5), scale: S * 0.82 });
-        car.position.set(rx + side * (ROAD / 2 - 0.26), 0.03, q * (PLOT + ROAD) + PLOT / 2 + side * 0.4);
-        car.rotation.y = Math.PI / 2 * side;
-        if (!nearBuilding(car.position.x, car.position.z)) grp.add(car);
+        addCar(1 + ((k + q) % 5), rx + side * (ROAD / 2 - 0.26), q * (PLOT + ROAD) + PLOT / 2 + side * 0.4, Math.PI / 2 * side);
       }
     }
     for (k = 1; k < ROWS; k++) {
@@ -711,23 +737,17 @@
       for (var q2 = 0; q2 < COLS; q2++) {
         if ((k + q2) % 2) continue;
         var side2 = ((k + q2) % 2) ? 1 : -1;
-        var car2 = kit.vehicle({ rank: 1 + ((k + q2 + 2) % 5), scale: S * 0.82 });
-        car2.position.set(q2 * (PLOT + ROAD) + PLOT / 2 + side2 * 0.4, 0.03, rz + side2 * (ROAD / 2 - 0.26));
-        car2.rotation.y = side2 > 0 ? 0 : Math.PI;
-        if (!nearBuilding(car2.position.x, car2.position.z)) grp.add(car2);
+        addCar(1 + ((k + q2 + 2) % 5), q2 * (PLOT + ROAD) + PLOT / 2 + side2 * 0.4, rz + side2 * (ROAD / 2 - 0.26), side2 > 0 ? 0 : Math.PI);
       }
     }
-    // the outer streets get traffic too, so a pan away from the block is not
-    // a quiet empty grid
+    // the outer streets get traffic too, so a pan away from the block is not a
+    // quiet empty grid
     for (var gi = -2; gi <= COLS + 2; gi++) {
       var gx = gi * (PLOT + ROAD) - ROAD / 2;
       for (var gz = -9; gz < H + 9; gz += 4.4) {
         if (((gi * 3 + Math.round(gz)) % 3) === 0) continue;
         var sgn = ((gi + Math.round(gz)) % 2) ? 1 : -1;
-        var c3 = kit.vehicle({ rank: 1 + (((gi * 3 + Math.round(gz)) % 5) + 5) % 5, scale: S * 0.82 });
-        c3.position.set(gx + sgn * (ROAD / 2 - 0.26), 0.03, gz);
-        c3.rotation.y = Math.PI / 2 * sgn;
-        if (!nearBuilding(c3.position.x, c3.position.z)) grp.add(c3);
+        addCar(1 + (((gi * 3 + Math.round(gz)) % 5) + 5) % 5, gx + sgn * (ROAD / 2 - 0.26), gz, Math.PI / 2 * sgn);
       }
     }
     for (var gj = -2; gj <= ROWS + 2; gj++) {
@@ -735,14 +755,37 @@
       for (var gxr = -9; gxr < W + 9; gxr += 4.4) {
         if (((gj * 3 + Math.round(gxr)) % 3) === 1) continue;
         var sgn2 = ((gj + Math.round(gxr)) % 2) ? 1 : -1;
-        var c4 = kit.vehicle({ rank: 1 + (((gj * 3 + Math.round(gxr)) % 5) + 5) % 5, scale: S * 0.82 });
-        c4.position.set(gxr, 0.03, gzr + sgn2 * (ROAD / 2 - 0.26));
-        c4.rotation.y = sgn2 > 0 ? 0 : Math.PI;
-        if (!nearBuilding(c4.position.x, c4.position.z)) grp.add(c4);
+        addCar(1 + (((gj * 3 + Math.round(gxr)) % 5) + 5) % 5, gxr, gzr + sgn2 * (ROAD / 2 - 0.26), sgn2 > 0 ? 0 : Math.PI);
       }
     }
+
+    // one instanced mesh per rank, so a whole rank of cars is a single draw call
+    var grp = new THREE.Group();
+    var mtx = new THREE.Matrix4(), qt = new THREE.Quaternion(), pv = new THREE.Vector3(),
+        sv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), counts = { cars: 0, houses: 0 };
+    function build(list, geoFn, scale, kind) {
+      Object.keys(list).forEach(function (rk) {
+        var arr = list[rk], geo = geoFn(parseInt(rk, 10));
+        var im = new THREE.InstancedMesh(geo, kit.material, arr.length);
+        im.castShadow = true; im.receiveShadow = true;
+        arr.forEach(function (pt, idx) {
+          pv.set(pt.x, 0.03, pt.z);
+          qt.setFromAxisAngle(UP, pt.r);
+          sv.setScalar(scale);
+          mtx.compose(pv, qt, sv);
+          im.setMatrixAt(idx, mtx);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        im.userData.kind = kind;
+        im.userData.full = arr.length;
+        counts[kind] += arr.length;
+        grp.add(im);
+      });
+    }
+    build(housesByRank, function (r) { return kit.houseGeometry(r); }, S, 'houses');
+    build(carsByRank, function (r) { return kit.vehicleGeometry(r); }, S * 0.82, 'cars');
     placed.add(grp);
-    window.__props = { cars: grp.children.length };
+    window.__props = { cars: counts.cars, houses: counts.houses, meshes: grp.children.length };
   }
   window.addEventListener('cityprops', buildProps);
   if (window.CITY_PROPS) buildProps();
@@ -809,8 +852,11 @@
       });
     }
     if (l >= 2 && placed.children[0]) {
-      var grp = placed.children[0];
-      for (var i = 1; i < grp.children.length; i += 2) grp.children[i].visible = false;
+      // instanced props: halve each mesh's instance count, which keeps the
+      // streets populated instead of emptying whole ranks
+      placed.children[0].children.forEach(function (m) {
+        if (m.isInstancedMesh) m.count = Math.max(1, Math.floor(m.userData.full / 2));
+      });
     }
     if (l >= 3) { renderer.setPixelRatio(1); renderer.setSize(stageW, stageH, false); }
   }
