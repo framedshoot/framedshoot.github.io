@@ -1,0 +1,299 @@
+{
+ "schema": 1,
+ "generated_at": "2026-12-26T13:47:40+05:45",
+ "generated_at_utc": "2026-12-26T08:02:40+00:00",
+ "totals": {
+  "workers": 24,
+  "working": 18,
+  "waiting": 2,
+  "idle": 4,
+  "blocked": 0
+ },
+ "companies": [
+  {
+   "id": "head",
+   "name": "Head Office",
+   "purpose": "Direction, measurement and the platform",
+   "workers": 4,
+   "working": 0,
+   "waiting": 1,
+   "idle": 3,
+   "blocked": 0
+  },
+  {
+   "id": "research",
+   "name": "Research",
+   "purpose": "Picks what we cover next",
+   "workers": 1,
+   "working": 1,
+   "waiting": 0,
+   "idle": 0,
+   "blocked": 0
+  },
+  {
+   "id": "production",
+   "name": "Production",
+   "purpose": "Makes the films",
+   "workers": 6,
+   "working": 6,
+   "waiting": 0,
+   "idle": 0,
+   "blocked": 0
+  },
+  {
+   "id": "publishing",
+   "name": "Publishing",
+   "purpose": "Uploads, scheduling and packaging",
+   "workers": 3,
+   "working": 2,
+   "waiting": 1,
+   "idle": 0,
+   "blocked": 0
+  },
+  {
+   "id": "community",
+   "name": "Community",
+   "purpose": "Talks to viewers",
+   "workers": 1,
+   "working": 0,
+   "waiting": 0,
+   "idle": 1,
+   "blocked": 0
+  },
+  {
+   "id": "learning",
+   "name": "Learning",
+   "purpose": "Storytelling and craft",
+   "workers": 2,
+   "working": 2,
+   "waiting": 0,
+   "idle": 0,
+   "blocked": 0
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "purpose": "Quality gates and review",
+   "workers": 1,
+   "working": 1,
+   "waiting": 0,
+   "idle": 0,
+   "blocked": 0
+  },
+  {
+   "id": "infra",
+   "name": "Security & Infrastructure",
+   "purpose": "App, hosting and render farm",
+   "workers": 4,
+   "working": 4,
+   "waiting": 0,
+   "idle": 0,
+   "blocked": 0
+  },
+  {
+   "id": "sales",
+   "name": "Sales",
+   "purpose": "Outreach and revenue",
+   "workers": 2,
+   "working": 2,
+   "waiting": 0,
+   "idle": 0,
+   "blocked": 0
+  }
+ ],
+ "workers": [
+  {
+   "id": "w1ed3bf",
+   "role": "Proactive desk",
+   "company": "head",
+   "state": "idle",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "w4781d8",
+   "role": "Peer channel",
+   "company": "head",
+   "state": "idle",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w692faf",
+   "role": "Mail desk",
+   "company": "head",
+   "state": "idle",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "wfb1c2d",
+   "role": "Analytics",
+   "company": "head",
+   "state": "waiting",
+   "wakes": 0,
+   "expires": "2026-12-27T07:59:57Z"
+  },
+  {
+   "id": "w6dd349",
+   "role": "Structure research",
+   "company": "research",
+   "state": "working",
+   "wakes": 2,
+   "expires": null
+  },
+  {
+   "id": "w06c49c",
+   "role": "Tech channel daily",
+   "company": "production",
+   "state": "working",
+   "wakes": 4,
+   "expires": null
+  },
+  {
+   "id": "w0bf508",
+   "role": "Look test",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w4512a6",
+   "role": "Docs daily film",
+   "company": "production",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "wa3c6b8",
+   "role": "Shorts daily",
+   "company": "production",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "wb8d5d0",
+   "role": "3D reel desk",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "we5acf7",
+   "role": "3D starter kit",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T07:42:35Z"
+  },
+  {
+   "id": "w7cdfee",
+   "role": "Packaging",
+   "company": "publishing",
+   "state": "waiting",
+   "wakes": 0,
+   "expires": "2026-12-27T07:59:56Z"
+  },
+  {
+   "id": "w82e2ff",
+   "role": "Upload desk",
+   "company": "publishing",
+   "state": "working",
+   "wakes": 2,
+   "expires": null
+  },
+  {
+   "id": "wa34d06",
+   "role": "Back catalogue",
+   "company": "publishing",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w46d2f8",
+   "role": "Comment replies",
+   "company": "community",
+   "state": "idle",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "w3ddb18",
+   "role": "Script engine",
+   "company": "learning",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w419b96",
+   "role": "Storytelling engine",
+   "company": "learning",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T07:52:41Z"
+  },
+  {
+   "id": "w5a4b5d",
+   "role": "QA harness",
+   "company": "testing",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w328b1f",
+   "role": "Dashboard security",
+   "company": "infra",
+   "state": "working",
+   "wakes": 1,
+   "expires": "2026-12-27T07:40:10Z"
+  },
+  {
+   "id": "w674f57",
+   "role": "Render speed",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T07:42:47Z"
+  },
+  {
+   "id": "wd2164b",
+   "role": "Release pipeline",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "we222d3",
+   "role": "App build line",
+   "company": "infra",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "w6c7f9a",
+   "role": "Promo desk",
+   "company": "sales",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "w823887",
+   "role": "First sale",
+   "company": "sales",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  }
+ ],
+ "links": []
+}
