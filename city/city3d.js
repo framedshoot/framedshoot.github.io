@@ -99,6 +99,10 @@
     for (var bj = -3; bj < ROWS + 3; bj++) {
       var cx = bi * (PLOT + ROAD) + PLOT / 2, cz = bj * (PLOT + ROAD) + PLOT / 2;
       if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
+      // the two rings nearest the block are houses from the kit; plain blocks beyond
+      var nring = Math.max(Math.abs(bi < 0 ? bi : (bi >= COLS ? bi - COLS + 1 : 0)),
+                           Math.abs(bj < 0 ? bj : (bj >= ROWS ? bj - ROWS + 1 : 0)));
+      if (nring <= 2) continue;
       if (nrnd() < 0.18) continue;
       var nh = 0.7 + nrnd() * 1.5, nw = PLOT * (0.6 + nrnd() * 0.3);
       var nb = new THREE.Mesh(new THREE.BoxGeometry(nw, nh, nw * (0.7 + nrnd() * 0.5)), nbMat);
@@ -608,6 +612,62 @@
   // has to be torn out later.
   var placed = new THREE.Group();
   scene.add(placed);
+
+  // ---------------------------------------------------------------- props
+  // Cars and houses come from the kit the vehicles desk handed over. We only
+  // place them: 1 unit in the kit is a metre, so at 0.25 a 4.6 m car is 1.15
+  // city units and sits inside a 1.05-unit road. Nothing here claims a car or a
+  // house belongs to a named worker - state.json carries no rank per worker.
+  var propsBuilt = false;
+  function buildProps() {
+    var kit = window.CITY_PROPS;
+    if (!kit || propsBuilt) return;
+    propsBuilt = true;
+    var S = 0.25, i, j, k;
+    var grp = new THREE.Group();
+    // a residential ring on the grid outside the block
+    for (i = -4; i < COLS + 4; i++) {
+      for (j = -4; j < ROWS + 4; j++) {
+        var cx = i * (PLOT + ROAD) + PLOT / 2, cz = j * (PLOT + ROAD) + PLOT / 2;
+        if (cx > -MARGIN && cx < W + MARGIN && cz > -MARGIN && cz < H + MARGIN) continue;
+        var ring = Math.max(Math.abs(i < 0 ? i : (i >= COLS ? i - COLS + 1 : 0)),
+                            Math.abs(j < 0 ? j : (j >= ROWS ? j - ROWS + 1 : 0)));
+        if (ring > 2) continue;
+        if (((i * 7 + j * 5) % 10) < 3) continue;          // gaps, not a solid wall
+        var rank = 1 + (((i * 3 + j * 5) % 5) + 5) % 5;
+        var h = kit.house({ rank: rank, scale: S });
+        h.position.set(cx, 0.03, cz);
+        h.rotation.y = ((i * 3 + j) % 4) * Math.PI / 2;
+        grp.add(h);
+      }
+    }
+    // cars parked along the kerb of every street
+    for (k = 1; k < COLS; k++) {
+      var rx = k * (PLOT + ROAD) - ROAD / 2;
+      for (var q = 0; q < ROWS; q++) {
+        if ((k + q) % 2) continue;
+        var side = ((k + q) % 2) ? 1 : -1;
+        var car = kit.vehicle({ rank: 1 + ((k + q) % 5), scale: S });
+        car.position.set(rx + side * (ROAD / 2 - 0.22), 0.03, q * (PLOT + ROAD) + PLOT / 2 + side * 0.4);
+        car.rotation.y = Math.PI / 2 * side;
+        grp.add(car);
+      }
+    }
+    for (k = 1; k < ROWS; k++) {
+      var rz = k * (PLOT + ROAD) - ROAD / 2;
+      for (var q2 = 0; q2 < COLS; q2++) {
+        if ((k + q2) % 2) continue;
+        var side2 = ((k + q2) % 2) ? 1 : -1;
+        var car2 = kit.vehicle({ rank: 1 + ((k + q2 + 2) % 5), scale: S });
+        car2.position.set(q2 * (PLOT + ROAD) + PLOT / 2 + side2 * 0.4, 0.03, rz + side2 * (ROAD / 2 - 0.22));
+        car2.rotation.y = side2 > 0 ? 0 : Math.PI;
+        grp.add(car2);
+      }
+    }
+    placed.add(grp);
+  }
+  window.addEventListener('cityprops', buildProps);
+  if (window.CITY_PROPS) buildProps();
   window.CITY_PLACE = {
     // where a vehicle or house should sit, in city tiles (same grid as the plots)
     point: function (col, row) {
