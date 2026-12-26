@@ -73,9 +73,17 @@
     return { x0: minX, y0: minY, x1: maxX, y1: maxY };
   }
 
+  function sheetInset() {
+    if (vw >= 700) return 0;
+    var el = document.getElementById('sheet');
+    if (!el || el.hidden) return 0;
+    var h = el.getBoundingClientRect().height;
+    return h > 0 ? h + 10 : 0;
+  }
+
   function fit() {
     var bb = sceneBBox();
-    var padX = vw < 700 ? 6 : 16, padT = vw < 700 ? 96 : 66, padB = vw < 700 ? 16 : 24;
+    var padX = vw < 700 ? 6 : 16, padT = vw < 700 ? 96 : 66, padB = (vw < 700 ? 16 : 24) + sheetInset();
     var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
     var sW = availW / (bb.x1 - bb.x0), sH = availH / (bb.y1 - bb.y0);
     var s = Math.min(sW, sH);
@@ -1059,11 +1067,13 @@
     }
     document.getElementById('sheetList').innerHTML = html;
     document.getElementById('sheet').hidden = false;
+    fit();
   }
 
   function closeSheet() {
     OPEN = null;
     document.getElementById('sheet').hidden = true;
+    fit();
   }
 
   document.getElementById('city').addEventListener('pointerdown', function (e) {
