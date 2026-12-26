@@ -1,29 +1,68 @@
 /* ============================================================ design-2d ===
    The design layer for 2d.html, the page his phone actually gets. It is a
-   separate file on purpose: index.html carries tokens.css (74 KB, mostly the
-   two embedded faces) and design.css (40 KB). None of that belongs on a page
-   that exists because the phone is on KB/s. This file carries only the
-   patterns this markup uses, at the sizes it needs, and no font files at all -
-   the system stack at the right scale reads as designed and costs nothing.
+   separate file on purpose: index.html carries tokens.css (74 KB, almost all
+   of it the two faces as base64) and design.css (40 KB). None of that belongs
+   on a page that exists because the phone is on KB/s. This file carries the
+   same tokens and the same two faces - the faces as woff2 files, not base64,
+   so the CSS stays small and the browser caches them - and only the patterns
+   this markup uses, at the sizes it needs.
    Load it after city.css. It overrides, it never depends. */
 
+@font-face{
+  font-family:'Inter var';
+  src:url(fonts/inter-var.woff2) format('woff2');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+@font-face{
+  font-family:'Space Grotesk var';
+  src:url(fonts/space-grotesk-var.woff2) format('woff2');
+  font-weight:300 700;
+  font-style:normal;
+  font-display:swap;
+}
+
+
 :root{
-  --paper:#f6efe1; --surface:#fffdf8; --ink:#221a11; --ink-2:#3a2a18;
-  --muted:#6d5a41; --dim:#9a8264;
-  --hair:rgba(58,38,18,.13); --hair-2:rgba(58,38,18,.26);
-  --accent:#e8b21e; --accent-ink:#7f5305; --accent-soft:rgba(232,178,30,.14);
-  --green:#4f8a52; --amber:#d99a1f; --red:#c0392b;
-  --rail-w:56px; --band-h:56px;
-  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:22px; --s6:28px;
-  --r1:6px; --r2:9px; --r3:12px; --r4:16px;
-  --font-text:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
-  --font-display:var(--font-text);
+  /* the same names and the same values as tokens.css, so a rule copied from
+     design.css behaves the same here. Only the two layout numbers are the
+     phone's own: a rail that fits seven labels, and the same 56px band. */
+  --paper:#f6efe1; --paper-2:#faf5ea;
+  --surface:#fffdf8; --surface-2:#f9f2e4; --surface-3:#f3ead9;
+  --ink:#221a11; --ink-2:#3a2d1e; --muted:#6d5a41; --dim:#947f63;
+  --hair:rgba(58,38,18,.13); --hair-2:rgba(58,38,18,.24);
+  --accent:#e8b21e; --accent-ink:#7f5305;
+  --accent-line:rgba(232,178,30,.45); --accent-soft:rgba(232,178,30,.13);
+  --working:#4f8a52;
+  --waiting:#c9861a; --idle:#9a8264; --blocked:#b23a2a;
+  --working-soft:rgba(79,138,82,.13);
+  --waiting-soft:rgba(201,134,26,.15); --idle-soft:rgba(154,130,100,.14);
+  --blocked-soft:rgba(178,58,42,.12);
+
+  --fs-micro:10.5px; --fs-1:12px; --fs-2:13px; --fs-3:14px; --fs-4:16px;
+  --fs-5:22px; --fs-6:27px; --fs-7:38px;
+  --lh-tight:1.15; --lh-snug:1.35; --lh-body:1.55; --tr-caps:.12em;
+  --tr-display:-.015em;
+
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px;
+  --s7:32px; --s8:40px; --s9:56px;
+  --r1:6px; --r2:10px; --r3:14px; --r4:20px; --r-pill:999px;
+  --sh-1:0 1px 2px rgba(46,30,12,.05);
+  --sh-2:0 8px 24px -14px rgba(46,30,12,.28);
+  --sh-3:0 26px 60px -30px rgba(46,30,12,.42);
+
+  --rail-w:56px; --band-h:56px; --content-max:900px;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
-  --ease:cubic-bezier(.2,.7,.2,1); --dur-1:140ms;
-  /* names panels.css and city-app.js expect from the desk's token file */
-  --text:var(--ink); --line:var(--hair); --line-2:var(--hair-2);
-  --panel-2:var(--surface); --track:rgba(58,38,18,.10);
-  --r-pill:999px;
+  --ease:cubic-bezier(.2,.7,.2,1); --dur-1:140ms; --dur-2:240ms; --dur-3:420ms;
+
+  /* the faces are the desk's own, as files rather than 70 KB of base64 inside
+     this stylesheet: same two faces, same weight ranges, and the browser caches
+     them across pages. The stack behind them is what the phone used before, so
+     if the files do not land the page looks exactly as it does today. */
+  --font-display:'Space Grotesk var','Inter var',ui-sans-serif,system-ui,sans-serif;
+  --font-text:'Inter var',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 @keyframes d2-breathe{0%,100%{opacity:1}50%{opacity:.4}}
 @keyframes d2-fade{from{opacity:0}to{opacity:1}}
