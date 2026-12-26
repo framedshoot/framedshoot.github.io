@@ -1,9 +1,23 @@
 <!doctype html>
 <html lang="en" class="fsg-locked">
 <head>
+
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<script>
+/* A phone does not get the 3D city. Measured: 1,098 KB on index.html against
+   108 KB on the 2D map, and on a Mi A1 on a slow connection that is the
+   difference between the page opening and not. ?3d=1 overrides it. */
+(function () {
+  try {
+    if (/[?&]3d=1/.test(location.search)) return;
+    var w = window.innerWidth || 0, h = window.innerHeight || 0;
+    if (Math.min(w, h) >= 620 && w >= 700) return;
+    location.replace('2d.html' + location.search);
+  } catch (e) {}
+})();
+</script>
 <meta name="theme-color" content="#f7efe1">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
