@@ -1074,7 +1074,16 @@
     if (!age) return;
     if (!stateAt || isNaN(stateAt.getTime())) { age.textContent = 'no reading'; return; }
     var mins = Math.max(0, Math.floor((Date.now() - stateAt.getTime()) / 60000));
-    age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
+    // a reading older than two refresh cycles is stale, and the page says so in plain
+    // words instead of showing an old number as if it were the current state. The
+    // refresh can be starved by a long run; this is what stays honest when it is.
+    if (mins >= 12) {
+      age.textContent = 'stale \u00b7 ' + (mins < 60 ? mins + ' min old' : Math.floor(mins / 60) + (mins < 120 ? ' hr old' : ' hrs old'));
+      age.style.color = '#d89a4a';
+    } else {
+      age.textContent = mins < 1 ? 'just now' : mins + ' min ago';
+      age.style.color = '';
+    }
   }
   setInterval(paintClock, 15000);
 
