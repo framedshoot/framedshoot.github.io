@@ -263,8 +263,8 @@
   var treeSpots = [];
   (function () {
     var seed = 7, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    for (var n = 0; n < 26; n++) {
-      var x = -14 + rnd() * (W + 28), z = -14 + rnd() * (H + 28);
+    for (var n = 0; n < 64; n++) {
+      var x = -20 + rnd() * (W + 40), z = -20 + rnd() * (H + 40);
       var inside = x > -MARGIN - 1 && x < W + MARGIN + 1 && z > -MARGIN - 1 && z < H + MARGIN + 1;
       if (inside) continue;
       treeSpots.push({ x: x, z: z, sc: 0.5 + rnd() * 0.45 });
@@ -350,7 +350,7 @@
   var az = -0.78, pol = 0.78, dist = 14;   // three-quarter view, high enough to fill the frame
 
   var TOP_PAD = 132;                      // the header and the stat chips own this strip
-  var OVERSCAN = 0.85;                    // push past the edges: no bare corner at the top
+  var OVERSCAN = 0.78;                    // push past the edges: no bare corner at the top
   var fitPts = [], fitW = 1, fitH = 1;
   function buildFitBox() {
     // sample the plate's edge and the top of every building: we measure what is
