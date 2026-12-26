@@ -511,6 +511,11 @@
   // a tap, not a drag, opens the building under the finger
   var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   var tapOpen = null, lastState = null;
+
+  // ?perf=1 puts a readout on the page that measures the frames this device
+  // actually drew, so a phone can report its own numbers instead of us guessing.
+  var PERF = /(^|[?&])perf=1/.test(location.search);
+  var perfEl = null, perfT0 = 0, perfN = 0, perfWorst = 0, perfLast = 0, perfDone = false;
   function pick(clientX, clientY) {
     var r = canvas.getBoundingClientRect();
     ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
@@ -577,6 +582,32 @@
   };
 
   // ---------------------------------------------------------------- hud
+  // One red light on the building with the most waiting workers. If nothing is
+  // waiting there is no light anywhere - that is a real state, not a missing one.
+  var bottleneck = null;
+  function markBottleneck(st) {
+    var worst = null;
+    (st.companies || []).forEach(function (c) {
+      if (typeof c.waiting !== 'number' || c.waiting <= 0) return;
+      if (!worst || c.waiting > worst.waiting) worst = c;
+    });
+    if (bottleneck) { scene.remove(bottleneck); bottleneck = null; }
+    if (!worst) return;
+    var b = (window.CITY_BUILDINGS || []).filter(function (x) { return x.id === worst.id; })[0];
+    if (!b) return;
+    var p = place(b), h = px(b.h);
+    var g = new THREE.Group();
+    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xc0392b }));
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(0.40, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xc0392b, transparent: true, opacity: 0.20, depthWrite: false }));
+    g.add(bulb, halo);
+    g.position.set(p.x + b.w / 2, h + 0.60, p.y + b.d / 2);
+    g.userData.waiting = worst.waiting;
+    scene.add(g);
+    bottleneck = g;
+  }
+
   function hud() {
     fetch('state.json?cb=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
@@ -590,6 +621,7 @@
         if (sub) sub.textContent = (t.workers || 0) + ' workers \u00b7 ' + ((st.companies || []).length) + ' companies';
         lastState = st;
         buildPeople(st);
+        markBottleneck(st);
         var d = new Date(st.generated_at);
         var clock = document.getElementById('hudClock');
         if (clock) clock.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -918,11 +950,47 @@
     if (Q.fps < 30 && Q.level < 3) { Q.level++; applyQuality(Q.level); }
   }
 
+  function perfTick(now) {
+    if (!perfEl) {
+      perfEl = document.createElement('div');
+      perfEl.id = 'perfReadout';
+      perfEl.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99;padding:9px 11px;border-radius:9px;' +
+        'background:rgba(12,14,24,.92);border:1px solid rgba(244,236,216,.28);color:#f4ecd8;' +
+        'font:12px/1.5 ui-monospace,monospace;white-space:pre;max-width:86vw';
+      document.body.appendChild(perfEl);
+      perfT0 = now;
+    }
+    if (perfDone) return;
+    if (perfLast) {
+      var dt = now - perfLast;
+      // a gap over 3 s is the tab being backgrounded or the phone sleeping,
+      // not a frame this page drew, so it is not counted as the worst frame
+      if (dt < 3000) { perfN++; if (dt > perfWorst) perfWorst = dt; }
+    }
+    perfLast = now;
+    var el = now - perfT0;
+    if (el > 10000) perfDone = true;
+    if (perfN % 6 === 0 || perfDone) {
+      var fps = perfN ? (perfN / (el / 1000)) : 0;
+      var info = renderer.info && renderer.info.render ? renderer.info.render : {};
+      perfEl.textContent =
+        (perfDone ? 'RESULT after 10 s' : 'measuring 10 s...') + '\n' +
+        'frames per second  ' + fps.toFixed(1) + '\n' +
+        'worst frame        ' + Math.round(perfWorst) + ' ms\n' +
+        'draw calls         ' + (info.calls == null ? '?' : info.calls) + '\n' +
+        'triangles          ' + (info.triangles == null ? '?' : info.triangles) + '\n' +
+        '\nMeasured on this device, in this browser,\nfrom the frames this page drew.\n' +
+        'Nothing here is estimated.';
+    }
+  }
+
   function loop(now) {
     applyCamera();
     renderer.render(scene, camera);
     layoutLabels();
     sampleQuality(now || performance.now());
+    if (PERF) perfTick(now || performance.now());
+    if (bottleneck) bottleneck.rotation.y += 0.01;
     requestAnimationFrame(loop);
   }
   loop();
