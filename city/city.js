@@ -117,6 +117,9 @@
       }
     }
 
+    // building shadows and light pools sit on the ground layer
+    for (var bi = 0; bi < BUILDINGS.length; bi++) buildingGround(c, BUILDINGS[bi]);
+
     // roads between plots
     for (var k = 1; k < COLS; k++) {
       var rx = k * PLOT + (k - 1) * ROAD;
@@ -161,7 +164,8 @@
     sales:'#e8c36b', analysis:'#67e8f9'
   };
   var BUILDINGS = [
-    { id:'head', plot:[0,0], ox:0.45, oy:0.45, w:2.7, d:2.7, h:120, roof:'tank' }
+    { id:'head', plot:[0,0], ox:0.12, oy:0.12, w:2.85, d:2.85, h:124, roof:'tank', body:'#403c58' },
+    { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#37484b' }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -174,93 +178,99 @@
   function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
 
   function isoBox(c, x, y, w, d, z0, h, col) {
-    poly(c, [iso(x, y + d, z0), iso(x + w, y + d, z0), iso(x + w, y + d, z0 + h), iso(x, y + d, z0 + h)], shade(col, -0.30));
-    poly(c, [iso(x + w, y, z0), iso(x + w, y + d, z0), iso(x + w, y + d, z0 + h), iso(x + w, y, z0 + h)], shade(col, -0.10));
-    poly(c, [iso(x, y, z0 + h), iso(x + w, y, z0 + h), iso(x + w, y + d, z0 + h), iso(x, y + d, z0 + h)], shade(col, 0.20));
+    poly(c, [iso(x, y + d, z0), iso(x + w, y + d, z0), iso(x + w, y + d, z0 + h), iso(x, y + d, z0 + h)], shade(col, -0.34));
+    poly(c, [iso(x + w, y, z0), iso(x + w, y + d, z0), iso(x + w, y + d, z0 + h), iso(x + w, y, z0 + h)], shade(col, -0.08));
+    poly(c, [iso(x, y, z0 + h), iso(x + w, y, z0 + h), iso(x + w, y + d, z0 + h), iso(x, y + d, z0 + h)], shade(col, 0.26));
   }
 
-  // window grid on one face; side = 'x' (right face) or 'y' (left face)
-  function windows(c, b, side, x0, y0, len, z0, zTop, seedKey) {
-    var r = rnd(b.id + side + seedKey);
-    var cols = Math.max(1, Math.round(len / 0.62));
-    var floors = Math.max(2, Math.floor((zTop - z0) / 26));
+  // window grid on one face; side 'x' = right face, 'y' = left face
+  function windows(c, b, side, x0, y0, len, z0, zTop, key, zb) {
+    var r = rnd(b.id + side + key);
+    var cols = Math.max(1, Math.round(len / 0.58));
+    var floors = Math.max(2, Math.floor((zTop - z0) / 24));
     var fh = (zTop - z0) / floors;
-    var ww = 0.30, wh = Math.min(15, fh * 0.52);
+    var ww = 0.34, wh = Math.min(15, fh * 0.56);
     for (var f = 0; f < floors; f++) {
-      var z = z0 + f * fh + fh * 0.30;
+      var z = zb + z0 + f * fh + fh * 0.26;
       for (var i = 0; i < cols; i++) {
         var u = (i + 0.5) * (len / cols) - ww / 2;
-        if (r() < 0.22) continue;
-        var lit = r() < 0.55;
+        var lit = r() < 0.62;
         var q;
         if (side === 'x') q = [iso(x0, y0 + u, z), iso(x0, y0 + u + ww, z), iso(x0, y0 + u + ww, z + wh), iso(x0, y0 + u, z + wh)];
         else q = [iso(x0 + u, y0, z), iso(x0 + u + ww, y0, z), iso(x0 + u + ww, y0, z + wh), iso(x0 + u, y0, z + wh)];
         if (lit) {
-          poly(c, q, 'rgba(255,203,122,.16)');
-          var q2 = q.map(function (pt, k) { return [pt[0] + (pt[0] - (q[0][0] + q[2][0]) / 2) * 0.12, pt[1] + (pt[1] - (q[0][1] + q[2][1]) / 2) * 0.12]; });
-          poly(c, q2, 'rgba(255,206,132,.22)');
-          poly(c, q, '#ffcf8a');
+          var mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2;
+          var glow = q.map(function (pt) { return [mx + (pt[0] - mx) * 1.9, my + (pt[1] - my) * 1.9]; });
+          poly(c, glow, 'rgba(255,186,96,.10)');
+          poly(c, q, f % 3 === 0 ? '#ffd79a' : '#ffc478');
         } else {
-          poly(c, q, side === 'x' ? '#22212e' : '#1b1a26');
+          poly(c, q, side === 'x' ? '#2a2839' : '#211f2e');
         }
       }
     }
   }
 
-  function roofProp(c, b, accent) {
-    var cx = b.x + b.w / 2, cy = b.y + b.d / 2, z = b.h;
+  function roofProp(c, b, accent, zb) {
+    var cx = b.x + b.w / 2, cy = b.y + b.d / 2, z = zb + b.h;
     if (b.roof === 'tank') {
-      var tx = b.x + b.w * 0.66, ty = b.y + b.d * 0.34;
-      isoBox(c, tx - 0.22, ty - 0.22, 0.44, 0.44, z, 12, '#3a3747');
-      c.beginPath(); c.ellipse(iso(tx, ty, z + 26)[0], iso(tx, ty, z + 26)[1], 0.30 * TW / 2, 0.30 * TH / 2, 0, 0, 7);
-      c.fillStyle = '#4b4759'; c.fill();
+      var tx = b.x + b.w * 0.70, ty = b.y + b.d * 0.30;
+      isoBox(c, tx - 0.24, ty - 0.24, 0.48, 0.48, z, 14, '#43405a');
+      var t0 = iso(tx, ty, z + 14);
+      c.beginPath(); c.ellipse(t0[0], t0[1], 0.24 * TW / 2, 0.24 * TH / 2, 0, 0, 7); c.fillStyle = '#565270'; c.fill();
+      isoBox(c, b.x + 0.45, b.y + b.d - 0.9, 0.5, 0.42, z, 7, '#3a374d');
     } else if (b.roof === 'ac') {
-      isoBox(c, b.x + 0.5, b.y + 0.5, 0.55, 0.45, z, 8, '#33313f');
-      isoBox(c, b.x + b.w - 1.1, b.y + b.d - 0.85, 0.45, 0.45, z, 6, '#33313f');
+      isoBox(c, b.x + 0.42, b.y + 0.42, 0.6, 0.5, z, 9, '#3c394f');
+      isoBox(c, b.x + b.w - 1.05, b.y + b.d - 0.8, 0.5, 0.42, z, 6, '#3c394f');
+      isoBox(c, b.x + b.w - 1.15, b.y + 0.5, 0.36, 0.36, z, 5, '#45425c');
     } else if (b.roof === 'antenna') {
       var m = iso(cx, cy, z);
-      c.strokeStyle = '#5b5670'; c.lineWidth = 1.4;
-      c.beginPath(); c.moveTo(m[0], m[1]); c.lineTo(m[0], m[1] - 30 * cam.scale / cam.scale); c.stroke();
-      c.beginPath(); c.arc(m[0], m[1] - 30, 1.8, 0, 7); c.fillStyle = '#ef6b6b'; c.fill();
+      c.strokeStyle = '#6b6484'; c.lineWidth = 1.3;
+      c.beginPath(); c.moveTo(m[0], m[1]); c.lineTo(m[0], m[1] - 34); c.stroke();
+      c.beginPath(); c.arc(m[0], m[1] - 34, 2.2, 0, 7); c.fillStyle = '#ff8f7a'; c.fill();
+      c.beginPath(); c.arc(m[0], m[1] - 34, 5.5, 0, 7); c.fillStyle = 'rgba(255,143,122,.22)'; c.fill();
+      isoBox(c, b.x + 0.5, b.y + b.d - 1.0, 0.55, 0.45, z, 8, '#3c394f');
     } else if (b.roof === 'dish') {
-      var d = iso(cx + 0.4, cy - 0.4, z + 6);
-      c.beginPath(); c.ellipse(d[0], d[1], 0.42 * TW / 2, 0.34 * TH / 2, -0.5, 0, 7);
-      c.fillStyle = '#3c3949'; c.fill(); c.strokeStyle = '#565167'; c.lineWidth = 1; c.stroke();
+      var d = iso(cx + 0.5, cy - 0.5, z + 8);
+      c.beginPath(); c.ellipse(d[0], d[1], 0.46 * TW / 2, 0.36 * TH / 2, -0.55, 0, 7);
+      c.fillStyle = '#454259'; c.fill(); c.strokeStyle = '#625d78'; c.lineWidth = 1; c.stroke();
+      isoBox(c, b.x + 0.45, b.y + b.d - 0.85, 0.45, 0.38, z, 6, '#3c394f');
     } else if (b.roof === 'garden') {
-      poly(c, [iso(b.x + 0.3, b.y + 0.3, z + 1), iso(b.x + b.w - 0.3, b.y + 0.3, z + 1), iso(b.x + b.w - 0.3, b.y + b.d - 0.3, z + 1), iso(b.x + 0.3, b.y + b.d - 0.3, z + 1)], '#25382c');
+      poly(c, [iso(b.x + 0.28, b.y + 0.28, z + 1), iso(b.x + b.w - 0.28, b.y + 0.28, z + 1),
+               iso(b.x + b.w - 0.28, b.y + b.d - 0.28, z + 1), iso(b.x + 0.28, b.y + b.d - 0.28, z + 1)], '#26402f');
       var r = rnd(b.id + 'g');
-      for (var i = 0; i < 4; i++) {
-        var px = b.x + 0.55 + r() * (b.w - 1.1), py = b.y + 0.55 + r() * (b.d - 1.1);
+      for (var i = 0; i < 5; i++) {
+        var px = b.x + 0.6 + r() * (b.w - 1.2), py = b.y + 0.6 + r() * (b.d - 1.2);
         var s0 = iso(px, py, z + 2);
-        c.beginPath(); c.arc(s0[0], s0[1] - 4, 4.4, 0, 7); c.fillStyle = '#2f4a37'; c.fill();
+        c.beginPath(); c.arc(s0[0], s0[1] - 4, 4.8, 0, 7); c.fillStyle = '#33513c'; c.fill();
       }
     } else if (b.roof === 'vents') {
-      for (var v = 0; v < 3; v++) isoBox(c, b.x + 0.45 + v * 0.75, b.y + b.d * 0.5, 0.3, 0.3, z, 7, '#35323f');
+      for (var v = 0; v < 3; v++) isoBox(c, b.x + 0.5 + v * 0.72, b.y + b.d * 0.55, 0.34, 0.34, z, 8, '#3d3a52');
     }
-    // parapet
+    // parapet lip
     poly(c, [iso(b.x, b.y, z + 2.5), iso(b.x + b.w, b.y, z + 2.5), iso(b.x + b.w, b.y + b.d, z + 2.5), iso(b.x, b.y + b.d, z + 2.5)],
-      'rgba(0,0,0,0)', rgba(accent, 0.30), 1.2);
+      'rgba(0,0,0,0)', rgba(accent, 0.45), 1.4);
   }
 
   function drawBuilding(c, b) {
     var accent = ACCENT[b.id] || '#f5d12c';
-    var body = b.body || '#2b2937';
-    // plinth
-    isoBox(c, b.x - 0.10, b.y - 0.10, b.w + 0.20, b.d + 0.20, -2, 6, '#232130');
-    // body
-    isoBox(c, b.x, b.y, b.w, b.d, 4, b.h - 4, body);
-    // ground floor band (darker, with entrance)
-    isoBox(c, b.x, b.y, b.w, b.d, 4, 16, '#201e2b');
-    // entrance on the +x face
+    var body = b.body || '#3a374f';
+    var zb = b.base || 0;
+    if (zb) isoBox(c, b.x - 0.30, b.y - 0.30, b.w + 0.60, b.d + 0.60, 0, zb, '#2a2740');
+    isoBox(c, b.x - 0.12, b.y - 0.12, b.w + 0.24, b.d + 0.24, zb - 3, 7, '#2c2a3c');
+    isoBox(c, b.x, b.y, b.w, b.d, zb + 4, b.h - 4, body);
+    isoBox(c, b.x, b.y, b.w, b.d, zb + 4, 15, '#2a2839');
+    // entrance, on the right face
     var ey = b.y + b.d * 0.5;
-    poly(c, [iso(b.x + b.w + 0.001, ey - 0.26, 4), iso(b.x + b.w + 0.001, ey + 0.26, 4), iso(b.x + b.w + 0.001, ey + 0.26, 20), iso(b.x + b.w + 0.001, ey - 0.26, 20)], '#f7d9a0');
-    // windows
-    windows(c, b, 'x', b.x + b.w, b.y + 0.14, b.d - 0.28, 22, b.h - 14, 'w');
-    windows(c, b, 'y', b.x + 0.14, b.y + b.d, b.w - 0.28, 22, b.h - 14, 'v');
-    // sign band near the top of the right face
-    poly(c, [iso(b.x + b.w + 0.001, b.y + 0.3, b.h - 11), iso(b.x + b.w + 0.001, b.y + b.d - 0.3, b.h - 11),
-             iso(b.x + b.w + 0.001, b.y + b.d - 0.3, b.h - 4), iso(b.x + b.w + 0.001, b.y + 0.3, b.h - 4)], rgba(accent, 0.85));
-    roofProp(c, b, accent);
+    poly(c, [iso(b.x + b.w + 0.002, ey - 0.30, zb + 4), iso(b.x + b.w + 0.002, ey + 0.30, zb + 4),
+             iso(b.x + b.w + 0.002, ey + 0.30, zb + 21), iso(b.x + b.w + 0.002, ey - 0.30, zb + 21)], '#ffe0ae');
+    poly(c, [iso(b.x + b.w + 0.002, ey - 0.34, zb + 21), iso(b.x + b.w + 0.002, ey + 0.34, zb + 21),
+             iso(b.x + b.w + 0.002, ey + 0.34, zb + 24), iso(b.x + b.w + 0.002, ey - 0.34, zb + 24)], rgba(accent, 0.9));
+    windows(c, b, 'x', b.x + b.w, b.y + 0.16, b.d - 0.32, 24, b.h - 16, 'w', zb);
+    windows(c, b, 'y', b.x + 0.16, b.y + b.d, b.w - 0.32, 24, b.h - 16, 'v', zb);
+    // sign band
+    poly(c, [iso(b.x + b.w + 0.002, b.y + 0.26, zb + b.h - 13), iso(b.x + b.w + 0.002, b.y + b.d - 0.26, zb + b.h - 13),
+             iso(b.x + b.w + 0.002, b.y + b.d - 0.26, zb + b.h - 5), iso(b.x + b.w + 0.002, b.y + 0.26, zb + b.h - 5)], rgba(accent, 0.92));
+    roofProp(c, b, accent, zb);
   }
 
   function placeBuilding(b) {
@@ -270,12 +280,30 @@
   }
   BUILDINGS.forEach(placeBuilding);
 
+  // Ground contact: soft shadow plus the light each building throws on its apron.
+  function buildingGround(c, b) {
+    var o = 0.5, zb = b.base || 0;
+    for (var k = 4; k >= 1; k--) {
+      var e = k * 0.14;
+      poly(c, rectTiles(b.x - o - e, b.y - o - e, b.w + 2 * (o + e), b.d + 2 * (o + e)), 'rgba(0,0,0,.085)');
+    }
+    var accent = ACCENT[b.id] || '#f5d12c';
+    var p = iso(b.x + b.w / 2, b.y + b.d / 2 + 0.55, 0);
+    var rad = (b.w + b.d) * TW * 0.34;
+    var g = c.createRadialGradient(p[0], p[1], 2, p[0], p[1], rad);
+    g.addColorStop(0, rgba(accent, zb ? 0.16 : 0.13));
+    g.addColorStop(0.55, rgba(accent, 0.04));
+    g.addColorStop(1, rgba(accent, 0));
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(p[0], p[1], rad, rad * 0.5, 0, 0, 7); c.fill();
+  }
+
   function buildingSprite(b) {
     var key = b.id + '|' + cam.scale.toFixed(4) + '|' + dpr;
     if (b._k === key) return b._s;
-    var pts = [iso(b.x - 0.2, b.y - 0.2, b.h + 34), iso(b.x + b.w + 0.2, b.y - 0.2, b.h + 34),
-               iso(b.x + b.w + 0.2, b.y + b.d + 0.2, b.h + 34), iso(b.x - 0.2, b.y + b.d + 0.2, b.h + 34),
-               iso(b.x - 0.2, b.y - 0.2, -4), iso(b.x + b.w + 0.2, b.y + b.d + 0.2, -4)];
+    var pts = [iso(b.x - 0.4, b.y - 0.4, (b.base || 0) + b.h + 40), iso(b.x + b.w + 0.4, b.y - 0.4, (b.base || 0) + b.h + 40),
+               iso(b.x + b.w + 0.4, b.y + b.d + 0.4, (b.base || 0) + b.h + 40), iso(b.x - 0.4, b.y + b.d + 0.4, (b.base || 0) + b.h + 40),
+               iso(b.x - 0.4, b.y - 0.4, -6), iso(b.x + b.w + 0.4, b.y + b.d + 0.4, -6)];
     var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
     pts.forEach(function (p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); });
     var s = cam.scale * dpr, pad = 2;
