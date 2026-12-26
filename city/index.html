@@ -144,6 +144,12 @@
       renderer: window.CITY3D.renderer, THREE: window.THREE });
     window.CITY_LIGHT = light;
     window.CITY3D.onLight(light);
+    // nothing else sets the hour: the module starts in day and stays there, so the
+    // clock picks it once at load. Day until 17:00, late until 20:00, blue after.
+    (function hourFromClock() {
+      var h = new Date().getHours();
+      light.setMode(h >= 20 || h < 6 ? 'blue' : (h >= 17 ? 'late' : 'day'));
+    })();
   } catch (e) { console.warn('city-light: not installed', e); }
 </script>
 <script type="module">
