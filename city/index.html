@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="design.css">
 <style>html.gated body > :not(#cityGate){visibility:hidden}</style>
-<script src="gate.js?v=1"></script>
+<script src="gate.js?v=2"></script>
 </head>
 <body>
 <div id="app">
@@ -130,6 +130,13 @@
 <script src="city3d.js?v=69"></script>
 <script src="city-app.js"></script>
 <script src="city-map.js"></script>
+<script type="module">
+  import { installCityPerf } from './city-perf.js';
+  try {
+    window.CITY_PERF = installCityPerf({ THREE: window.THREE, scene: window.CITY3D.scene,
+      camera: window.CITY3D.camera, renderer: window.CITY3D.renderer });
+  } catch (e) { console.warn('city-perf: not installed', e); }
+</script>
 <script type="module">
   import { createCityLight } from './city-light.js';
   try {

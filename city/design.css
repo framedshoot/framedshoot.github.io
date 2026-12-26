@@ -735,3 +735,11 @@ body.room .tab{white-space:nowrap}
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
     transition-duration:.001ms !important}
 }
+
+/* ------------------------------------------------------------ the stage --- */
+/* The 900px reading measure belongs to prose panels. The render is not prose:
+   it fills everything to the right of the rail at every width, with no cap and
+   no fixed pixel stage, or it leaves a cream band down the side. */
+#stage{max-width:none;width:100%}
+#stage > *{max-width:none}
+#stage > #city{width:100%;max-width:none}

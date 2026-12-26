@@ -712,7 +712,7 @@
       '<input id="setPw" class="set-in" type="password" autocomplete="new-password" autocapitalize="none" ' +
       'spellcheck="false" placeholder="type the new password">' +
       '<div id="setOut" class="set-out"><p class="why">Type a password to see its code.</p></div>' +
-      '<p class="why">Spaces, punctuation and capitals do not count: WBZD-FLHN and wbzdflhn are the same password.</p>' +
+      '<p class="why">Spaces, punctuation and capitals do not count: Jpt7Ankit and jpt7ankit are the same password.</p>' +
       '</div>' +
       '<div class="card"><h3>Password last changed</h3>' +
       metricRow('Changed', changed ? fmtStamp(changed) : null,
