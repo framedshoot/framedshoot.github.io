@@ -14,15 +14,19 @@
 
   var PAL = {
     void: '#0b0b0e',
-    plate: '#15151d',
-    plateEdge: '#22222d',
-    plot: '#1b1b26',
-    plotEdge: 'rgba(255,255,255,.055)',
-    grid: 'rgba(255,255,255,.028)',
-    road: '#101017',
-    roadEdge: 'rgba(255,255,255,.05)',
-    dash: 'rgba(245,209,44,.20)',
-    verge: '#171a1d'
+    skyTop: '#15121d',
+    skyBottom: '#090a0d',
+    earth: '#0f0d14',
+    earthEdge: '#241f30',
+    plate: '#1a1a24',
+    plateEdge: 'rgba(255,255,255,.10)',
+    plot: '#20202c',
+    plotEdge: 'rgba(255,255,255,.07)',
+    grid: 'rgba(255,255,255,.032)',
+    road: '#0f0f16',
+    roadEdge: 'rgba(255,255,255,.06)',
+    dash: 'rgba(245,209,44,.22)',
+    verge: '#1d2124'
   };
 
   function iso(x, y, z) { return [(x - y) * TW / 2, (x + y) * TH / 2 - (z || 0)]; }
@@ -82,6 +86,10 @@
     poly(c, rectTiles(-m, -m, W + 2 * m, H + 2 * m), 'rgba(0,0,0,.55)');
     c.restore();
 
+    // extruded earth edge under the slab (front two faces)
+    var E = 0.34;
+    poly(c, [iso(W + m, -m), iso(W + m, H + m), iso(W + m, H + m, -E * 30), iso(W + m, -m, -E * 30)], PAL.earth);
+    poly(c, [iso(-m, H + m), iso(W + m, H + m), iso(W + m, H + m, -E * 30), iso(-m, H + m, -E * 30)], '#0b0910');
     // plate
     poly(c, rectTiles(-m, -m, W + 2 * m, H + 2 * m), PAL.plate, PAL.plateEdge, 1);
     // verge inside the plate edge
@@ -144,13 +152,162 @@
     drawGround(c);
   }
 
+  // ---------------------------------------------------------------- buildings
+  // Buildings are data. A new desk is one more entry: plot, footprint, height,
+  // roof prop. Nothing is drawn by hand per building.
+  var ACCENT = {
+    head:'#f5d12c', research:'#4fd1c5', production:'#f27d6b', publishing:'#6ba8f5',
+    community:'#f49ac1', learning:'#a78bfa', testing:'#7bd88f', infra:'#9aa7ff',
+    sales:'#e8c36b', analysis:'#67e8f9'
+  };
+  var BUILDINGS = [
+    { id:'head', plot:[0,0], ox:0.45, oy:0.45, w:2.7, d:2.7, h:120, roof:'tank' }
+  ];
+
+  function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rnd(seed) { var x = h32(seed); return function () { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+  function shade(hex, amt) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function f(v) { return Math.max(0, Math.min(255, Math.round(amt > 0 ? v + (255 - v) * amt : v * (1 + amt)))); }
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+  function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+
+  function isoBox(c, x, y, w, d, z0, h, col) {
+    poly(c, [iso(x, y + d, z0), iso(x + w, y + d, z0), iso(x + w, y + d, z0 + h), iso(x, y + d, z0 + h)], shade(col, -0.30));
+    poly(c, [iso(x + w, y, z0), iso(x + w, y + d, z0), iso(x + w, y + d, z0 + h), iso(x + w, y, z0 + h)], shade(col, -0.10));
+    poly(c, [iso(x, y, z0 + h), iso(x + w, y, z0 + h), iso(x + w, y + d, z0 + h), iso(x, y + d, z0 + h)], shade(col, 0.20));
+  }
+
+  // window grid on one face; side = 'x' (right face) or 'y' (left face)
+  function windows(c, b, side, x0, y0, len, z0, zTop, seedKey) {
+    var r = rnd(b.id + side + seedKey);
+    var cols = Math.max(1, Math.round(len / 0.62));
+    var floors = Math.max(2, Math.floor((zTop - z0) / 26));
+    var fh = (zTop - z0) / floors;
+    var ww = 0.30, wh = Math.min(15, fh * 0.52);
+    for (var f = 0; f < floors; f++) {
+      var z = z0 + f * fh + fh * 0.30;
+      for (var i = 0; i < cols; i++) {
+        var u = (i + 0.5) * (len / cols) - ww / 2;
+        if (r() < 0.22) continue;
+        var lit = r() < 0.55;
+        var q;
+        if (side === 'x') q = [iso(x0, y0 + u, z), iso(x0, y0 + u + ww, z), iso(x0, y0 + u + ww, z + wh), iso(x0, y0 + u, z + wh)];
+        else q = [iso(x0 + u, y0, z), iso(x0 + u + ww, y0, z), iso(x0 + u + ww, y0, z + wh), iso(x0 + u, y0, z + wh)];
+        if (lit) {
+          poly(c, q, 'rgba(255,203,122,.16)');
+          var q2 = q.map(function (pt, k) { return [pt[0] + (pt[0] - (q[0][0] + q[2][0]) / 2) * 0.12, pt[1] + (pt[1] - (q[0][1] + q[2][1]) / 2) * 0.12]; });
+          poly(c, q2, 'rgba(255,206,132,.22)');
+          poly(c, q, '#ffcf8a');
+        } else {
+          poly(c, q, side === 'x' ? '#22212e' : '#1b1a26');
+        }
+      }
+    }
+  }
+
+  function roofProp(c, b, accent) {
+    var cx = b.x + b.w / 2, cy = b.y + b.d / 2, z = b.h;
+    if (b.roof === 'tank') {
+      var tx = b.x + b.w * 0.66, ty = b.y + b.d * 0.34;
+      isoBox(c, tx - 0.22, ty - 0.22, 0.44, 0.44, z, 12, '#3a3747');
+      c.beginPath(); c.ellipse(iso(tx, ty, z + 26)[0], iso(tx, ty, z + 26)[1], 0.30 * TW / 2, 0.30 * TH / 2, 0, 0, 7);
+      c.fillStyle = '#4b4759'; c.fill();
+    } else if (b.roof === 'ac') {
+      isoBox(c, b.x + 0.5, b.y + 0.5, 0.55, 0.45, z, 8, '#33313f');
+      isoBox(c, b.x + b.w - 1.1, b.y + b.d - 0.85, 0.45, 0.45, z, 6, '#33313f');
+    } else if (b.roof === 'antenna') {
+      var m = iso(cx, cy, z);
+      c.strokeStyle = '#5b5670'; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(m[0], m[1]); c.lineTo(m[0], m[1] - 30 * cam.scale / cam.scale); c.stroke();
+      c.beginPath(); c.arc(m[0], m[1] - 30, 1.8, 0, 7); c.fillStyle = '#ef6b6b'; c.fill();
+    } else if (b.roof === 'dish') {
+      var d = iso(cx + 0.4, cy - 0.4, z + 6);
+      c.beginPath(); c.ellipse(d[0], d[1], 0.42 * TW / 2, 0.34 * TH / 2, -0.5, 0, 7);
+      c.fillStyle = '#3c3949'; c.fill(); c.strokeStyle = '#565167'; c.lineWidth = 1; c.stroke();
+    } else if (b.roof === 'garden') {
+      poly(c, [iso(b.x + 0.3, b.y + 0.3, z + 1), iso(b.x + b.w - 0.3, b.y + 0.3, z + 1), iso(b.x + b.w - 0.3, b.y + b.d - 0.3, z + 1), iso(b.x + 0.3, b.y + b.d - 0.3, z + 1)], '#25382c');
+      var r = rnd(b.id + 'g');
+      for (var i = 0; i < 4; i++) {
+        var px = b.x + 0.55 + r() * (b.w - 1.1), py = b.y + 0.55 + r() * (b.d - 1.1);
+        var s0 = iso(px, py, z + 2);
+        c.beginPath(); c.arc(s0[0], s0[1] - 4, 4.4, 0, 7); c.fillStyle = '#2f4a37'; c.fill();
+      }
+    } else if (b.roof === 'vents') {
+      for (var v = 0; v < 3; v++) isoBox(c, b.x + 0.45 + v * 0.75, b.y + b.d * 0.5, 0.3, 0.3, z, 7, '#35323f');
+    }
+    // parapet
+    poly(c, [iso(b.x, b.y, z + 2.5), iso(b.x + b.w, b.y, z + 2.5), iso(b.x + b.w, b.y + b.d, z + 2.5), iso(b.x, b.y + b.d, z + 2.5)],
+      'rgba(0,0,0,0)', rgba(accent, 0.30), 1.2);
+  }
+
+  function drawBuilding(c, b) {
+    var accent = ACCENT[b.id] || '#f5d12c';
+    var body = b.body || '#2b2937';
+    // plinth
+    isoBox(c, b.x - 0.10, b.y - 0.10, b.w + 0.20, b.d + 0.20, -2, 6, '#232130');
+    // body
+    isoBox(c, b.x, b.y, b.w, b.d, 4, b.h - 4, body);
+    // ground floor band (darker, with entrance)
+    isoBox(c, b.x, b.y, b.w, b.d, 4, 16, '#201e2b');
+    // entrance on the +x face
+    var ey = b.y + b.d * 0.5;
+    poly(c, [iso(b.x + b.w + 0.001, ey - 0.26, 4), iso(b.x + b.w + 0.001, ey + 0.26, 4), iso(b.x + b.w + 0.001, ey + 0.26, 20), iso(b.x + b.w + 0.001, ey - 0.26, 20)], '#f7d9a0');
+    // windows
+    windows(c, b, 'x', b.x + b.w, b.y + 0.14, b.d - 0.28, 22, b.h - 14, 'w');
+    windows(c, b, 'y', b.x + 0.14, b.y + b.d, b.w - 0.28, 22, b.h - 14, 'v');
+    // sign band near the top of the right face
+    poly(c, [iso(b.x + b.w + 0.001, b.y + 0.3, b.h - 11), iso(b.x + b.w + 0.001, b.y + b.d - 0.3, b.h - 11),
+             iso(b.x + b.w + 0.001, b.y + b.d - 0.3, b.h - 4), iso(b.x + b.w + 0.001, b.y + 0.3, b.h - 4)], rgba(accent, 0.85));
+    roofProp(c, b, accent);
+  }
+
+  function placeBuilding(b) {
+    var o = plotOrigin(b.plot[0], b.plot[1]);
+    b.x = o[0] + (b.ox || 0.3); b.y = o[1] + (b.oy || 0.3);
+    return b;
+  }
+  BUILDINGS.forEach(placeBuilding);
+
+  function buildingSprite(b) {
+    var key = b.id + '|' + cam.scale.toFixed(4) + '|' + dpr;
+    if (b._k === key) return b._s;
+    var pts = [iso(b.x - 0.2, b.y - 0.2, b.h + 34), iso(b.x + b.w + 0.2, b.y - 0.2, b.h + 34),
+               iso(b.x + b.w + 0.2, b.y + b.d + 0.2, b.h + 34), iso(b.x - 0.2, b.y + b.d + 0.2, b.h + 34),
+               iso(b.x - 0.2, b.y - 0.2, -4), iso(b.x + b.w + 0.2, b.y + b.d + 0.2, -4)];
+    var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+    pts.forEach(function (p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); });
+    var s = cam.scale * dpr, pad = 2;
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil((maxX - minX) * s) + pad * 2);
+    cv.height = Math.max(1, Math.ceil((maxY - minY) * s) + pad * 2);
+    var c2 = cv.getContext('2d');
+    c2.setTransform(s, 0, 0, s, -minX * s + pad, -minY * s + pad);
+    drawBuilding(c2, b);
+    b._s = cv; b._k = key; b._bx = minX; b._by = minY; b._pad = pad;
+    return cv;
+  }
+
   // ------------------------------------------------------------------- frame
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = PAL.void;
+    var g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    g.addColorStop(0, PAL.skyTop); g.addColorStop(1, PAL.skyBottom);
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ensureGround();
     ctx.drawImage(groundCache, 0, 0);
+
+    // entities, painted back to front
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var ents = BUILDINGS.map(function (b) {
+      return { d: (b.x + b.w) + (b.y + b.d), b: b };
+    }).sort(function (p, q) { return p.d - q.d; });
+    for (var i = 0; i < ents.length; i++) {
+      var b = ents[i].b, sp = buildingSprite(b);
+      ctx.drawImage(sp, (b._bx * cam.scale + cam.ox) - b._pad / dpr, (b._by * cam.scale + cam.oy) - b._pad / dpr, sp.width / dpr, sp.height / dpr);
+    }
   }
 
   function loop() { render(); requestAnimationFrame(loop); }

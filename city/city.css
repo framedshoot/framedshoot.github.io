@@ -52,6 +52,8 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);
 #stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
 #city{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #city.dragging{cursor:grabbing}
+#stage::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(60% 42% at 50% 56%,rgba(245,209,44,.055),rgba(245,209,44,0) 70%)}
 .banner{
   position:absolute;left:50%;top:10px;transform:translateX(-50%);
   max-width:calc(100% - 28px);padding:8px 12px;border-radius:10px;
@@ -81,6 +83,7 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);
 .pill[data-k=blocked] i{background:var(--red);box-shadow:0 0 8px rgba(239,107,107,.55)}
 
 /* ---------- sheet ---------- */
+#sheet[hidden]{display:none}
 #sheet{
   position:absolute;left:0;right:0;bottom:0;z-index:8;
   max-height:62%;display:flex;flex-direction:column;
