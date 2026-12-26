@@ -407,7 +407,9 @@
     var w = Math.max(1, r.width), h = Math.max(1, r.height);
     fitW = w; fitH = h; stageW = w; stageH = h; lastKey = '';
     if (!fitPts.length) buildFitBox();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // a phone pays for every one of these pixels; 1.5 is invisible and much cheaper
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
     renderer.setSize(w, h, false);
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     camera.aspect = w / h;
@@ -766,6 +768,11 @@
     clear: function () { while (placed.children.length) placed.remove(placed.children[0]); }
   };
 
+  window.__perf = function () {
+    return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
+      fps: Q.fps, level: Q.level, shadows: renderer.shadowMap.enabled,
+      ratio: renderer.getPixelRatio(), props: (placed.children[0] || { children: [] }).children.length };
+  };
   window.__limits = function () {
     return { min: MIN_D, max: maxDistance(), fit: fitDistance(), dist: dist, w: fitW, h: fitH };
   };
@@ -789,6 +796,43 @@
   };
   window.__probe = function () { return { d: dist, fit: fitDistance(), f: footprint(dist), w: fitW, h: fitH, target: target.toArray() }; };
 
-  function loop() { applyCamera(); renderer.render(scene, camera); layoutLabels(); requestAnimationFrame(loop); }
+  // ------------------------------------------------------------ auto quality
+  // Nobody gets a settings menu. If the phone cannot hold 30 a second the page
+  // gives things up in this order and only this order: shadows, then half the
+  // props, then pixel ratio. Buildings and labels are never touched.
+  var Q = { level: 0, frames: 0, t0: 0, fps: 0, warm: 0, auto: location.search.indexOf('nofix') < 0 };
+  function applyQuality(l) {
+    if (l >= 1 && renderer.shadowMap.enabled) {
+      renderer.shadowMap.enabled = false;
+      scene.traverse(function (o) {
+        if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.needsUpdate = true; }); }
+      });
+    }
+    if (l >= 2 && placed.children[0]) {
+      var grp = placed.children[0];
+      for (var i = 1; i < grp.children.length; i += 2) grp.children[i].visible = false;
+    }
+    if (l >= 3) { renderer.setPixelRatio(1); renderer.setSize(stageW, stageH, false); }
+  }
+  function sampleQuality(now) {
+    if (!Q.auto) return;
+    if (!Q.t0) { Q.t0 = now; Q.frames = 0; return; }
+    Q.frames++;
+    var dt = now - Q.t0;
+    if (dt < 2200) return;
+    Q.fps = Math.round(Q.frames * 1000 / dt);
+    Q.t0 = now; Q.frames = 0;
+    // the first two windows include shader compile and the first paint; ignore them
+    if (Q.warm < 2) { Q.warm++; return; }
+    if (Q.fps < 30 && Q.level < 3) { Q.level++; applyQuality(Q.level); }
+  }
+
+  function loop(now) {
+    applyCamera();
+    renderer.render(scene, camera);
+    layoutLabels();
+    sampleQuality(now || performance.now());
+    requestAnimationFrame(loop);
+  }
   loop();
 })();
