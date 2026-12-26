@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T14:33:44+05:45",
- "generated_at_utc": "2026-12-26T08:48:44+00:00",
+ "generated_at": "2026-12-26T15:05:36+05:45",
+ "generated_at_utc": "2026-12-26T09:20:36+00:00",
  "totals": {
-  "workers": 26,
-  "working": 21,
+  "workers": 25,
+  "working": 20,
   "waiting": 1,
   "idle": 4,
   "blocked": 0
@@ -34,8 +34,8 @@
    "id": "production",
    "name": "Production",
    "purpose": "Makes the films",
-   "workers": 6,
-   "working": 6,
+   "workers": 5,
+   "working": 5,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -165,7 +165,7 @@
    "role": "Look test",
    "company": "production",
    "state": "working",
-   "wakes": 1,
+   "wakes": 0,
    "expires": null
   },
   {
@@ -189,16 +189,8 @@
    "role": "3D reel desk",
    "company": "production",
    "state": "working",
-   "wakes": 1,
-   "expires": null
-  },
-  {
-   "id": "we5acf7",
-   "role": "3D starter kit",
-   "company": "production",
-   "state": "working",
    "wakes": 0,
-   "expires": "2026-12-27T07:42:35Z"
+   "expires": null
   },
   {
    "id": "w7cdfee",
@@ -265,20 +257,20 @@
    "expires": null
   },
   {
-   "id": "w328b1f",
-   "role": "Dashboard security",
-   "company": "infra",
-   "state": "working",
-   "wakes": 1,
-   "expires": "2026-12-27T07:40:10Z"
-  },
-  {
    "id": "w674f57",
    "role": "Render speed",
    "company": "infra",
    "state": "working",
    "wakes": 0,
    "expires": "2026-12-27T07:42:47Z"
+  },
+  {
+   "id": "wde38bf",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T09:05:09Z"
   },
   {
    "id": "we222d3",
