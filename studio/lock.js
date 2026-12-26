@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var PAYLOAD_URL = '/app.bin';
+  var PAYLOAD_URL = 'app.bin';
   var ITERATIONS = 310000;
   var PIN_KEY = 'framed_studio_v2_pin';
 
@@ -83,8 +83,8 @@
     window.__framedRole = role;
 
     try {
-      await loadScript('/v/chart.js');
-      await loadScript('/v/lucide.js');
+      await loadScript('vendor/chart.js');
+      await loadScript('vendor/lucide.js');
     } catch (e) {
       // charts and icons are cosmetic; the console still works without them
     }
