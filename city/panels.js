@@ -455,7 +455,12 @@
         if (!j || !j.channels || !j.channels.length) throw new Error('empty');
         AN.data = j;
         paintAnalytics();
-        note.textContent = 'Updated ' + fmtShort(j.generated_at) + '.';
+        // the age of the numbers sits beside the numbers, in the header's own words:
+        // a figure gaining tens of views an hour is wrong within the hour, and a
+        // reader has to be able to see that without opening anything
+        AN.at = new Date(String(j.generated_at || '').replace(' ', 'T'));
+        paintAnNote();
+        if (!AN.timer) AN.timer = setInterval(paintAnNote, 15000);
       })
       .catch(function () {
         AN.data = null;
@@ -476,6 +481,13 @@
       if (SECTION === 'analytics' && AN.data) paintAnalytics();
     }, 180);
   });
+
+  function paintAnNote() {
+    var note = document.getElementById('anNote');
+    if (!note || !AN.at) return;
+    var mins = Math.max(0, Math.floor((Date.now() - AN.at.getTime()) / 60000));
+    note.textContent = 'Updated ' + fmtClock(AN.at) + ', ' + agoText(mins) + '.';
+  }
 
   // the same 12-hour style and the same age wording as the header, so the table
   // does not invent its own way of saying when the numbers were read
