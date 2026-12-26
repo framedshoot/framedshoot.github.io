@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171a2b">
+<title>Inside — Operations City</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23262a44'/%3E%3Crect x='7' y='12' width='18' height='10' fill='%23a8683a'/%3E%3Crect x='12' y='6' width='8' height='6' fill='%232f7d6a'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #14172a; color: #f4ecd8;
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-bottom: 1px solid rgba(244,236,216,.12); }
+  header h1 { font-size: 13px; margin: 0; letter-spacing: .08em; text-transform: uppercase; }
+  header .sub { color: #a9a08a; font-size: 11.5px; }
+  .tabs { margin-left: auto; display: flex; gap: 6px; }
+  .tab { border: 1px solid rgba(244,236,216,.25); background: transparent; color: #f4ecd8;
+    padding: 5px 10px; border-radius: 999px; font: inherit; font-size: 11.5px; cursor: pointer; }
+  .tab.is-on { background: #f4ecd8; color: #1a1c2e; border-color: #f4ecd8; }
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #iso { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; background: #0f1220; }
+  #fp { position: absolute; inset: 0; display: none; }
+  #fp.is-on { display: block; }
+  #fp canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; right: 10px; top: 10px; width: 178px; padding: 8px 10px;
+    background: rgba(12,14,24,.82); border: 1px solid rgba(244,236,216,.16); border-radius: 8px;
+    font-size: 11px; }
+  .hud h2 { margin: 0 0 6px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #a9a08a; }
+  .hud .row { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; }
+  .hud .row i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+  .hud .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud .row .st { color: #a9a08a; font-size: 10px; }
+  .hud .st-working { background: #4f8a52; } .hud .st-waiting { background: #d99a1f; }
+  .hud .st-idle { background: #9a8264; } .hud .st-blocked { background: #c0392b; }
+  #hint { position: absolute; left: 10px; bottom: 10px; color: #a9a08a; font-size: 11px;
+    background: rgba(12,14,24,.7); padding: 4px 8px; border-radius: 6px; }
+  .note { position: absolute; left: 10px; top: 10px; color: #a9a08a; font-size: 11px; max-width: 46ch; }
+</style>
+<style>html.gated body > :not(#cityGate){visibility:hidden}</style>
+<script src="gate.js?v=1"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1 id="roomName">Inside</h1>
+      <div class="sub" id="roomSub">reading the room…</div>
+    </div>
+    <div class="tabs">
+      <button class="tab is-on" id="tabIso" type="button">Isometric</button>
+      <button class="tab" id="tabFp" type="button">First person</button>
+    </div>
+  </header>
+  <div id="stage">
+    <div id="iso"></div>
+    <div id="fp"></div>
+    <div id="hint" hidden>Drag to look · W A S D or arrows to walk</div>
+  </div>
+</div>
+<script src="room-data.js"></script>
+<script src="room-2d.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="room-3d.js"></script>
+<script>
+(function () {
+  var iso = document.getElementById('iso');
+  var fp = document.getElementById('fp');
+  var hint = document.getElementById('hint');
+  var tabIso = document.getElementById('tabIso'), tabFp = document.getElementById('tabFp');
+  var room = null;
+
+  function show(which) {
+    var isIso = which === 'iso';
+    iso.style.display = isIso ? 'grid' : 'none';
+    fp.classList.toggle('is-on', !isIso);
+    tabIso.classList.toggle('is-on', isIso);
+    tabFp.classList.toggle('is-on', !isIso);
+    hint.hidden = isIso;
+    if (!isIso && window.ROOM_3D && room) window.ROOM_3D.start(room, fp);
+    if (isIso && window.ROOM_3D) window.ROOM_3D.stop();
+  }
+  tabIso.addEventListener('click', function () { show('iso'); });
+  tabFp.addEventListener('click', function () { show('fp'); });
+
+  fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (st) {
+      var id = (location.search.match(/room=([a-z]+)/) || [])[1] || 'production';
+      room = window.ROOM_DATA.build(st, id);
+      document.getElementById('roomName').textContent = room.company.name;
+      document.getElementById('roomSub').textContent =
+        room.people.length + ' at their desks · ' + Math.round(room.w) + ' m by ' + Math.round(room.d) + ' m floor';
+      iso.appendChild(window.ROOM_2D.draw(room));
+    })
+    .catch(function () {
+      document.getElementById('roomSub').textContent = 'no reading — the room cannot be drawn without live state';
+    });
+})();
+</script>
+</body>
+</html>
