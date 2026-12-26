@@ -212,30 +212,34 @@
       var w = l.w, h = l.h;
       l.box = { x: x - w / 2, y: y - h / 2, w: w, h: h, cx: x, cy: y };
       l.box.depth = v.z;
+      l.size = 1 - v.z;                    // nearer to the camera reads bigger
       placed.push(l);
     });
-    placed.sort(function (a, b) { return a.box.depth - b.box.depth; });   // nearest wins
+    // biggest on screen first, so a far view keeps the labels that carry and
+    // drops the ones that would have to be dragged away from their building
+    placed.sort(function (a, b) { return (b.size || 0) - (a.size || 0) || a.box.depth - b.box.depth; });
     var taken = [];
     placed.forEach(function (l) {
-      var b = l.box, guard = 0;
-      while (guard++ < 40) {
-        var hit = null;
-        for (var i = 0; i < taken.length; i++) {
-          var t = taken[i];
-          if (b.x < t.x + t.w + pad && b.x + b.w + pad > t.x &&
-              b.y < t.y + t.h + pad && b.y + b.h + pad > t.y) { hit = t; break; }
-        }
-        if (!hit) break;
-        b.y = hit.y + hit.h + pad;          // slide down past the label it hit
+      var b = l.box;
+      // no sliding: a label sits on its own building or it is not shown. Sliding
+      // is what turned a far view into a stack of tags over the middle of the block.
+
+      if (b.y < top) b.y = top;             // clamp before testing, or the test lies
+      // a label that still has nowhere to sit is dropped rather than stacked
+      var stillHit = false;
+      for (var j = 0; j < taken.length; j++) {
+        var t2 = taken[j];
+        if (b.x < t2.x + t2.w + pad && b.x + b.w + pad > t2.x &&
+            b.y < t2.y + t2.h + pad && b.y + b.h + pad > t2.y) { stillHit = true; break; }
       }
-      // never show half a label: if it would cross an edge of the stage, drop it
+      if (stillHit) { l.el.style.visibility = 'hidden'; return; }
       if (b.x < 2 || b.x + b.w > r.width - 2 || b.y + b.h > r.height - 2) {
         l.el.style.visibility = 'hidden';
         return;
       }
       taken.push(b);
       l.el.style.visibility = 'visible';
-      l.el.style.transform = 'translate(' + Math.round(b.x) + 'px,' + Math.round(Math.max(top, b.y)) + 'px)';
+      l.el.style.transform = 'translate(' + Math.round(b.x) + 'px,' + Math.round(b.y) + 'px)';
     });
   }
 
