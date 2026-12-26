@@ -995,7 +995,11 @@
         markBottleneck(st);
         var d = new Date(st.generated_at);
         var clock = document.getElementById('hudClock');
-        if (clock) clock.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        if (clock) {
+          var hh = d.getHours(), ap2 = hh < 12 ? 'am' : 'pm';
+          hh = hh % 12; if (hh === 0) hh = 12;
+          clock.textContent = hh + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap2;
+        }
         var age = document.getElementById('hudAge');
         if (age) {
           var mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));

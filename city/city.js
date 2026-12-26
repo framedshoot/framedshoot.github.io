@@ -1004,8 +1004,10 @@
   var state = null, stateAge = 0;
 
   function fmtClock(d) {
-    var h = d.getHours(), m = d.getMinutes();
-    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    // 12-hour with am and pm, everywhere a time appears
+    var h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'am' : 'pm';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
   }
 
   function agoText(min) {
