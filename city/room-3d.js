@@ -394,7 +394,15 @@
       return '<div class="row"><i class="st-' + p.state + '"></i><span class="nm">' + p.role +
         '</span><span class="st">' + p.state + '</span></div>';
     }).join('');
-    hud.innerHTML = '<h2>' + room.people.length + ' at work</h2>' + rows;
+    hud.innerHTML = '<button class="hudToggle" type="button"><h2>' + room.people.length +
+      ' at work</h2><span>' + (document.documentElement.clientWidth < 520 ? '+' : '\u2013') + '</span></button>' +
+      '<div class="hudRows">' + rows + '</div>';
+    if (document.documentElement.clientWidth < 520) hud.classList.add('is-folded');
+    var t = hud.querySelector('.hudToggle');
+    t.addEventListener('click', function () {
+      hud.classList.toggle('is-folded');
+      t.querySelector('span').textContent = hud.classList.contains('is-folded') ? '+' : '\u2013';
+    });
     return hud;
   }
 
@@ -412,9 +420,13 @@
     if (!scene || scene.userData.room !== room) {
       build(room);
       scene.userData.room = room;
-      yaw = 0; pitch = -0.02;
-      camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
-      camera.position.set(room.w / 2, eye, room.d - 1.15);
+      // a tall phone screen would otherwise frame the board and the wall and cut
+      // the desks off the bottom, so portrait gets a narrower lens and a small
+      // downward tilt that puts a desk and the person at it in the middle
+      var portrait = (host.clientHeight || 1) > (host.clientWidth || 1) * 1.15;
+      yaw = 0; pitch = portrait ? -0.19 : -0.02;
+      camera = new THREE.PerspectiveCamera(portrait ? 57 : 70, 1, 0.05, 60);
+      camera.position.set(room.w / 2, eye, room.d - (portrait ? 0.85 : 1.15));
     }
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
