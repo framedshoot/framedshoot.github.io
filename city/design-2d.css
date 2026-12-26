@@ -1,0 +1,177 @@
+/* ============================================================ design-2d ===
+   The design layer for 2d.html, the page his phone actually gets. It is a
+   separate file on purpose: index.html carries tokens.css (74 KB, mostly the
+   two embedded faces) and design.css (40 KB). None of that belongs on a page
+   that exists because the phone is on KB/s. This file carries only the
+   patterns this markup uses, at the sizes it needs, and no font files at all -
+   the system stack at the right scale reads as designed and costs nothing.
+   Load it after city.css. It overrides, it never depends. */
+
+:root{
+  --paper:#f6efe1; --surface:#fffdf8; --ink:#221a11; --ink-2:#3a2a18;
+  --muted:#6d5a41; --dim:#9a8264;
+  --hair:rgba(58,38,18,.13); --hair-2:rgba(58,38,18,.26);
+  --accent:#e8b21e; --accent-ink:#7f5305; --accent-soft:rgba(232,178,30,.14);
+  --green:#4f8a52; --amber:#d99a1f; --red:#c0392b;
+  --rail-w:56px; --band-h:56px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:22px; --s6:28px;
+  --r1:6px; --r2:9px; --r3:12px; --r4:16px;
+  --font-text:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  --font-display:var(--font-text);
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --ease:cubic-bezier(.2,.7,.2,1); --dur-1:140ms;
+}
+@keyframes d2-breathe{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes d2-fade{from{opacity:0}to{opacity:1}}
+
+html,body{background:var(--paper);color:var(--ink);font-family:var(--font-text);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#app{background:var(--paper)}
+
+/* --------------------------------------------------------------- rail --- */
+#rail{
+  flex:0 0 var(--rail-w);width:var(--rail-w);
+  padding:calc(var(--s3) + var(--safe-t)) 6px calc(var(--s3) + var(--safe-b));
+  gap:2px;
+  background:linear-gradient(180deg,#fbf6ea 0%,#f4ebdb 100%);
+  border-right:1px solid var(--hair);
+  overflow-y:auto;overflow-x:hidden;
+}
+/* the mark, drawn from CSS so the page carries no image request */
+#rail::before{
+  content:'';flex:0 0 auto;width:30px;height:30px;margin:0 auto var(--s3);
+  border-radius:var(--r2);background:#0e0e11 no-repeat center/17px 17px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5b93c' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3.2l7.4 4.3v8.9L12 20.8 4.6 16.4V7.5z'/><path d='M4.6 7.5L12 11.9l7.4-4.4M12 11.9V20.8'/></svg>");
+  box-shadow:0 1px 2px rgba(58,38,18,.18),inset 0 0 0 1px rgba(245,185,60,.20);
+}
+.rail-btn{
+  min-height:48px;padding:var(--s1) 2px;gap:3px;
+  border:0;border-radius:var(--r2);background:transparent;color:var(--muted);
+  font-family:var(--font-display);font-size:7.5px;font-weight:600;
+  letter-spacing:.02em;text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
+  -webkit-tap-highlight-color:transparent;
+}
+.rail-btn svg{width:18px;height:18px;stroke-width:1.6}
+.rail-btn:active{background:rgba(58,38,18,.07)}
+.rail-btn.is-on{
+  background:var(--surface);color:var(--ink);
+  box-shadow:0 1px 2px rgba(58,38,18,.10),inset 0 0 0 1px var(--hair);
+  position:relative;
+}
+.rail-btn.is-on svg{stroke:var(--accent-ink)}
+.rail-btn.is-on::before{
+  content:'';position:absolute;left:-6px;top:50%;transform:translateY(-50%);
+  width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--accent);
+}
+
+/* ---------------------------------------------------------------- hud --- */
+#hud{
+  height:var(--band-h);
+  padding:calc(var(--s2) + var(--safe-t)) var(--s3) 0;
+  align-items:flex-start;
+  background:linear-gradient(180deg,rgba(250,243,231,.97) 0%,rgba(250,243,231,.80) 62%,rgba(250,243,231,0) 100%);
+}
+.wordmark{gap:6px}
+.dot{width:6px;height:6px;animation:d2-breathe 2.6s var(--ease) infinite}
+#hud .title{font-family:var(--font-display);font-size:10.5px;font-weight:600;
+  letter-spacing:.15em;color:var(--ink);text-transform:uppercase}
+#hud .sub{margin-top:1px;font-size:10.5px;color:var(--muted);letter-spacing:0}
+#hud .clock{font-family:var(--font-display);font-size:13.5px;font-weight:600;
+  letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+#hud .age{font-size:9.5px;letter-spacing:.04em;color:var(--dim)}
+
+/* ------------------------------------------------------------- counts --- */
+/* The same hierarchy as the desk: the working count is the hero, the other
+   three sit beside it as a quieter row. No cards - the numbers are the object. */
+#counts{
+  position:absolute;left:0;right:0;top:calc(var(--band-h) + var(--safe-t));
+  width:auto;z-index:6;
+  display:grid;grid-template-columns:repeat(4,1fr);align-items:end;
+  gap:0;padding:var(--s1) var(--s3) var(--s3);
+  background:linear-gradient(180deg,rgba(250,243,231,.92) 0%,rgba(250,243,231,.70) 70%,rgba(250,243,231,0) 100%);
+}
+.pill{
+  display:flex;flex-direction:column;align-items:flex-start;gap:0;
+  padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+}
+.pill + .pill{padding-left:var(--s2);border-left:1px solid var(--hair)}
+.pill i{width:5px;height:5px;margin:0 0 3px}
+.pill b{font-family:var(--font-display);font-weight:600;line-height:1;
+  font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.02em}
+.pill span{font-size:7.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);font-weight:600}
+.pill:first-child b{font-size:27px;line-height:.86}
+.pill:first-child span{margin-top:3px}
+.pill:first-child i{width:5px;height:5px;margin-bottom:3px}
+.pill:not(:first-child) b{font-size:14px}
+.pill:not(:first-child) i{margin-bottom:2px}
+
+/* -------------------------------------------------------------- stage --- */
+#stage::before{
+  background:radial-gradient(64% 46% at 50% 58%,rgba(255,206,122,.055),rgba(255,206,122,0) 74%);
+}
+
+/* ------------------------------------------------------------- panels --- */
+#p-work,#p-money{
+  padding:calc(var(--band-h) + 56px + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
+  background:var(--paper);
+}
+.p-title{margin:0 0 var(--s1);font-family:var(--font-display);font-size:22px;
+  font-weight:600;line-height:1.15;letter-spacing:-.02em;color:var(--ink)}
+.p-note{margin:0 0 var(--s5);font-size:12.5px;line-height:1.45;color:var(--muted);max-width:56ch}
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r3);
+  padding:var(--s3) var(--s3);margin-bottom:var(--s2)}
+.card h3{margin:0 0 var(--s2);font-family:var(--font-display);font-size:12px;
+  font-weight:600;letter-spacing:.02em;color:var(--ink)}
+
+/* --------------------------------------------------------------- sheet --- */
+#sheet{
+  border-top:1px solid var(--hair-2);border-radius:18px 18px 0 0;
+  background:linear-gradient(180deg,rgba(255,253,247,.99),rgba(249,241,228,1));
+  padding:6px var(--s4) calc(var(--s3) + var(--safe-b));
+  box-shadow:0 -14px 34px rgba(120,92,58,.18);
+}
+.sheet-kicker{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#sheetName{margin:2px 0 2px;font-family:var(--font-display);font-size:17px;
+  font-weight:600;letter-spacing:-.01em}
+#sheetPurpose{margin:0;font-size:11.5px;color:var(--muted);line-height:1.35}
+
+/* wide windows: the same rules, at desk proportions (2d.html is the phone page,
+   but a tablet can land here) */
+@media (min-width:560px){
+  :root{--rail-w:178px;--band-h:64px}
+  .rail-btn{flex-direction:row;justify-content:flex-start;gap:10px;
+    min-height:40px;padding:0 var(--s3);font-size:12px;letter-spacing:0;text-transform:none}
+  #rail::before{width:32px;height:32px;margin:0 0 var(--s4) var(--s2)}
+  #counts{left:0;right:0;width:auto;top:calc(var(--band-h) + var(--safe-t));
+    padding:var(--s2) var(--s5) var(--s4);gap:var(--s6)}
+  .pill:first-child b{font-size:40px}
+  .pill:not(:first-child){padding-left:var(--s6)}
+  .pill:not(:first-child) b{font-size:20px}
+  #p-work,#p-money{padding:calc(var(--band-h) + 70px) var(--s6) var(--s6)}
+}
+
+/* ------------------------------------------------- the hands-short table ---
+   Six columns in 304px: five fixed 34px number columns left the company name
+   one letter wide ("H", "C", "A"). On the phone the numbers tighten and the
+   name keeps the room, and the header row comes down with them. */
+@media (max-width:520px){
+  .drow{
+    display:grid;grid-template-columns:8px minmax(0,1fr) repeat(5,24px);
+    gap:6px;align-items:center;padding:7px 0;
+  }
+  .drow .nm{font-size:12px}
+  .drow .n{width:auto;text-align:right;font-size:11px}
+  .drow.dhead .nm,.drow.dhead .n{font-size:7px;letter-spacing:0}
+  .drow .st{font-size:9px}
+  .card .why{font-size:10px}
+}
+
+/* The header's first cell has 304px minus five number columns to live in, so
+   "COMPANY" came out as "C..." - a letter and an ellipsis is not a word. On the
+   phone the cell stays empty and the column explains itself. */
+@media (max-width:520px){
+  .drow.dhead .nm{visibility:hidden}
+}
