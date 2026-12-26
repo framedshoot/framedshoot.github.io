@@ -108,6 +108,64 @@
     return t || 'Untitled';
   }
 
+  // Likes and comments per hundred views, so a film with 10 views and one with
+  // 1.2K can be compared honestly. No views means no rate at all - never Infinity,
+  // never NaN, never a zero that pretends the film was measured.
+  function anEngagement(v) {
+    var n = anNum(v.views_n), likes = anNum(v.likes), comments = anNum(v.comments);
+    if (n == null || n <= 0) return 'no views to rate';
+    if (likes == null && comments == null) return 'engagement unavailable';
+    var hits = (likes || 0) + (comments || 0);
+    return (Math.round((hits / n) * 1000) / 10).toFixed(1) + ' per 100 views';
+  }
+
+  // Both channels side by side, whichever chip is selected: which one carries the
+  // views. Shares are whole percentages that add up to 100, so two rows can never
+  // read 4% and 95%.
+  function anChannelSplit() {
+    var chs = (AN.data && AN.data.channels) || [];
+    if (!chs.length) return '';
+    var rows = chs.map(function (ch, i) {
+      var vids = ch.videos || [], n = 0, any = false, exact = true;
+      vids.forEach(function (v) {
+        var x = anNum(v.views_n);
+        if (x == null) { exact = false; return; }
+        n += x; any = true;
+        if (!anExact(v.views)) exact = false;
+      });
+      return { name: ch.name || ('Channel ' + (i + 1)), n: any ? n : null, exact: exact,
+        films: vids.length, colour: CH_COL[i % CH_COL.length] };
+    });
+    var total = 0;
+    rows.forEach(function (r) { if (r.n) total += r.n; });
+    var shares = rows.map(function (r) { return (total > 0 && r.n != null) ? (r.n / total) * 100 : null; });
+    var pct = shares.map(function (x) { return x == null ? null : Math.round(x); });
+    var sum = 0;
+    pct.forEach(function (x) { if (x != null) sum += x; });
+    if (pct.length && sum !== 100) {
+      var bi = -1, big = -1;
+      pct.forEach(function (x, i) { if (x != null && x > big) { big = x; bi = i; } });
+      if (bi >= 0) pct[bi] += 100 - sum;
+    }
+    var html = '';
+    rows.forEach(function (r, i) {
+      var sh = shares[i];
+      var w = (sh == null) ? 0 : Math.max(1.5, sh);
+      html += '<div class="an-film">' +
+        '<div class="an-bar">' +
+          '<span class="an-bar-t">' + esc(r.name) + '</span>' +
+          '<span class="an-track">' +
+            (sh == null ? '' : '<span class="an-fill" style="width:' + w.toFixed(1) + '%;background:' + r.colour + '"></span>') +
+          '</span>' +
+          '<span class="an-v">' + (r.n == null ? 'unavailable' : anValue(r.n, r.exact)) +
+            (pct[i] == null ? '' : ' · ' + pct[i] + '%') + '</span>' +
+        '</div>' +
+        '<div class="an-film-m">' + r.films + (r.films === 1 ? ' film' : ' films') + '</div></div>';
+    });
+    return '<div class="card"><h3>Channels</h3><p class="an-h">Views, and share of the whole</p>' + html +
+      '<p class="why">Both channels, whichever chip is selected above.</p></div>';
+  }
+
   function anDayLabel(d) {
     var m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!m) return String(d);
@@ -144,6 +202,7 @@
           (v.published ? esc(anDayLabel(v.published)) + ' · ' : '') +
           'likes ' + (v.likes == null ? 'unavailable' : esc(String(v.likes))) +
           ' · comments ' + (v.comments == null ? 'unavailable' : esc(String(v.comments))) +
+          ' · ' + esc(anEngagement(v)) +
         '</div></div>';
     });
     return out;
@@ -286,8 +345,11 @@
       var zero = el('text', { x: 1, y: H - BOT - 5, class: 'an-zero' });
       zero.textContent = '0';
       svg.appendChild(zero);
+      // the top of the axis carries the same honesty as the headline: when the feed
+      // has a rounded count in it, the last point is not an exact figure
       var topLab = el('text', { x: 1, y: TOP + 9, class: 'an-zero' });
-      topLab.textContent = anValue(max, true);
+      var lastPt = series[series.length - 1];
+      topLab.textContent = anValue(max, lastPt ? lastPt.exact : true);
       svg.appendChild(topLab);
     }
 
@@ -364,6 +426,7 @@
       (dates.length ? ' · ' + esc(anDayLabel(dates[0])) + ' to ' + esc(anDayLabel(dates[dates.length - 1])) : '') +
       '</div><p class="why">No earlier period to compare with yet, so there is no change to show.</p></div>' +
       '<div class="an-plain"><p class="an-plabel">views to date</p><div class="an-plot" id="anPlot"></div></div>' +
+      anChannelSplit() +
       '<div class="card"><h3>Videos</h3><p class="an-h">Views per film</p><div class="an-films">' +
       anFilms(vids.slice().sort(function (a, b) {
         var ad = a.published ? String(a.published) : '', bd = b.published ? String(b.published) : '';
