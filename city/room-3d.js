@@ -14,8 +14,11 @@
     scene.background = new THREE.Color('#0e1120');
     scene.fog = new THREE.Fog(new THREE.Color('#0e1120'), 8, 26);
 
-    var hemi = new THREE.HemisphereLight(0xffffff, 0x2a2f4a, 0.72);
-    scene.add(hemi);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2f4a, 1.05));
+    scene.add(new THREE.AmbientLight(0xfff0d6, 0.28));
+    var warm = new THREE.PointLight(0xffe6b0, 0.5, 14);
+    warm.position.set(room.w * 0.25, 2.2, room.d * 0.5);
+    scene.add(warm);
 
     // floor: planks
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#8d5c2c'));
@@ -121,12 +124,23 @@
     // the hands, in the lower frame, the way the reference has them
     hands = new THREE.Group();
     [-1, 1].forEach(function (sgn) {
-      var arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.62), mat('#2c3040'));
-      arm.position.set(sgn * 0.28, -0.34, -0.52);
-      arm.rotation.x = -0.18;
-      var hand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.2), mat('#e8b48c'));
-      hand.position.set(sgn * 0.28, -0.31, -0.86);
-      hands.add(arm, hand);
+      var sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.145, 0.34), mat('#2c3040'));
+      sleeve.position.set(sgn * 0.31, -0.34, -0.30);
+      sleeve.rotation.x = -0.34; sleeve.rotation.z = sgn * 0.05;
+      var wrist = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, 0.10), mat('#d9a479'));
+      wrist.position.set(sgn * 0.305, -0.285, -0.50);
+      var hand = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.075, 0.21), mat('#e8b48c'));
+      hand.position.set(sgn * 0.30, -0.26, -0.60);
+      hand.rotation.x = -0.16;
+      var thumb = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, 0.10), mat('#e8b48c'));
+      thumb.position.set(sgn * 0.222, -0.252, -0.585);
+      hands.add(sleeve, wrist, hand, thumb);
+      for (var f = 0; f < 4; f++) {
+        var fin = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.045, 0.085), mat('#e8b48c'));
+        fin.position.set(sgn * (0.30 - 0.048 + f * 0.032), -0.252, -0.735 + Math.abs(f - 1.5) * 0.006);
+        fin.rotation.x = -0.26;
+        hands.add(fin);
+      }
     });
     scene.add(hands);
   }
@@ -170,7 +184,7 @@
       scene.userData.room = room;
       yaw = 0; pitch = -0.02;
       camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
-      camera.position.set(room.w / 2, eye, room.d - 1.2);
+      camera.position.set(room.w / 2, eye, room.d - 2.0);
     }
     host.innerHTML = '';
     host.appendChild(renderer.domElement);

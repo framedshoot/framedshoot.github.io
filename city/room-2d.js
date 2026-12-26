@@ -1,9 +1,15 @@
 // The isometric view of the same room. Pixel-art register: everything is drawn
 // at a low internal resolution and blown up without smoothing.
 (function () {
-  var PX = 3;                     // screen pixels per art pixel
-  var TILE = 16;                  // art pixels per metre-ish tile unit
+  var TILE = 24;                  // art pixels per metre-ish tile unit
 
+  var PX = 3;
+  function fitScale(w, h) {
+    var avail = Math.max(320, Math.min(window.innerWidth - 24, 1100));
+    var availH = Math.max(240, window.innerHeight - 120);
+    var s = Math.min(avail / w, availH / h, 4);
+    PX = Math.max(1, Math.floor(s * 2) / 2);
+  }
   function make(w, h) {
     var c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -51,6 +57,7 @@
     var ox = 0, oy = 0;
     var W = Math.ceil((room.w + room.d) * TILE) + 24;
     var H = Math.ceil((room.w + room.d) * TILE * 0.5) + 96;
+    fitScale(W, H);
     var c = make(W, H), g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
     ox = room.d * TILE + 12;
@@ -66,23 +73,32 @@
       }
     }
 
-    // back walls
-    var wallH = room.h * TILE * 0.72;
+    // back and left walls, drawn as the two planes of the cutaway
+    var wallH = room.h * TILE * 0.62;
     var w0 = iso(g, 0, 0, ox, oy), w1 = iso(g, room.w, 0, ox, oy), w2 = iso(g, 0, room.d, ox, oy);
     g.fillStyle = C.wall;
     g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w1.x, w1.y); g.lineTo(w1.x, w1.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath(); g.fill();
     g.fillStyle = C.wallTop;
     g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w2.x, w2.y); g.lineTo(w2.x, w2.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath(); g.fill();
+    // skirting line so the walls meet the floor
+    g.strokeStyle = C.skirting; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(w0.x, w0.y - 2); g.lineTo(w1.x, w1.y - 2); g.stroke();
+    g.beginPath(); g.moveTo(w0.x, w0.y - 2); g.lineTo(w2.x, w2.y - 2); g.stroke();
 
-    // windows on the left wall, warm light
+    // windows set into the left wall, warm light falling on the floor
     room.props.filter(function (p) { return p.kind === 'window'; }).forEach(function (win) {
-      var a = iso(g, win.x, win.z, ox, oy), b = iso(g, win.x, win.z + win.w, ox, oy);
+      var a = iso(g, 0, win.z, ox, oy), b = iso(g, 0, win.z + win.w, ox, oy);
       g.fillStyle = '#f2c46a';
-      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.15); g.lineTo(b.x, b.y - wallH * 0.15);
-      g.lineTo(b.x, b.y - wallH * 0.72); g.lineTo(a.x, a.y - wallH * 0.72); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.30); g.lineTo(b.x, b.y - wallH * 0.30);
+      g.lineTo(b.x, b.y - wallH * 0.86); g.lineTo(a.x, a.y - wallH * 0.86); g.closePath(); g.fill();
       g.fillStyle = '#ffe6a8';
-      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.2); g.lineTo(b.x, b.y - wallH * 0.2);
-      g.lineTo(b.x, b.y - wallH * 0.5); g.lineTo(a.x, a.y - wallH * 0.5); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.36); g.lineTo(b.x, b.y - wallH * 0.36);
+      g.lineTo(b.x, b.y - wallH * 0.60); g.lineTo(a.x, a.y - wallH * 0.60); g.closePath(); g.fill();
+      // light patch on the floor
+      g.fillStyle = 'rgba(255,214,140,0.16)';
+      var f1 = iso(g, 0.2, win.z, ox, oy), f2 = iso(g, 0.2, win.z + win.w, ox, oy);
+      var f3 = iso(g, 2.2, win.z + win.w, ox, oy), f4 = iso(g, 2.2, win.z, ox, oy);
+      g.beginPath(); g.moveTo(f1.x, f1.y); g.lineTo(f2.x, f2.y); g.lineTo(f3.x, f3.y); g.lineTo(f4.x, f4.y); g.closePath(); g.fill();
     });
 
     // shelves along the back wall
@@ -96,12 +112,14 @@
 
     // whiteboard on the far wall
     room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (bd) {
-      var a = iso(g, bd.x - bd.w / 2, room.d - 0.2, ox, oy), b = iso(g, bd.x + bd.w / 2, room.d - 0.2, ox, oy);
+      var a = iso(g, bd.x - bd.w / 2, 0.02, ox, oy), b = iso(g, bd.x + bd.w / 2, 0.02, ox, oy);
       g.fillStyle = '#e9e2cf';
-      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.35); g.lineTo(b.x, b.y - wallH * 0.35);
-      g.lineTo(b.x, b.y - wallH * 0.85); g.lineTo(a.x, a.y - wallH * 0.85); g.closePath(); g.fill();
-      g.strokeStyle = '#c05a44'; g.lineWidth = 1;
-      g.beginPath(); g.moveTo(a.x + 6, a.y - wallH * 0.6); g.lineTo(b.x - 14, b.y - wallH * 0.75); g.stroke();
+      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.34); g.lineTo(b.x, b.y - wallH * 0.34);
+      g.lineTo(b.x, b.y - wallH * 0.80); g.lineTo(a.x, a.y - wallH * 0.80); g.closePath(); g.fill();
+      g.strokeStyle = '#c05a44'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(a.x + 10, a.y - wallH * 0.55); g.lineTo(b.x - 18, b.y - wallH * 0.70); g.stroke();
+      g.strokeStyle = '#3f6fae';
+      g.beginPath(); g.moveTo(a.x + 10, a.y - wallH * 0.45); g.lineTo(b.x - 40, b.y - wallH * 0.52); g.stroke();
     });
 
     // everything else in depth order
@@ -112,6 +130,7 @@
       items.push({ z: pl.z, draw: function () { plant(g, pl, ox, oy); } });
     });
     items.sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { it.draw(); });
+    labels(g, W);
 
     return c;
   }
@@ -141,15 +160,36 @@
     // body
     rect(g, b.x - 3, b.y - 16, 6, 8, col);
     rect(g, b.x - 2, b.y - 20, 4, 4, skin);
-    // label
-    var label = p.role + ' · ' + p.state;
-    g.font = '6px monospace';
-    var w = Math.ceil(g.measureText(label).width) + 8;
-    var lx = Math.round(b.x - w / 2), ly = Math.round(b.y - 34);
-    g.fillStyle = C.bubble; g.fillRect(lx, ly, w, 10);
-    g.fillStyle = C.bubbleEdge; g.fillRect(lx, ly + 10, w, 1); g.fillRect(lx, ly, 1, 10); g.fillRect(lx + w - 1, ly, 1, 10);
-    g.fillStyle = '#2a2118';
-    g.fillText(label, lx + 4, ly + 7);
+    pending.push({ x: b.x, y: b.y, role: p.role, state: p.state });
+  }
+
+  var pending = [];
+  function labels(g, W) {
+    g.font = 'bold 6px ui-monospace, monospace';
+    var placed = [];
+    pending.sort(function (a, b) { return a.y - b.y; });
+    pending.forEach(function (it) {
+      var w = Math.ceil(g.measureText(it.role).width) + 12;
+      var lx = Math.round(it.x - w / 2), ly = Math.round(it.y - 34);
+      lx = Math.max(2, Math.min(W - w - 2, lx));
+      var guard = 0;
+      while (guard++ < 40) {
+        var hit = placed.some(function (r) { return lx < r.x + r.w + 2 && lx + w + 2 > r.x && ly < r.y + r.h + 2 && ly + 11 + 2 > r.y; });
+        if (!hit) break;
+        ly -= 14;
+      }
+      placed.push({ x: lx, y: ly, w: w, h: 11 });
+      g.fillStyle = C.bubble; g.fillRect(lx, ly, w, 11);
+      g.fillStyle = C.bubbleEdge; g.fillRect(lx, ly + 11, w, 1); g.fillRect(lx, ly, 1, 11); g.fillRect(lx + w - 1, ly, 1, 11);
+      g.fillStyle = '#2a2118';
+      g.fillText(it.role, lx + 8, ly + 8);
+      var st = it.state === 'working' ? '#4f8a52' : (it.state === 'blocked' ? '#c0392b' : (it.state === 'waiting' ? '#d99a1f' : '#9a8264'));
+      g.fillStyle = st; g.fillRect(lx + 3, ly + 4, 3, 3);
+      g.fillStyle = C.bubbleEdge;
+      var sx = Math.round(it.x);
+      g.fillRect(sx, ly + 12, 1, Math.max(2, it.y - 22 - (ly + 12)));
+    });
+    pending = [];
   }
 
   function plant(g, pl, ox, oy) {

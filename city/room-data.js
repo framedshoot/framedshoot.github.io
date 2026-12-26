@@ -10,9 +10,9 @@
     // desks in pairs facing each other across a desk-line, as in the reference
     var cols = n <= 2 ? 1 : (n <= 6 ? 2 : 3);
     var rows = Math.ceil(n / cols);
-    var roomW = WALL_GAP * 2 + cols * (DESK_W * 2 + 0.7) + (cols - 1) * 1.1;
-    var roomD = WALL_GAP * 2 + rows * (DESK_D * 2 + AISLE) + (rows - 1) * 1.0;
-    return { cols: cols, rows: rows, w: Math.max(9, roomW), d: Math.max(7, roomD), h: 3.1 };
+    var roomW = WALL_GAP * 1.6 + cols * (DESK_W * 2 + 0.7) + (cols - 1) * 0.9;
+    var roomD = WALL_GAP * 1.6 + rows * (DESK_D * 2 + AISLE) + (rows - 1) * 0.8;
+    return { cols: cols, rows: rows, w: Math.min(11, Math.max(8, roomW)), d: Math.min(9, Math.max(6.5, roomD)), h: 3.0 };
   }
 
   function build(state, companyId) {
