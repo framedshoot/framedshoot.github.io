@@ -70,6 +70,8 @@
         g.fillStyle = ((x + z) % 2) ? C.floorA : C.floorB;
         g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.lineTo(r.x, r.y); g.lineTo(s.x, s.y); g.closePath(); g.fill();
         if (z % 4 === 0) { g.fillStyle = C.floorC; g.fillRect(p.x, p.y, 1, 1); }
+        g.strokeStyle = 'rgba(60,32,12,0.22)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
       }
     }
 
@@ -122,7 +124,7 @@
 
     // the wall board, carrying the company's real numbers
     room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (bd) {
-      var a = iso(g, bd.x - bd.w / 2, 0.02, ox, oy), b = iso(g, bd.x + bd.w / 2, 0.02, ox, oy);
+      var a = iso(g, bd.x - bd.w / 2, bd.z, ox, oy), b = iso(g, bd.x + bd.w / 2, bd.z, ox, oy);
       var topY = wallH * 0.05, botY = wallH * 0.99;
       g.fillStyle = '#e9e2cf';
       g.beginPath(); g.moveTo(a.x, a.y - topY); g.lineTo(b.x, b.y - topY);
@@ -159,6 +161,16 @@
         rect(g, t.x - 4, t.y - 24, 8, 6, '#5aa0c8');
       } });
     });
+    room.props.filter(function (p) { return p.kind === 'cabinet'; }).forEach(function (cb) {
+      items.push({ z: cb.z + cb.d / 2, draw: function () {
+        shadow(g, cb.x - cb.w / 2, cb.z - cb.d / 2, cb.w, cb.d, ox, oy, 0.24);
+        box(g, cb.x - cb.w / 2, cb.z - cb.d / 2, cb.w, cb.d, 16, '#8a5326', '#5d3717', '#7d4a22', ox, oy);
+        for (var dr = 0; dr < 3; dr++) {
+          var t = iso(g, cb.x - cb.w / 2, cb.z - cb.d / 2 + 0.25 + dr * 0.5, ox, oy);
+          rect(g, t.x + 2, t.y - 14, 4, 1, '#c9a227');
+        }
+      } });
+    });
     room.props.filter(function (p) { return p.kind === 'bin'; }).forEach(function (bn) {
       items.push({ z: bn.z + 0.2, draw: function () {
         box(g, bn.x - 0.18, bn.z - 0.18, 0.36, 0.36, 12, '#4a4f63', '#2b2f42', '#3a3f55', ox, oy);
@@ -170,36 +182,68 @@
     return c;
   }
 
+  // a soft shadow thrown on the floor, so nothing floats
+  function shadow(g, x, z, w, d, ox, oy, alpha) {
+    var a = iso(g, x + 0.35, z + 0.3, ox, oy), b = iso(g, x + w + 0.35, z + 0.3, ox, oy);
+    var c = iso(g, x + w + 0.35, z + d + 0.3, ox, oy), e = iso(g, x + 0.35, z + d + 0.3, ox, oy);
+    g.fillStyle = 'rgba(40,22,10,' + (alpha || 0.22) + ')';
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(e.x, e.y); g.closePath(); g.fill();
+  }
+
   function desk(g, d, ox, oy) {
-    var h = 10;
+    var h = 11;
+    shadow(g, d.x - d.w / 2, d.z - d.d / 2, d.w, d.d, ox, oy, 0.26);
+    // legs
+    var l1 = iso(g, d.x - d.w / 2 + 0.1, d.z + d.d / 2 - 0.1, ox, oy);
+    var l2 = iso(g, d.x + d.w / 2 - 0.1, d.z + d.d / 2 - 0.1, ox, oy);
+    rect(g, l1.x - 1, l1.y - h, 2, h, C.woodDark);
+    rect(g, l2.x - 1, l2.y - h, 2, h, C.woodDark);
+    // top and the panel under it
     box(g, d.x - d.w / 2, d.z - d.d / 2, d.w, d.d, h, C.woodTop, C.woodDark, C.wood, ox, oy);
-    // CRT on the desk
     var m = iso(g, d.x, d.z, ox, oy);
-    rect(g, m.x - 4, m.y - h - 12, 9, 8, C.crt);
-    rect(g, m.x - 3, m.y - h - 11, 6, 5, C.screen);
-    rect(g, m.x - 2, m.y - h - 10, 4, 1, C.screenGlow);
-    // lamp
-    rect(g, m.x + 6, m.y - h - 9, 2, 8, C.metal);
-    rect(g, m.x + 4, m.y - h - 12, 6, 3, C.lamp);
-    // papers
-    rect(g, m.x - 9, m.y - h - 1, 4, 2, '#e8e0c8');
+    // warm pool from the desk lamp
+    g.fillStyle = 'rgba(255,206,120,0.20)';
+    g.beginPath(); g.ellipse(m.x + 7, m.y - h + 1, 9, 4, 0, 0, Math.PI * 2); g.fill();
+    // CRT: stand, bezel, lit screen
+    rect(g, m.x - 2, m.y - h - 3, 5, 3, '#b3ad9b');
+    rect(g, m.x - 5, m.y - h - 14, 11, 11, '#cfc9b6');
+    rect(g, m.x - 4, m.y - h - 13, 9, 8, '#ddd7c4');
+    rect(g, m.x - 3, m.y - h - 12, 7, 6, C.screen);
+    rect(g, m.x - 2, m.y - h - 11, 4, 1, C.screenGlow);
+    rect(g, m.x - 3, m.y - h - 7, 7, 1, '#1f5a4c');
+    // keyboard in front of the screen
+    var kbY = m.y - h + (d.side ? -1 : 2);
+    rect(g, m.x - 4, kbY, 9, 3, '#cfc8b4');
+    rect(g, m.x - 3, kbY + 1, 7, 1, '#b7b0a0');
+    // papers and a mug
+    rect(g, m.x + 6, m.y - h, 4, 2, '#e8e0c8');
+    rect(g, m.x - 9, m.y - h - 1, 3, 2, '#c05a44');
+    // desk lamp: arm and shade
+    rect(g, m.x + 8, m.y - h - 10, 1, 10, C.metal);
+    rect(g, m.x + 6, m.y - h - 13, 6, 3, C.lamp);
+    rect(g, m.x + 7, m.y - h - 10, 4, 1, '#ffe6a8');
   }
 
   function person(g, p, room, ox, oy, wallH) {
     var b = iso(g, p.x, p.z, ox, oy);
     var col = C.shirt[(p.role.length + p.role.charCodeAt(0)) % C.shirt.length];
     var skin = C.skin[p.role.charCodeAt(0) % C.skin.length];
-    // chair: seat, back and legs, behind the person
-    var fwd = p.facing || -1;
-    rect(g, b.x - 5, b.y - 5, 11, 4, '#2b2f42');          // seat
-    rect(g, b.x - 5, b.y - 1, 2, 2, '#1b1e33');           // legs
-    rect(g, b.x + 4, b.y - 1, 2, 2, '#1b1e33');
-    rect(g, b.x - 5, b.y - 15, 11, 3, '#3a3f55');         // back top
-    rect(g, b.x - 5, b.y - 15, 2, 11, '#2b2f42');         // back posts
-    rect(g, b.x + 4, b.y - 15, 2, 11, '#2b2f42');
-    // body
-    rect(g, b.x - 3, b.y - 16, 6, 8, col);
-    rect(g, b.x - 2, b.y - 20, 4, 4, skin);
+    var hair = ['#2b2118', '#5a3a22', '#8a6a3a', '#1b1e33'][p.role.charCodeAt(1) % 4];
+    shadow(g, p.x - 0.25, p.z - 0.2, 0.5, 0.5, ox, oy, 0.2);
+    // chair: five-star base, seat, back
+    rect(g, b.x - 6, b.y - 2, 13, 2, '#20243a');
+    rect(g, b.x - 1, b.y - 3, 2, 3, '#3a3f55');
+    rect(g, b.x - 6, b.y - 7, 12, 5, '#2b2f42');
+    rect(g, b.x - 6, b.y - 21, 12, 3, '#3a3f55');
+    rect(g, b.x - 6, b.y - 21, 2, 15, '#252a40');
+    rect(g, b.x + 5, b.y - 21, 2, 15, '#252a40');
+    // body, arms, head
+    rect(g, b.x - 4, b.y - 18, 9, 12, col);
+    rect(g, b.x - 6, b.y - 16, 3, 8, col);
+    rect(g, b.x + 4, b.y - 16, 3, 8, col);
+    rect(g, b.x - 3, b.y - 24, 7, 7, skin);
+    rect(g, b.x - 3, b.y - 25, 7, 3, hair);
+    rect(g, b.x - 4, b.y - 24, 2, 4, hair);
     pending.push({ x: b.x, y: b.y, role: p.role, state: p.state });
   }
 

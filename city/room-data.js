@@ -4,7 +4,7 @@
 (function () {
   var COMPANY = null, STATE = null;
 
-  var DESK_W = 1.9, DESK_D = 0.85, AISLE = 1.5, WALL_GAP = 1.2;
+  var DESK_W = 1.7, DESK_D = 0.8, AISLE = 1.15, WALL_GAP = 1.1;
 
   function layout(n) {
     // desks in pairs facing each other across a desk-line, as in the reference
@@ -12,7 +12,7 @@
     var rows = Math.ceil(n / cols);
     var roomW = WALL_GAP * 1.6 + cols * (DESK_W * 2 + 0.7) + (cols - 1) * 0.9;
     var roomD = WALL_GAP * 1.6 + rows * (DESK_D * 2 + AISLE) + (rows - 1) * 0.8;
-    return { cols: cols, rows: rows, w: Math.min(11, Math.max(8, roomW)), d: Math.min(9, Math.max(6.5, roomD)), h: 3.0 };
+    return { cols: cols, rows: rows, w: Math.min(9.6, Math.max(7.2, roomW)), d: Math.min(7.4, Math.max(6.0, roomD)), h: 2.9 };
   }
 
   function build(state, companyId) {
@@ -30,16 +30,16 @@
     // desk clusters: each cluster is two desks facing each other, one worker each side
     var clusters = Math.ceil(people.length / 2);
     var perRow = Math.min(clusters, dims.cols);
-    var clusterW = DESK_W * 2 + 0.7;
-    var startX = (room.w - (perRow * clusterW + (perRow - 1) * 1.1)) / 2;
+    var clusterW = DESK_W * 2 + 0.45;
+    var startX = (room.w - (perRow * clusterW + (perRow - 1) * 0.85)) / 2;
     var rowsUsed = Math.ceil(clusters / perRow);
-    var startZ = 1.6;
+    var startZ = 1.35;
 
     people.forEach(function (w, i) {
       var cl = Math.floor(i / 2), side = i % 2;
-      var cx = startX + (cl % perRow) * (clusterW + 1.1);
-      var cz = startZ + Math.floor(cl / perRow) * (DESK_D * 2 + AISLE + 1.0);
-      var x = cx + (side ? DESK_W + 0.7 : 0) + DESK_W / 2;
+      var cx = startX + (cl % perRow) * (clusterW + 0.85);
+      var cz = startZ + Math.floor(cl / perRow) * (DESK_D * 2 + AISLE + 0.7);
+      var x = cx + (side ? DESK_W + 0.45 : 0) + DESK_W / 2;
       var z = cz + (side ? DESK_D : 0) + DESK_D / 2;
       room.desks.push({ x: x, z: z, w: DESK_W, d: DESK_D, side: side });
       room.people.push({
@@ -50,14 +50,18 @@
 
     // furniture that is the same in every office: shelves on the back wall, plants
     // in the corners, a board, windows along the left wall
-    var shelfCount = Math.max(2, Math.round(room.w / 3));
-    for (var s = 0; s < shelfCount; s++) {
-      room.shelves.push({ x: 0.45 + s * (room.w - 0.9) / Math.max(1, shelfCount - 1), z: 0.42, h: 2.1 });
-    }
-    room.props.push({ kind: 'board', x: room.w / 2, z: room.d - 0.12, w: Math.min(4.4, room.w * 0.45) });
+    // shelves hug the ends of the back wall so nothing stands in front of the board
+    var boardX = room.w / 2, boardHalf = Math.min(4.4, room.w * 0.45) / 2;
+    [0.5, room.w - 0.5, 1.5, room.w - 1.5].forEach(function (sx) {
+      if (Math.abs(sx - boardX) > boardHalf + 0.35) room.shelves.push({ x: sx, z: 0.42, h: 2.1 });
+    });
+    room.props.push({ kind: 'board', x: room.w / 2, z: 0.16, w: Math.min(4.4, room.w * 0.45) });
     room.props.push({ kind: 'plant', x: 0.7, z: room.d - 0.8 });
     room.props.push({ kind: 'cooler', x: room.w - 0.55, z: 1.15 });
     room.props.push({ kind: 'bin', x: 1.05, z: room.d - 1.55 });
+    room.props.push({ kind: 'cabinet', x: 0.42, z: room.d * 0.42, w: 0.5, d: 2.0 });
+    room.props.push({ kind: 'cabinet', x: room.w - 0.42, z: 0.95, w: 0.5, d: 1.6 });
+    room.props.push({ kind: 'plant', x: room.w - 0.9, z: room.d - 1.0 });
     room.props.push({ kind: 'rug', x: room.w / 2, z: room.d / 2, w: Math.min(3.4, room.w * 0.34), d: Math.min(2.4, room.d * 0.30) });
     room.props.push({ kind: 'plant', x: room.w - 0.7, z: room.d - 0.8 });
     room.props.push({ kind: 'plant', x: room.w - 0.8, z: 0.9 });

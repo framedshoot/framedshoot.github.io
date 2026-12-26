@@ -34,163 +34,331 @@
     return t;
   }
 
-  function build(room) {
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0e1120');
-    scene.fog = new THREE.Fog(new THREE.Color('#0e1120'), 8, 26);
+  function bx(w, h, d, col) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col)); }
+  function cy(rt, rb, h, seg, col) { return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(col)); }
+  function solid(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+  function glow(w, h, col) {
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col) }));
+  }
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2f4a, 1.05));
-    scene.add(new THREE.AmbientLight(0xfff0d6, 0.28));
-    var warm = new THREE.PointLight(0xffe6b0, 0.5, 14);
-    warm.position.set(room.w * 0.25, 2.2, room.d * 0.5);
-    scene.add(warm);
+  // one desk: top, trim, four legs, a modesty panel
+  function deskGroup(d) {
+    var g = new THREE.Group();
+    var top = solid(bx(d.w, 0.055, d.d, '#b0723f')); top.position.y = 0.745; g.add(top);
+    var trim = solid(bx(d.w + 0.02, 0.02, d.d + 0.02, '#8a5326')); trim.position.y = 0.705; g.add(trim);
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        var leg = solid(bx(0.055, 0.72, 0.055, '#6b3f1c'));
+        leg.position.set(sx * (d.w / 2 - 0.07), 0.36, sz * (d.d / 2 - 0.07));
+        g.add(leg);
+      });
+    });
+    var panel = solid(bx(d.w - 0.2, 0.32, 0.025, '#7d4a22'));
+    panel.position.set(0, 0.5, d.side ? -d.d / 2 + 0.12 : d.d / 2 - 0.12);
+    g.add(panel);
+    g.position.set(d.x, 0, d.z);
+    return g;
+  }
 
-    // floor: planks
-    var floor = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#8d5c2c'));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(room.w / 2, 0, room.d / 2);
-    scene.add(floor);
-    for (var px = 0; px < room.w; px += 0.6) {
-      var line = new THREE.Mesh(new THREE.PlaneGeometry(0.04, room.d), mat('#7a4e24'));
-      line.rotation.x = -Math.PI / 2;
-      line.position.set(px, 0.002, room.d / 2);
-      scene.add(line);
+  // a CRT monitor on a swivel stand, screen lit, turned to face the person
+  function monitorGroup(d, screenCol) {
+    var g = new THREE.Group();
+    var stand = solid(bx(0.26, 0.03, 0.20, '#c9c3b0')); stand.position.y = 0.78; g.add(stand);
+    var neck = solid(bx(0.12, 0.10, 0.10, '#c9c3b0')); neck.position.y = 0.83; g.add(neck);
+    var shell = solid(bx(0.50, 0.40, 0.38, '#cfc9b6')); shell.position.y = 1.04; g.add(shell);
+    var bezel = solid(bx(0.46, 0.36, 0.02, '#ddd7c4')); bezel.position.set(0, 1.05, d.side ? -0.19 : 0.19); g.add(bezel);
+    var face = glow(0.40, 0.30, screenCol);
+    face.position.set(0, 1.05, d.side ? -0.205 : 0.205);
+    face.rotation.y = d.side ? Math.PI : 0;
+    g.add(face);
+    var vent = solid(bx(0.30, 0.03, 0.02, '#b3ad9b')); vent.position.set(0, 0.90, d.side ? -0.19 : 0.19); g.add(vent);
+    return g;
+  }
+
+  function keyboardGroup(d) {
+    var g = new THREE.Group();
+    var base = solid(bx(0.40, 0.022, 0.15, '#cfc8b4'));
+    base.position.set(0, 0.785, d.side ? -0.33 : 0.33);
+    g.add(base);
+    for (var r = 0; r < 3; r++) {
+      var row = bx(0.36, 0.008, 0.028, '#b7b0a0');
+      row.position.set(0, 0.797, (d.side ? -0.33 : 0.33) + (r - 1) * 0.042);
+      g.add(row);
     }
+    return g;
+  }
 
-    // walls
-    var back = new THREE.Mesh(new THREE.BoxGeometry(room.w, room.h, 0.12), mat('#262a44'));
-    back.position.set(room.w / 2, room.h / 2, 0);
-    scene.add(back);
-    var left = new THREE.Mesh(new THREE.BoxGeometry(0.12, room.h, room.d), mat('#31365a'));
-    left.position.set(0, room.h / 2, room.d / 2);
-    scene.add(left);
-    var right = new THREE.Mesh(new THREE.BoxGeometry(0.12, room.h, room.d), mat('#31365a'));
-    right.position.set(room.w, room.h / 2, room.d / 2);
-    scene.add(right);
-    var ceil = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#1b1e33'));
-    ceil.rotation.x = Math.PI / 2;
-    ceil.position.set(room.w / 2, room.h, room.d / 2);
-    scene.add(ceil);
-
-    // ceiling strips, the cold office light of the reference
-    for (var lz = 1.6; lz < room.d; lz += 2.4) {
-      var strip = new THREE.Mesh(new THREE.BoxGeometry(room.w * 0.55, 0.06, 0.16), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
-      strip.position.set(room.w / 2, room.h - 0.06, lz);
-      scene.add(strip);
-      var lamp = new THREE.PointLight(0xfff2d0, 0.55, 9);
-      lamp.position.set(room.w / 2, room.h - 0.4, lz);
-      scene.add(lamp);
+  // an office chair: seat, tilted back, gas lift, five-star base with wheels
+  function chairGroup(side, fabric) {
+    var g = new THREE.Group();
+    var seat = solid(bx(0.46, 0.07, 0.44, fabric)); seat.position.y = 0.47; g.add(seat);
+    var back = solid(bx(0.44, 0.50, 0.07, fabric));
+    back.position.set(0, 0.72, side ? -0.20 : 0.20);
+    back.rotation.x = side ? -0.12 : 0.12;
+    g.add(back);
+    var lift = solid(cy(0.035, 0.035, 0.38, 8, '#3a3f55')); lift.position.y = 0.28; g.add(lift);
+    var hub = solid(cy(0.06, 0.07, 0.06, 8, '#2b2f42')); hub.position.y = 0.10; g.add(hub);
+    for (var i = 0; i < 5; i++) {
+      var a = (i / 5) * Math.PI * 2;
+      var arm = solid(bx(0.26, 0.035, 0.05, '#2b2f42'));
+      arm.position.set(Math.cos(a) * 0.13, 0.075, Math.sin(a) * 0.13);
+      arm.rotation.y = -a;
+      g.add(arm);
+      var wheel = solid(cy(0.035, 0.035, 0.03, 8, '#1b1e33'));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(Math.cos(a) * 0.25, 0.035, Math.sin(a) * 0.25);
+      g.add(wheel);
     }
+    return g;
+  }
 
-    // desks, monitors, chairs
-    room.desks.forEach(function (d, i) {
-      var top = new THREE.Mesh(new THREE.BoxGeometry(d.w, 0.06, d.d), mat('#a8683a'));
-      top.position.set(d.x, 0.74, d.z);
-      scene.add(top);
-      var legL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.74, d.d * 0.9), mat('#6b3f1c'));
-      legL.position.set(d.x - d.w / 2 + 0.06, 0.37, d.z);
-      scene.add(legL);
-      var legR = legL.clone(); legR.position.x = d.x + d.w / 2 - 0.06; scene.add(legR);
+  // a bookshelf with actual books on the shelves
+  function shelfGroup(s, bookInst) {
+    var g = new THREE.Group();
+    var carcass = solid(bx(0.8, s.h, 0.30, '#8a5326')); carcass.position.y = s.h / 2; g.add(carcass);
+    var inner = solid(bx(0.70, s.h - 0.12, 0.24, '#5d3717')); inner.position.set(0, s.h / 2, 0.02); g.add(inner);
+    var shelves = Math.max(3, Math.round(s.h / 0.5));
+    for (var k = 1; k < shelves; k++) {
+      var board = solid(bx(0.72, 0.03, 0.26, '#a8683a'));
+      board.position.set(0, (k / shelves) * s.h, 0.02);
+      g.add(board);
+    }
+    g.position.set(s.x, 0, s.z);
+    return g;
+  }
 
-      var crt = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.44), mat('#c9c6b4'));
-      crt.position.set(d.x, 0.98, d.z);
-      scene.add(crt);
-      var face = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.30),
-        new THREE.MeshBasicMaterial({ color: 0x6fe0c0 }));
-      face.position.set(d.x, 0.99, d.z + (d.side ? -0.23 : 0.23));
-      face.rotation.y = d.side ? Math.PI : 0;
-      scene.add(face);
-      var glow = new THREE.PointLight(0x4fd0b0, 0.22, 2.2);
-      glow.position.set(d.x, 1.0, d.z);
-      scene.add(glow);
+  // a plant with leaves rather than a cone
+  function plantGroup(pr) {
+    var g = new THREE.Group();
+    var pot = solid(cy(0.20, 0.15, 0.34, 10, '#8a4b2a')); pot.position.y = 0.17; g.add(pot);
+    var rim = solid(cy(0.21, 0.21, 0.04, 10, '#a05a33')); rim.position.y = 0.35; g.add(rim);
+    for (var i = 0; i < 7; i++) {
+      var a = (i / 7) * Math.PI * 2 + 0.3;
+      var leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), mat(i % 2 ? '#3f6b3a' : '#4f8043'));
+      leaf.scale.set(0.55, 1.5, 0.55);
+      leaf.position.set(Math.cos(a) * 0.12, 0.52 + (i % 3) * 0.12, Math.sin(a) * 0.12);
+      leaf.rotation.set(Math.cos(a) * 0.4, a, Math.sin(a) * 0.4);
+      solid(leaf);
+      g.add(leaf);
+    }
+    g.position.set(pr.x, 0, pr.z);
+    return g;
+  }
 
-      var seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), mat('#2b2f42'));
-      var backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.06), mat('#2b2f42'));
-      var cz = d.z + (d.side ? -0.78 : 0.78);
-      seat.position.set(d.x, 0.46, cz);
-      backrest.position.set(d.x, 0.72, cz + (d.side ? -0.22 : 0.22));
-      scene.add(seat, backrest);
+  // a desk lamp that actually lights the desk under it
+  function lampGroup(x, z, warm) {
+    var g = new THREE.Group();
+    var base = solid(cy(0.08, 0.09, 0.02, 10, '#2b2f42')); base.position.y = 0.775; g.add(base);
+    var arm = solid(cy(0.012, 0.012, 0.34, 6, '#2b2f42')); arm.position.set(0, 0.94, 0); g.add(arm);
+    var shade = solid(cy(0.05, 0.11, 0.12, 10, '#c9a227')); shade.position.set(0, 1.10, 0); g.add(shade);
+    var bulb = glow(0.16, 0.16, '#ffe9b8');
+    bulb.rotation.x = -Math.PI / 2; bulb.position.set(0, 1.03, 0);
+    g.add(bulb);
+    var light = new THREE.PointLight(0xffca70, warm, 3.4, 2);
+    light.position.set(0, 1.02, 0);
+    g.add(light);
+    g.position.set(x, 0, z);
+    return g;
+  }
 
-      // the person at the desk, from state: role and state, nothing else
-      var p = room.people[i];
-      if (p) {
-        var shirt = ['#c05a44', '#3f6fae', '#7a58a8', '#4f8a52', '#a87c1f', '#b5557f'][i % 6];
-        var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.56, 8), mat(shirt));
-        torso.position.set(d.x, 1.05, cz);
-        var head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), mat('#e8b48c'));
-        head.position.set(d.x, 1.44, cz);
-        scene.add(torso, head);
-        var tag = makeTag(p.role, p.state);
-        tag.position.set(d.x, 1.72, cz);
-        scene.add(tag);
-      }
-    });
-
-    // shelves, plants, board
-    room.shelves.forEach(function (s) {
-      var sh = new THREE.Mesh(new THREE.BoxGeometry(0.8, s.h, 0.32), mat('#8a5326'));
-      sh.position.set(s.x, s.h / 2, s.z);
-      scene.add(sh);
-    });
-    room.props.forEach(function (pr) {
-      if (pr.kind === 'plant') {
-        var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.4, 8), mat('#8a4b2a'));
-        pot.position.set(pr.x, 0.2, pr.z);
-        var bush = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.1, 8), mat('#3f6b3a'));
-        bush.position.set(pr.x, 0.95, pr.z);
-        scene.add(pot, bush);
-      } else if (pr.kind === 'board') {
-        var bd = new THREE.Mesh(new THREE.BoxGeometry(pr.w, 1.5, 0.06), mat('#e9e2cf'));
-        bd.position.set(pr.x, 1.75, pr.z);
-        scene.add(bd);
-        var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.94, 1.38),
-          new THREE.MeshBasicMaterial({ map: boardTexture(room.board) }));
-        face.position.set(pr.x, 1.75, pr.z - 0.035);
-        face.rotation.y = Math.PI;
-        scene.add(face);
-      } else if (pr.kind === 'rug') {
-        var rug = new THREE.Mesh(new THREE.PlaneGeometry(pr.w, pr.d), mat('#6d3a2c'));
-        rug.rotation.x = -Math.PI / 2;
-        rug.position.set(pr.x, 0.006, pr.z);
-        scene.add(rug);
-        var inner = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.86, pr.d * 0.84), mat('#8a4a36'));
-        inner.rotation.x = -Math.PI / 2;
-        inner.position.set(pr.x, 0.008, pr.z);
-        scene.add(inner);
-      } else if (pr.kind === 'cooler') {
-        var body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.0, 0.48), mat('#c9d3d8'));
-        body.position.set(pr.x, 0.5, pr.z);
-        var bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 10), mat('#5aa0c8'));
-        bottle.position.set(pr.x, 1.2, pr.z);
-        scene.add(body, bottle);
-      } else if (pr.kind === 'bin') {
-        var bin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.42, 8), mat('#3a3f55'));
-        bin.position.set(pr.x, 0.21, pr.z);
-        scene.add(bin);
-      }
-    });
-
-    // the hands, in the lower frame, the way the reference has them
-    hands = new THREE.Group();
+  function handsGroup() {
+    var hands = new THREE.Group();
     [-1, 1].forEach(function (sgn) {
-      var sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.145, 0.34), mat('#2c3040'));
+      var sleeve = solid(bx(0.145, 0.145, 0.34, '#2c3040'));
       sleeve.position.set(sgn * 0.31, -0.34, -0.30);
       sleeve.rotation.x = -0.34; sleeve.rotation.z = sgn * 0.05;
-      var wrist = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, 0.10), mat('#d9a479'));
+      var wrist = bx(0.10, 0.095, 0.10, '#d9a479');
       wrist.position.set(sgn * 0.305, -0.285, -0.50);
-      var hand = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.075, 0.21), mat('#e8b48c'));
+      var hand = bx(0.135, 0.075, 0.21, '#e8b48c');
       hand.position.set(sgn * 0.30, -0.26, -0.60);
       hand.rotation.x = -0.16;
-      var thumb = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, 0.10), mat('#e8b48c'));
+      var thumb = bx(0.048, 0.055, 0.10, '#e8b48c');
       thumb.position.set(sgn * 0.222, -0.252, -0.585);
       hands.add(sleeve, wrist, hand, thumb);
       for (var f = 0; f < 4; f++) {
-        var fin = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.045, 0.085), mat('#e8b48c'));
+        var fin = bx(0.027, 0.045, 0.085, '#e8b48c');
         fin.position.set(sgn * (0.30 - 0.048 + f * 0.032), -0.252, -0.735 + Math.abs(f - 1.5) * 0.006);
         fin.rotation.x = -0.26;
         hands.add(fin);
       }
     });
+    hands.traverse(function (o) { o.castShadow = false; o.receiveShadow = false; });
+    return hands;
+  }
+
+  function build(room) {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0b0e18');
+    scene.fog = new THREE.Fog(new THREE.Color('#0b0e18'), 11, 30);
+
+    // light: a dim base so nothing is black, then real sources
+    scene.add(new THREE.HemisphereLight(0x9fb4dd, 0x3a2a1a, 0.72));
+    scene.add(new THREE.AmbientLight(0xffe9cc, 0.14));
+    var win = new THREE.DirectionalLight(0xffd8a0, 1.35);
+    win.position.set(-2.5, 3.4, room.d * 0.55);
+    win.target.position.set(room.w * 0.55, 0, room.d * 0.55);
+    win.castShadow = true;
+    win.shadow.mapSize.set(1024, 1024);
+    win.shadow.camera.left = -room.w; win.shadow.camera.right = room.w;
+    win.shadow.camera.top = room.d; win.shadow.camera.bottom = -room.d;
+    win.shadow.camera.near = 0.5; win.shadow.camera.far = 18;
+    win.shadow.bias = -0.0016;
+    scene.add(win, win.target);
+
+    var ceilLights = [];
+    for (var lz = 1.7; lz < room.d - 1.1; lz += 2.6) {
+      var spot = new THREE.SpotLight(0xfff0cf, 3.0, 11, 1.06, 0.6, 1.2);
+      spot.position.set(room.w / 2, room.h - 0.12, lz);
+      spot.target.position.set(room.w / 2, 0, lz);
+      if (ceilLights.length === 0) {
+        spot.castShadow = true;
+        spot.shadow.mapSize.set(1024, 1024);
+        spot.shadow.bias = -0.0012;
+      }
+      scene.add(spot, spot.target);
+      ceilLights.push(spot);
+    }
+
+    // floor: planks, shadow receiving
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#8d5c2c'));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(room.w / 2, 0, room.d / 2);
+    floor.receiveShadow = true;
+    scene.add(floor);
+    for (var px = 0; px < room.w; px += 0.62) {
+      var line = new THREE.Mesh(new THREE.PlaneGeometry(0.03, room.d), mat('#774923'));
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(px, 0.003, room.d / 2);
+      scene.add(line);
+    }
+
+    // walls, ceiling
+    var back = solid(bx(room.w, room.h, 0.12, '#2a2f4a')); back.position.set(room.w / 2, room.h / 2, 0); scene.add(back);
+    var left = solid(bx(0.12, room.h, room.d, '#343a5e')); left.position.set(0, room.h / 2, room.d / 2); scene.add(left);
+    var right = solid(bx(0.12, room.h, room.d, '#343a5e')); right.position.set(room.w, room.h / 2, room.d / 2); scene.add(right);
+    var ceil = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#3b4368'));
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.set(room.w / 2, room.h, room.d / 2);
+    scene.add(ceil);
+
+    [0.3, 0.7].forEach(function (f) {
+      var up = new THREE.PointLight(0xbfd0ff, 0.45, 6, 2);
+      up.position.set(room.w / 2, room.h - 0.55, room.d * f);
+      scene.add(up);
+    });
+
+    // the ceiling fittings that go with those lights
+    for (var s2 = 0; s2 < ceilLights.length; s2++) {
+      var strip = glow(room.w * 0.5, 0.16, '#efe4c4');
+      strip.rotation.x = Math.PI / 2;
+      strip.position.set(room.w / 2, room.h - 0.04, ceilLights[s2].position.z);
+      scene.add(strip);
+    }
+
+    // window openings on the left wall, with light behind them
+    room.props.filter(function (p) { return p.kind === 'window'; }).forEach(function (w) {
+      var pane = glow(0.02, 1.5, '#ffe6b0');
+      pane.position.set(0.08, 1.55, w.z + w.w / 2);
+      pane.rotation.y = Math.PI / 2;
+      pane.scale.x = 1;
+      scene.add(pane);
+      var frame = solid(bx(0.06, 1.62, w.w + 0.12, '#1b1e33'));
+      frame.position.set(0.07, 1.55, w.z + w.w / 2);
+      scene.add(frame);
+    });
+
+    room.props.filter(function (p) { return p.kind === 'rug'; }).forEach(function (pr) {
+      var rug = new THREE.Mesh(new THREE.PlaneGeometry(pr.w, pr.d), mat('#6d3a2c'));
+      rug.rotation.x = -Math.PI / 2; rug.position.set(pr.x, 0.006, pr.z);
+      rug.receiveShadow = true; scene.add(rug);
+      var inner = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.88, pr.d * 0.86), mat('#8a4a36'));
+      inner.rotation.x = -Math.PI / 2; inner.position.set(pr.x, 0.008, pr.z);
+      inner.receiveShadow = true; scene.add(inner);
+    });
+
+    room.shelves.forEach(function (s) { scene.add(shelfGroup(s)); });
+    room.props.filter(function (p) { return p.kind === 'plant'; }).forEach(function (pr) { scene.add(plantGroup(pr)); });
+
+    // desks, chairs, machines, people
+    var screenCols = ['#7fe6c4', '#8fd0ff', '#ffd98a'];
+    room.desks.forEach(function (d, i) {
+      scene.add(deskGroup(d));
+      var mon = monitorGroup(d, screenCols[i % screenCols.length]);
+      mon.position.set(d.x, 0, d.z);
+      scene.add(mon);
+      var kb = keyboardGroup(d);
+      kb.position.set(d.x, 0, d.z);
+      scene.add(kb);
+      var ch = chairGroup(d.side, i % 2 ? '#33384f' : '#2b2f42');
+      ch.position.set(d.x, 0, d.z + (d.side ? -0.78 : 0.78));
+      ch.rotation.y = d.side ? Math.PI : 0;
+      scene.add(ch);
+      var deskFill = new THREE.PointLight(0xffe3bb, 0.9, 3.4, 2);
+      deskFill.position.set(d.x, 1.85, d.z);
+      scene.add(deskFill);
+      var glowLight = new THREE.PointLight(0x6fe0c0, 0.45, 2.4, 2);
+      glowLight.position.set(d.x, 1.15, d.z + (d.side ? -0.35 : 0.35));
+      scene.add(glowLight);
+
+      var p = room.people[i];
+      if (p) {
+        var shirt = ['#c05a44', '#3f6fae', '#7a58a8', '#4f8a52', '#a87c1f', '#b5557f'][i % 6];
+        var cz = d.z + (d.side ? -0.78 : 0.78);
+        var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.23, 0.58, 10), mat(shirt)));
+        torso.position.set(d.x, 1.02, cz);
+        var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), mat('#e8b48c')));
+        head.position.set(d.x, 1.42, cz);
+        var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(i % 3 ? '#2b2118' : '#5a3a22')));
+        hair.scale.set(1, 0.72, 1);
+        hair.position.set(d.x, 1.47, cz - (d.side ? 0.02 : -0.02));
+        scene.add(torso, head, hair);
+        var tag = makeTag(p.role, p.state);
+        tag.position.set(d.x, 1.74, cz);
+        scene.add(tag);
+      }
+    });
+
+    room.props.filter(function (p) { return p.kind === 'cooler'; }).forEach(function (pr) {
+      var body = solid(bx(0.46, 0.98, 0.46, '#c9d3d8'));
+      body.position.set(pr.x, 0.49, pr.z); scene.add(body);
+      var bottle = solid(cy(0.16, 0.16, 0.40, 12, '#5aa0c8'));
+      bottle.position.set(pr.x, 1.18, pr.z); scene.add(bottle);
+    });
+    room.props.filter(function (p) { return p.kind === 'cabinet'; }).forEach(function (pr) {
+      var cab = solid(bx(pr.w, 1.05, pr.d, '#8a5326'));
+      cab.position.set(pr.x, 0.525, pr.z); scene.add(cab);
+      var top = solid(bx(pr.w + 0.04, 0.04, pr.d + 0.04, '#a8683a'));
+      top.position.set(pr.x, 1.07, pr.z); scene.add(top);
+      for (var dr = 0; dr < 3; dr++) {
+        var pull = solid(bx(0.03, 0.03, 0.16, '#c9a227'));
+        pull.position.set(pr.x + (pr.x > room.w / 2 ? -pr.w / 2 : pr.w / 2), 0.85 - dr * 0.3, pr.z - pr.d / 2 + 0.3 + dr * 0.45);
+        scene.add(pull);
+      }
+    });
+    room.props.filter(function (p) { return p.kind === 'bin'; }).forEach(function (pr) {
+      var bin = solid(cy(0.18, 0.15, 0.42, 10, '#3a3f55'));
+      bin.position.set(pr.x, 0.21, pr.z); scene.add(bin);
+    });
+
+    // two desk lamps where the room has space, each with its own warm pool
+    if (room.desks.length) {
+      var d0 = room.desks[0], d1 = room.desks[room.desks.length - 1];
+      scene.add(lampGroup(d0.x + d0.w / 2 - 0.16, d0.z - (d0.side ? -0.28 : 0.28), 2.6));
+      scene.add(lampGroup(d1.x - d1.w / 2 + 0.16, d1.z - (d1.side ? -0.28 : 0.28), 2.2));
+    }
+
+    room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (pr) {
+      var bd = solid(bx(pr.w, 1.5, 0.05, '#8a7f6a'));
+      bd.position.set(pr.x, 1.72, pr.z); bd.rotation.y = Math.PI; scene.add(bd);
+      var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.95, 1.40),
+        new THREE.MeshBasicMaterial({ map: boardTexture(room.board) }));
+      face.position.set(pr.x, 1.72, pr.z + 0.035);
+      scene.add(face);
+    });
+
+    hands = handsGroup();
+    hands.scale.set(1.4, 1.4, 1.4);
+    hands.rotation.x = 0.12;
     scene.add(hands);
   }
 
@@ -227,13 +395,17 @@
     if (!renderer) {
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.4;
     }
     if (!scene || scene.userData.room !== room) {
       build(room);
       scene.userData.room = room;
       yaw = 0; pitch = -0.02;
       camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
-      camera.position.set(room.w / 2, eye, room.d - 2.0);
+      camera.position.set(room.w / 2, eye, room.d - 1.15);
     }
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
@@ -276,7 +448,7 @@
       hands.position.copy(camera.position);
       hands.rotation.copy(camera.rotation);
       var t = performance.now() / 1000;
-      hands.position.y -= Math.sin(t * 1.6) * 0.004;
+      hands.position.y -= 0.30 + Math.sin(t * 1.6) * 0.004;
     }
     renderer.render(scene, camera);
   }
