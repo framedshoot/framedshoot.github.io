@@ -39,6 +39,27 @@
   #hint { position: absolute; left: 10px; bottom: 10px; color: #a9a08a; font-size: 11px;
     background: rgba(12,14,24,.7); padding: 4px 8px; border-radius: 6px; }
   .note { position: absolute; left: 10px; top: 10px; color: #a9a08a; font-size: 11px; max-width: 46ch; }
+  #orders { flex: 0 0 auto; border-top: 1px solid rgba(244,236,216,.14); background: #171a2b;
+    padding: 9px 12px 11px; max-height: 40vh; overflow: auto; }
+  .ohead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+  .olabel { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #d9cfae; }
+  .onote { font-size: 11px; color: #a9a08a; }
+  .orows { display: flex; flex-wrap: wrap; gap: 6px; }
+  .orow { display: flex; align-items: center; gap: 6px; padding: 5px 9px; font: inherit; font-size: 11.5px;
+    color: #f4ecd8; background: rgba(244,236,216,.06); border: 1px solid rgba(244,236,216,.2);
+    border-radius: 999px; cursor: pointer; }
+  .orow.is-on { background: #f4ecd8; color: #1a1c2e; border-color: #f4ecd8; }
+  .orow i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+  .orow .st { font-size: 10px; opacity: .75; }
+  .st-working { background: #4f8a52; } .st-waiting { background: #d99a1f; }
+  .st-idle { background: #9a8264; } .st-blocked { background: #c0392b; }
+  .ocard { margin-top: 9px; display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .otext { flex: 1 1 260px; font-size: 12.5px; line-height: 1.5; color: #f4ecd8;
+    background: rgba(244,236,216,.05); border-left: 2px solid #d99a1f; padding: 7px 10px; border-radius: 4px; }
+  .ocopy { font: inherit; font-size: 12px; padding: 7px 12px; border-radius: 7px; cursor: pointer;
+    background: #f4ecd8; color: #1a1c2e; border: 1px solid #f4ecd8; }
+  .ocopy:active { transform: translateY(1px); }
+  .ofoot { flex: 1 1 100%; font-size: 11px; color: #a9a08a; }
 </style>
 <style>html.gated body > :not(#cityGate){visibility:hidden}</style>
 <script src="gate.js?v=1"></script>
@@ -60,6 +81,18 @@
     <div id="fp"></div>
     <div id="hint" hidden>Drag to look · W A S D or arrows to walk</div>
   </div>
+  <div id="orders">
+    <div class="ohead">
+      <span class="olabel">Order a desk</span>
+      <span class="onote">pick a desk, copy the sentence, send it to Instinct in the app</span>
+    </div>
+    <div class="orows" id="orderRows"></div>
+    <div class="ocard" id="orderCard" hidden>
+      <div class="otext" id="orderText"></div>
+      <button class="ocopy" id="orderCopy" type="button">Copy the order</button>
+      <div class="ofoot" id="orderFoot">Nothing is sent from this page. Copy, then send it to Instinct in the app.</div>
+    </div>
+  </div>
 </div>
 <script src="room-data.js"></script>
 <script src="room-2d.js"></script>
@@ -72,6 +105,58 @@
   var hint = document.getElementById('hint');
   var tabIso = document.getElementById('tabIso'), tabFp = document.getElementById('tabFp');
   var room = null;
+
+  // The order this desk needs, in words the person on the other end can act on:
+  // the building, the desk, and what should happen next. Built from the desk's
+  // real state, never from a template that would mean nothing.
+  function orderFor(building, p) {
+    var head = 'Instinct: in ' + building + ', the ' + p.role + ' desk is ' + p.state + '.';
+    if (p.state === 'working') return head + ' Tell me what it is on and when it lands.';
+    if (p.state === 'waiting') return head + ' Clear what it is waiting on, or tell me what it needs from me.';
+    if (p.state === 'blocked') return head + ' Say what is blocking it and what you need from me.';
+    return head + ' Give it the next piece of work and tell me what you assigned.';
+  }
+
+  function orderRows(rm) {
+    var rows = document.getElementById('orderRows');
+    var card = document.getElementById('orderCard');
+    var txt = document.getElementById('orderText');
+    var foot = document.getElementById('orderFoot');
+    var copy = document.getElementById('orderCopy');
+    var current = '';
+    rows.innerHTML = '';
+    rm.people.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'orow';
+      b.innerHTML = '<i class="st-' + p.state + '"></i><span>' + p.role + '</span><span class="st">' + p.state + '</span>';
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(rows.children, function (c) { c.classList.remove('is-on'); });
+        b.classList.add('is-on');
+        current = orderFor(rm.company.name || rm.company.id, p);
+        txt.textContent = current;
+        foot.textContent = 'Nothing is sent from this page. Copy, then send it to Instinct in the app.';
+        card.hidden = false;
+      });
+      rows.appendChild(b);
+    });
+    copy.addEventListener('click', function () {
+      if (!current) return;
+      var done = function () { foot.textContent = 'Copied. Send it to Instinct in the app.'; };
+      var fallback = function () {
+        var ta = document.createElement('textarea');
+        ta.value = current;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); }
+        catch (e) { foot.textContent = 'Could not copy. Select the sentence and copy it by hand.'; }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(current).then(done).catch(fallback);
+      } else fallback();
+    });
+  }
 
   function show(which) {
     var isIso = which === 'iso';
@@ -95,6 +180,7 @@
       document.getElementById('roomSub').textContent =
         room.people.length + ' at their desks · ' + Math.round(room.w) + ' m by ' + Math.round(room.d) + ' m floor';
       iso.appendChild(window.ROOM_2D.draw(room));
+      orderRows(room);
     })
     .catch(function () {
       document.getElementById('roomSub').textContent = 'no reading — the room cannot be drawn without live state';

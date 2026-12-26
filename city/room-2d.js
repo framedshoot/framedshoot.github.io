@@ -73,6 +73,16 @@
       }
     }
 
+    // a rug in the middle of the floor, so the room is not a bare plane
+    room.props.filter(function (p) { return p.kind === 'rug'; }).forEach(function (rg) {
+      var r1 = iso(g, rg.x - rg.w / 2, rg.z - rg.d / 2, ox, oy), r2 = iso(g, rg.x + rg.w / 2, rg.z - rg.d / 2, ox, oy);
+      var r3 = iso(g, rg.x + rg.w / 2, rg.z + rg.d / 2, ox, oy), r4 = iso(g, rg.x - rg.w / 2, rg.z + rg.d / 2, ox, oy);
+      g.fillStyle = '#7a4433';
+      g.beginPath(); g.moveTo(r1.x, r1.y); g.lineTo(r2.x, r2.y); g.lineTo(r3.x, r3.y); g.lineTo(r4.x, r4.y); g.closePath(); g.fill();
+      g.fillStyle = '#8a4a36';
+      g.beginPath(); g.moveTo(r1.x + 4, r1.y + 2); g.lineTo(r2.x - 2, r2.y + 4); g.lineTo(r3.x - 4, r3.y - 2); g.lineTo(r4.x + 2, r4.y - 4); g.closePath(); g.fill();
+    });
+
     // back and left walls, drawn as the two planes of the cutaway
     var wallH = room.h * TILE * 0.62;
     var w0 = iso(g, 0, 0, ox, oy), w1 = iso(g, room.w, 0, ox, oy), w2 = iso(g, 0, room.d, ox, oy);
@@ -110,16 +120,29 @@
       }
     });
 
-    // whiteboard on the far wall
+    // the wall board, carrying the company's real numbers
     room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (bd) {
       var a = iso(g, bd.x - bd.w / 2, 0.02, ox, oy), b = iso(g, bd.x + bd.w / 2, 0.02, ox, oy);
+      var topY = wallH * 0.05, botY = wallH * 0.99;
       g.fillStyle = '#e9e2cf';
-      g.beginPath(); g.moveTo(a.x, a.y - wallH * 0.34); g.lineTo(b.x, b.y - wallH * 0.34);
-      g.lineTo(b.x, b.y - wallH * 0.80); g.lineTo(a.x, a.y - wallH * 0.80); g.closePath(); g.fill();
-      g.strokeStyle = '#c05a44'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(a.x + 10, a.y - wallH * 0.55); g.lineTo(b.x - 18, b.y - wallH * 0.70); g.stroke();
-      g.strokeStyle = '#3f6fae';
-      g.beginPath(); g.moveTo(a.x + 10, a.y - wallH * 0.45); g.lineTo(b.x - 40, b.y - wallH * 0.52); g.stroke();
+      g.beginPath(); g.moveTo(a.x, a.y - topY); g.lineTo(b.x, b.y - topY);
+      g.lineTo(b.x, b.y - botY); g.lineTo(a.x, a.y - botY); g.closePath(); g.fill();
+      g.strokeStyle = '#b9b09a'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(a.x, a.y - botY); g.lineTo(b.x, b.y - botY); g.stroke();
+      if (room.board) {
+        g.save();
+        g.translate(a.x + 12, a.y - botY + 16);
+        g.rotate(0.4636);
+        g.fillStyle = '#2a2118';
+        g.font = 'bold 6px ui-monospace, monospace';
+        g.fillText(room.board.title, 0, 0);
+        g.font = '5px ui-monospace, monospace';
+        g.fillStyle = '#4a3d2a';
+        for (var ln = 0; ln < room.board.lines.length; ln++) {
+          g.fillText(room.board.lines[ln], 0, 7 + ln * 5);
+        }
+        g.restore();
+      }
     });
 
     // everything else in depth order
@@ -128,6 +151,18 @@
     room.people.forEach(function (p) { items.push({ z: p.z + 0.2, draw: function () { person(g, p, room, ox, oy, wallH); } }); });
     room.props.filter(function (p) { return p.kind === 'plant'; }).forEach(function (pl) {
       items.push({ z: pl.z, draw: function () { plant(g, pl, ox, oy); } });
+    });
+    room.props.filter(function (p) { return p.kind === 'cooler'; }).forEach(function (cl) {
+      items.push({ z: cl.z + 0.25, draw: function () {
+        box(g, cl.x - 0.24, cl.z - 0.24, 0.48, 0.48, 17, '#c9d3d8', '#8e9aa2', '#a9b6bd', ox, oy);
+        var t = iso(g, cl.x, cl.z, ox, oy);
+        rect(g, t.x - 4, t.y - 24, 8, 6, '#5aa0c8');
+      } });
+    });
+    room.props.filter(function (p) { return p.kind === 'bin'; }).forEach(function (bn) {
+      items.push({ z: bn.z + 0.2, draw: function () {
+        box(g, bn.x - 0.18, bn.z - 0.18, 0.36, 0.36, 12, '#4a4f63', '#2b2f42', '#3a3f55', ox, oy);
+      } });
     });
     items.sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { it.draw(); });
     labels(g, W);
@@ -154,9 +189,14 @@
     var b = iso(g, p.x, p.z, ox, oy);
     var col = C.shirt[(p.role.length + p.role.charCodeAt(0)) % C.shirt.length];
     var skin = C.skin[p.role.charCodeAt(0) % C.skin.length];
-    // chair
-    rect(g, b.x - 4, b.y - 4, 9, 3, '#2b2f42');
-    rect(g, b.x - 4, b.y - 14, 3, 11, '#2b2f42');
+    // chair: seat, back and legs, behind the person
+    var fwd = p.facing || -1;
+    rect(g, b.x - 5, b.y - 5, 11, 4, '#2b2f42');          // seat
+    rect(g, b.x - 5, b.y - 1, 2, 2, '#1b1e33');           // legs
+    rect(g, b.x + 4, b.y - 1, 2, 2, '#1b1e33');
+    rect(g, b.x - 5, b.y - 15, 11, 3, '#3a3f55');         // back top
+    rect(g, b.x - 5, b.y - 15, 2, 11, '#2b2f42');         // back posts
+    rect(g, b.x + 4, b.y - 15, 2, 11, '#2b2f42');
     // body
     rect(g, b.x - 3, b.y - 16, 6, 8, col);
     rect(g, b.x - 2, b.y - 20, 4, 4, skin);

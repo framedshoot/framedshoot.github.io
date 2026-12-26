@@ -9,6 +9,31 @@
     return new THREE.MeshLambertMaterial({ color: new THREE.Color(col) });
   }
 
+  function boardTexture(board) {
+    var c = document.createElement('canvas');
+    c.width = 512; c.height = 320;
+    var g = c.getContext('2d');
+    g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, 512, 320);
+    g.fillStyle = '#c9c1ab'; g.fillRect(0, 300, 512, 20);
+    if (board) {
+      g.fillStyle = '#2a2118';
+      g.font = 'bold 30px ui-monospace, monospace';
+      g.fillText(board.title, 26, 52);
+      g.fillStyle = '#c05a44'; g.fillRect(26, 66, 150, 3);
+      g.font = '26px ui-monospace, monospace';
+      g.fillStyle = '#3a3122';
+      for (var i = 0; i < board.lines.length; i++) {
+        g.fillText(board.lines[i], 26, 110 + i * 42);
+        g.fillStyle = ['#4f8a52', '#d99a1f', '#9a8264', '#c0392b'][i] || '#3a3122';
+        g.fillRect(6, 92 + i * 42, 10, 10);
+        g.fillStyle = '#3a3122';
+      }
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    return t;
+  }
+
   function build(room) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color('#0e1120');
@@ -118,6 +143,30 @@
         var bd = new THREE.Mesh(new THREE.BoxGeometry(pr.w, 1.5, 0.06), mat('#e9e2cf'));
         bd.position.set(pr.x, 1.75, pr.z);
         scene.add(bd);
+        var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.94, 1.38),
+          new THREE.MeshBasicMaterial({ map: boardTexture(room.board) }));
+        face.position.set(pr.x, 1.75, pr.z - 0.035);
+        face.rotation.y = Math.PI;
+        scene.add(face);
+      } else if (pr.kind === 'rug') {
+        var rug = new THREE.Mesh(new THREE.PlaneGeometry(pr.w, pr.d), mat('#6d3a2c'));
+        rug.rotation.x = -Math.PI / 2;
+        rug.position.set(pr.x, 0.006, pr.z);
+        scene.add(rug);
+        var inner = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.86, pr.d * 0.84), mat('#8a4a36'));
+        inner.rotation.x = -Math.PI / 2;
+        inner.position.set(pr.x, 0.008, pr.z);
+        scene.add(inner);
+      } else if (pr.kind === 'cooler') {
+        var body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.0, 0.48), mat('#c9d3d8'));
+        body.position.set(pr.x, 0.5, pr.z);
+        var bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 10), mat('#5aa0c8'));
+        bottle.position.set(pr.x, 1.2, pr.z);
+        scene.add(body, bottle);
+      } else if (pr.kind === 'bin') {
+        var bin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.42, 8), mat('#3a3f55'));
+        bin.position.set(pr.x, 0.21, pr.z);
+        scene.add(bin);
       }
     });
 

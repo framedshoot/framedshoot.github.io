@@ -56,11 +56,27 @@
     }
     room.props.push({ kind: 'board', x: room.w / 2, z: room.d - 0.12, w: Math.min(4.4, room.w * 0.45) });
     room.props.push({ kind: 'plant', x: 0.7, z: room.d - 0.8 });
+    room.props.push({ kind: 'cooler', x: room.w - 0.55, z: 1.15 });
+    room.props.push({ kind: 'bin', x: 1.05, z: room.d - 1.55 });
+    room.props.push({ kind: 'rug', x: room.w / 2, z: room.d / 2, w: Math.min(3.4, room.w * 0.34), d: Math.min(2.4, room.d * 0.30) });
     room.props.push({ kind: 'plant', x: room.w - 0.7, z: room.d - 0.8 });
     room.props.push({ kind: 'plant', x: room.w - 0.8, z: 0.9 });
     for (var wI = 0; wI < 3; wI++) {
       room.props.push({ kind: 'window', x: 0.06, z: 1.4 + wI * (room.d - 2.8) / 2, w: 1.5 });
     }
+    // what is written on the wall board: the company's own numbers, straight
+    // out of state.json, and a dash where a number was not supplied
+    function n(v) { return (typeof v === 'number') ? String(v) : '\u2014'; }
+    room.board = {
+      title: String(comp.name || comp.id || '').toUpperCase(),
+      lines: [
+        n(comp.working) + ' of ' + n(comp.workers) + ' at work',
+        n(comp.waiting) + ' waiting',
+        n(comp.idle) + ' idle',
+        n(comp.blocked) + ' blocked'
+      ]
+    };
+
     return room;
   }
 
