@@ -1,11 +1,11 @@
 {
  "schema": 1,
- "generated_at": "2026-12-26T13:47:40+05:45",
- "generated_at_utc": "2026-12-26T08:02:40+00:00",
+ "generated_at": "2026-12-26T13:57:37+05:45",
+ "generated_at_utc": "2026-12-26T08:12:37+00:00",
  "totals": {
-  "workers": 24,
-  "working": 18,
-  "waiting": 2,
+  "workers": 25,
+  "working": 20,
+  "waiting": 1,
   "idle": 4,
   "blocked": 0
  },
@@ -13,11 +13,11 @@
   {
    "id": "head",
    "name": "Head Office",
-   "purpose": "Direction, measurement and the platform",
+   "purpose": "Direction, platform and the founder's room",
    "workers": 4,
-   "working": 0,
-   "waiting": 1,
-   "idle": 3,
+   "working": 2,
+   "waiting": 0,
+   "idle": 2,
    "blocked": 0
   },
   {
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
-   "working": 4,
+   "workers": 3,
+   "working": 3,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -99,17 +99,19 @@
    "waiting": 0,
    "idle": 0,
    "blocked": 0
+  },
+  {
+   "id": "analysis",
+   "name": "Analysis",
+   "purpose": "Watches the city and decides what to improve",
+   "workers": 2,
+   "working": 1,
+   "waiting": 0,
+   "idle": 1,
+   "blocked": 0
   }
  ],
  "workers": [
-  {
-   "id": "w1ed3bf",
-   "role": "Proactive desk",
-   "company": "head",
-   "state": "idle",
-   "wakes": 1,
-   "expires": null
-  },
   {
    "id": "w4781d8",
    "role": "Peer channel",
@@ -127,12 +129,20 @@
    "expires": null
   },
   {
-   "id": "wfb1c2d",
-   "role": "Analytics",
+   "id": "w8d444a",
+   "role": "Desk",
    "company": "head",
-   "state": "waiting",
-   "wakes": 0,
-   "expires": "2026-12-27T07:59:57Z"
+   "state": "working",
+   "wakes": 1,
+   "expires": "2026-12-27T08:02:48Z"
+  },
+  {
+   "id": "wfc505c",
+   "role": "Desk",
+   "company": "head",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
   },
   {
    "id": "w6dd349",
@@ -155,7 +165,7 @@
    "role": "Look test",
    "company": "production",
    "state": "working",
-   "wakes": 0,
+   "wakes": 1,
    "expires": null
   },
   {
@@ -211,7 +221,7 @@
    "role": "Back catalogue",
    "company": "publishing",
    "state": "working",
-   "wakes": 0,
+   "wakes": 2,
    "expires": null
   },
   {
@@ -239,11 +249,11 @@
    "expires": "2026-12-27T07:52:41Z"
   },
   {
-   "id": "w5a4b5d",
-   "role": "QA harness",
+   "id": "wda66b7",
+   "role": "QA desk",
    "company": "testing",
    "state": "working",
-   "wakes": 0,
+   "wakes": 1,
    "expires": null
   },
   {
@@ -261,14 +271,6 @@
    "state": "working",
    "wakes": 0,
    "expires": "2026-12-27T07:42:47Z"
-  },
-  {
-   "id": "wd2164b",
-   "role": "Release pipeline",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": null
   },
   {
    "id": "we222d3",
@@ -293,6 +295,22 @@
    "state": "working",
    "wakes": 1,
    "expires": null
+  },
+  {
+   "id": "w1ed3bf",
+   "role": "Proactive desk",
+   "company": "analysis",
+   "state": "idle",
+   "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "wfb1c2d",
+   "role": "Analytics",
+   "company": "analysis",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-27T07:59:57Z"
   }
  ],
  "links": []

@@ -27,7 +27,7 @@ NPT = timezone(timedelta(hours=5, minutes=45))
 
 COMPANIES = [
     # id, display name, one-line function (public, generic)
-    ("head", "Head Office", "Direction, measurement and the platform"),
+    ("head", "Head Office", "Direction, platform and the founder's room"),
     ("research", "Research", "Picks what we cover next"),
     ("production", "Production", "Makes the films"),
     ("publishing", "Publishing", "Uploads, scheduling and packaging"),
@@ -36,6 +36,7 @@ COMPANIES = [
     ("testing", "Testing", "Quality gates and review"),
     ("infra", "Security & Infrastructure", "App, hosting and render farm"),
     ("sales", "Sales", "Outreach and revenue"),
+    ("analysis", "Analysis", "Watches the city and decides what to improve"),
 ]
 COMPANY_IDS = [c[0] for c in COMPANIES]
 
@@ -43,7 +44,7 @@ COMPANY_IDS = [c[0] for c in COMPANIES]
 # Labels are curated so nothing about strategy, channels, topics or money
 # leaks through a role name.
 ROLE_TABLE = {
-    "analytics desk": ("head", "Analytics"),
+    "analytics desk": ("analysis", "Analytics"),
     "packaging desk": ("publishing", "Packaging"),
     "storytelling engine": ("learning", "Storytelling engine"),
     "render speed and free gpu": ("infra", "Render speed"),
@@ -66,7 +67,7 @@ ROLE_TABLE = {
     "zippycast comment replies": ("community", "Comment replies"),
     "instinct-to-instinct": ("head", "Peer channel"),
     "agent mail notification manager": ("head", "Mail desk"),
-    "proactive value creation": ("head", "Proactive desk"),
+    "proactive value creation": ("analysis", "Proactive desk"),
 }
 
 # Fallback for agents hired after this file was written: keyword -> company.
