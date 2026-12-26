@@ -56,19 +56,24 @@
       if (Math.abs(sx - boardX) > boardHalf + 0.35) room.shelves.push({ x: sx, z: 0.42, h: 2.1 });
     });
     room.props.push({ kind: 'board', x: room.w / 2, z: 0.16, w: Math.min(4.4, room.w * 0.45) });
-    room.props.push({ kind: 'plant', x: 0.7, z: room.d - 0.8 });
+    room.props.push({ kind: 'plant', x: 0.55, z: 4.35 });
     room.props.push({ kind: 'cooler', x: room.w - 0.55, z: 1.15 });
     room.props.push({ kind: 'bin', x: 1.05, z: room.d - 1.55 });
     room.props.push({ kind: 'cabinet', x: 0.42, z: room.d * 0.42, w: 0.5, d: 2.0 });
     room.props.push({ kind: 'cabinet', x: room.w - 0.42, z: 0.95, w: 0.5, d: 1.6 });
-    room.props.push({ kind: 'plant', x: 2.2, z: room.d - 0.55 });
+    room.props.push({ kind: 'plant', x: 1.55, z: room.d - 0.28 });
     room.props.push({ kind: 'rug', x: room.w / 2, z: room.d / 2, w: Math.min(3.4, room.w * 0.34), d: Math.min(2.4, room.d * 0.30) });
-    room.props.push({ kind: 'plant', x: 3.5, z: room.d - 0.5 });
+    room.props.push({ kind: 'plant', x: room.w - 0.7, z: 2.4 });
     room.props.push({ kind: 'plant', x: room.w - 0.8, z: 0.9 });
 
     // the lift and the stairs are one block against the right wall, clear of the
     // desks, and the meeting table takes the open floor in front of them. The
     // walk from the lift doors to the chair is the path the room is built around.
+    // keep the near field of the first person camera clear: it stands in the
+    // back-left corner, so nothing is placed within about a metre of it
+    room.props = room.props.filter(function (pr) {
+      return Math.hypot(pr.x - 0.85, pr.z - (room.d - 0.7)) > 1.15 || pr.kind === 'rug';
+    });
     var liftZ = Math.min(4.0, room.d * 0.56);
     var lift = { kind: 'lift', x: room.w - 0.45, z: liftZ, w: 0.90, d: 1.25 };
     room.props.push(lift);
