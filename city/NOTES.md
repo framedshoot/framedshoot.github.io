@@ -38,3 +38,20 @@
 5. Settings page: password field that normalises + SHA-256s locally and shows a copyable "set the city password to <hash>" line; says it goes live when Instinct sets it; shows password last-changed from state.json; no localStorage change, nothing sent, no other toggles.
 6. Events panel: events[{ts, kind, building, text}] in state.json from real sources (task completions/failures, todo status changes, commits/deploys, publishes). Rendered as a "today" list and hung on the building. Empty means "nothing recorded yet"; unreadable says so.
 7. Chat view: parked pending Ankit's answer on the account. Encrypted-file-in-repo rejected (permanent git history + offline attack).
+
+## 18:40 - the room as a place (from Ankit's hand sketch). NOT BUILT.
+Sketch: /downloads/3457a4c1-a7eb-44bc-a430-df860e5d199f-8fb1f942-6e8574be.jpg
+Layout: building name + back top left; numbered floor strip down the left edge; live workers top right; controls (view mode) on the right, both panels can be hidden; the office view is the centre and IS the interface - "no need for buttons around here, I can click on a worker directly and order him"; top floor has the CEO room and a meeting room; "when I call them they actually come in, using elevator or the stairs".
+
+Pieces 1-3 (one run, after measurement + density):
+- room-data.js gains floor + floors; header reads "floor N of M"; floor strip is real, floors with no plan say "no floor plan yet".
+- delete the bottom order bar; click a worker -> card on them with the same sentence + Copy.
+- live workers + controls become edge panels with a hide toggle, open on a fresh load.
+
+Piece 4 (own run): the arrival. Presence follows the data: working = in the room, waiting/idle = NOT in the room (empty chair). Calling an absent worker walks them in from the door/lift to their desk and they sit. Once called they stay seated until the data changes (per-session page memory, never in state.json); the card still shows the real state.
+- One line in the room, once: calling a desk sends the order to the worker there; it is not a claim that an agent moved.
+- Do NOT polish anything around the current room frame (the bottom bar especially) - it is being replaced.
+
+Sitting (same run, second step, walk first): he can take a chair in the top-floor meeting room; seated eye height, collision with the table, roster of who else is in the meeting. Walk first, chair second; if the budget runs out after the walk, say so rather than ship a broken chair.
+- Roster: STRICT. No meeting state added to worker data just to fill seats, no calendar read into a public file. Until a publishable roster exists the seats are empty and the room says no meeting is recorded. Desk names only if it is ever built, and that is Ankit's decision.
+- His own chair is the only entry in the room that does not come from the data, because he is in it. Comment that in the code so nobody extends the exception.
