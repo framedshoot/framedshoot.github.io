@@ -38,7 +38,19 @@
   var dpr = Math.min(window.devicePixelRatio || 1, 2);
   var vw = 0, vh = 0;
 
-  var cam = { scale: 1, ox: 0, oy: 0 };
+  var cam = { scale: 1, ox: 0, oy: 0, px: 0, py: 0 };
+  var ROT = 0, ZOOM = 1;                // yaw in radians, pinch zoom multiplier
+
+  function rotPt(X, Y) {
+    if (!ROT) return [X, Y];
+    var dx = X - cam.px, dy = Y - cam.py, c = Math.cos(ROT), sn = Math.sin(ROT);
+    return [cam.px + dx * c - dy * sn, cam.py + dx * sn + dy * c];
+  }
+  function unrotPt(X, Y) {
+    if (!ROT) return [X, Y];
+    var dx = X - cam.px, dy = Y - cam.py, c = Math.cos(-ROT), sn = Math.sin(-ROT);
+    return [cam.px + dx * c - dy * sn, cam.py + dx * sn + dy * c];
+  }
 
   function cityTop() {
     var t = 60;
@@ -85,13 +97,17 @@
     var bb = sceneBBox();
     var padX = vw < 700 ? 6 : 16, padT = vw < 700 ? 96 : 66, padB = (vw < 700 ? 16 : 24) + sheetInset();
     var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
-    var sW = availW / (bb.x1 - bb.x0), sH = availH / (bb.y1 - bb.y0);
-    var s = Math.min(sW, sH);
-    
+    var bw = bb.x1 - bb.x0, bh = bb.y1 - bb.y0;
+    // scale is set by the unrotated fit: spinning the diorama must not shrink the
+    // city, so the plate's far corners crop instead
+    var s = Math.min(availW / bw, availH / bh) * ZOOM;
+
     cam.scale = s;
-    cam.ox = padX + (availW - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s;
+    cam.ox = padX + (availW - bw * s) / 2 - bb.x0 * s;
     var vAlign = 0.5;
-    cam.oy = padT + (availH - (bb.y1 - bb.y0) * s) * vAlign - bb.y0 * s;
+    cam.oy = padT + (availH - bh * s) * vAlign - bb.y0 * s;
+    cam.px = cam.ox + (bb.x0 + bw / 2) * s;
+    cam.py = cam.oy + (bb.y0 + bh / 2) * s;
     groundCache = null;
   }
 
@@ -768,15 +784,20 @@
       var Y = by + bh * 0.55;
       if (Y + ph / 2 > by + bh) Y = by + bh - ph / 2;
       if (Y - ph / 2 < by) Y = by + ph / 2;
+      var rp = rotPt(X, Y);
+      ctx.save();
+      ctx.translate(rp[0], rp[1]);
+      if (ROT) ctx.rotate(-ROT);
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(X - pw / 2, Y - ph / 2, pw, ph, Math.min(4, ph / 2));
-      else ctx.rect(X - pw / 2, Y - ph / 2, pw, ph);
+      if (ctx.roundRect) ctx.roundRect(-pw / 2, -ph / 2, pw, ph, Math.min(4, ph / 2));
+      else ctx.rect(-pw / 2, -ph / 2, pw, ph);
       ctx.fillStyle = 'rgba(255,252,245,.93)'; ctx.fill();
       ctx.strokeStyle = 'rgba(120,92,58,.34)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = 'rgba(70,48,28,.96)';
       for (t = 0; t < lines.length; t++) {
-        ctx.fillText(lines[t], X, Y - ph / 2 + 2.2 + (size + 1.3) * (t + 0.5) + 0.4);
+        ctx.fillText(lines[t], 0, -ph / 2 + 2.2 + (size + 1.3) * (t + 0.5) + 0.4);
       }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -788,10 +809,12 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ensureGround();
+    // the ground cache is stored in device pixels, so it rotates in device pixels too
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (ROT) { ctx.translate(cam.px * dpr, cam.py * dpr); ctx.rotate(ROT); ctx.translate(-cam.px * dpr, -cam.py * dpr); }
     ctx.drawImage(groundCache, 0, 0);
 
     // entities, painted back to front
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var ents = [];
     for (var bi2 = 0; bi2 < BUILDINGS.length; bi2++) {
       var bb = BUILDINGS[bi2];
@@ -809,13 +832,18 @@
       var e = ents[i];
       if (e.b) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (ROT) { ctx.translate(cam.px, cam.py); ctx.rotate(ROT); ctx.translate(-cam.px, -cam.py); }
         var sp = buildingSprite(e.b);
         ctx.drawImage(sp, (e.b._bx * cam.scale + cam.ox) - e.b._pad / dpr, (e.b._by * cam.scale + cam.oy) - e.b._pad / dpr, sp.width / dpr, sp.height / dpr);
       } else if (e.c) {
-        ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (ROT) { ctx.translate(cam.px, cam.py); ctx.rotate(ROT); ctx.translate(-cam.px, -cam.py); }
+        ctx.transform(cam.scale, 0, 0, cam.scale, cam.ox, cam.oy);
         drawCar(e.c);
       } else {
-        ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (ROT) { ctx.translate(cam.px, cam.py); ctx.rotate(ROT); ctx.translate(-cam.px, -cam.py); }
+        ctx.transform(cam.scale, 0, 0, cam.scale, cam.ox, cam.oy);
         if (e.p.state === 'working') drawDesk(e.p);
         drawPerson(e.p, t);
       }
@@ -1025,8 +1053,9 @@
     });
   }
 
-  function hitBuilding(x, y) {
-    var best = null, bestD = -1e9;
+  function hitBuilding(X0, Y0) {
+    var u = unrotPt(X0, Y0), x = u[0], y = u[1];
+    var best = null, bestA = 1e18;
     for (var i = 0; i < BUILDINGS.length; i++) {
       var b = BUILDINGS[i];
       if (!b._s) continue;
@@ -1034,8 +1063,8 @@
       var bx = b._bx * cam.scale + cam.ox + pad, by = b._by * cam.scale + cam.oy + pad;
       var bw = b._s.width / dpr - 2 * pad, bh = b._s.height / dpr - 2 * pad;
       if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) {
-        var d = (b.x + b.w) + (b.y + b.d);
-        if (d > bestD) { bestD = d; best = b; }
+        var a = bw * bh;
+        if (a < bestA) { bestA = a; best = b; }
       }
     }
     return best;
@@ -1077,11 +1106,82 @@
     fit();
   }
 
-  document.getElementById('city').addEventListener('pointerdown', function (e) {
-    var r = this.getBoundingClientRect();
-    var b = hitBuilding(e.clientX - r.left, e.clientY - r.top);
-    if (b) openCompany(b); else closeSheet();
+  // ---- gestures: tap opens a building, drag spins the city, pinch zooms
+  var cv = document.getElementById('city');
+  var ptrs = {}, dragging = false, moved = 0, pinch0 = 0, zoom0 = 1, downT = 0;
+
+  function ptrCount() { var n = 0; for (var k in ptrs) if (ptrs[k]) n++; return n; }
+  function ptrDist() {
+    var a = [], k;
+    for (k in ptrs) if (ptrs[k]) a.push(ptrs[k]);
+    if (a.length < 2) return 0;
+    return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+  }
+  function local(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+  cv.addEventListener('pointerdown', function (e) {
+    var p = local(e);
+    ptrs[e.pointerId] = p;
+    if (ptrCount() === 1) { dragging = true; moved = 0; downT = performance.now(); }
+    if (ptrCount() === 2) { pinch0 = ptrDist(); zoom0 = ZOOM; dragging = false; }
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) {} }
   });
+
+  cv.addEventListener('pointermove', function (e) {
+    if (!ptrs[e.pointerId]) return;
+    var p = local(e), prev = ptrs[e.pointerId];
+    ptrs[e.pointerId] = p;
+    if (ptrCount() >= 2) {
+      var d = ptrDist();
+      if (pinch0 > 8 && d > 8) {
+        ZOOM = Math.max(1, Math.min(2.6, zoom0 * (d / pinch0)));
+        fit();
+      }
+      return;
+    }
+    if (!dragging) return;
+    var dx = p.x - prev.x;
+    moved += Math.abs(dx) + Math.abs(p.y - prev.y);
+    if (moved > 6) {
+      // a turntable nudge, not a spin: past ~25 deg a rotated isometric stops
+      // reading as a city and starts reading as a tilted photograph
+      var lim = 0.44;
+      ROT = Math.max(-lim, Math.min(lim, ROT + dx * 0.0075));
+    }
+  });
+
+  function endPtr(e) {
+    if (!ptrs[e.pointerId]) return;
+    var wasSingle = ptrCount() === 1;
+    delete ptrs[e.pointerId];
+    if (ptrCount() === 0) {
+      if (wasSingle && dragging && moved <= 6 && performance.now() - downT < 600) {
+        var b = hitBuilding(0, 0);
+        var p0 = local(e);
+        b = hitBuilding(p0.x, p0.y);
+        if (b) openCompany(b); else closeSheet();
+      } else if (dragging && moved > 6) {
+        fit();
+      }
+      dragging = false; pinch0 = 0;
+    }
+  }
+  cv.addEventListener('pointerup', endPtr);
+  cv.addEventListener('pointercancel', endPtr);
+
+  cv.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
+      e.preventDefault();
+      ZOOM = Math.max(1, Math.min(2.6, ZOOM * (e.deltaY < 0 ? 1.06 : 0.94)));
+      fit();
+    }
+  }, { passive: false });
+
+  window.__view = {
+    rot: function (v) { ROT = v; fit(); },
+    zoom: function (v) { ZOOM = v; fit(); },
+    get: function () { return { ROT: ROT, ZOOM: ZOOM, scale: cam.scale, px: cam.px, py: cam.py }; }
+  };
   document.getElementById('sheetClose').addEventListener('click', closeSheet);
   window.__open = openCompany;
 
