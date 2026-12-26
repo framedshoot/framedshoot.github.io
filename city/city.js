@@ -600,6 +600,15 @@
         if (!hit) { X = lx; Y = ly; placed = true; }
       }
       if (!placed) continue;
+      var anchor = iso(o2[0] + PLOT - 0.12, o2[1] + PLOT - 0.12, 0);
+      var ax = anchor[0] * cam.scale + cam.ox, ay = anchor[1] * cam.scale + cam.oy;
+      if (Math.abs(ax - X) + Math.abs(ay - Y) > 14) {
+        ctx.strokeStyle = 'rgba(120,92,58,.42)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(ax, ay); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ax, ay, 2.2, 0, 7);
+        ctx.fillStyle = 'rgba(120,92,58,.62)'; ctx.fill();
+      }
       var tw = ctx.measureText(txt).width;
       var pw = tw + 10, ph = size + 7;
       ctx.beginPath();
@@ -654,8 +663,7 @@
   function loop(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    stepPeople(dt);
-    render();
+    if (SECTION === 'city') { stepPeople(dt); render(); }
     requestAnimationFrame(loop);
   }
 
@@ -672,7 +680,6 @@
   }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', function () { setTimeout(resize, 250); });
-  document.getElementById('zoomBtn').addEventListener('click', function () { resize(); });
 
   // ------------------------------------------------------------------- state
   var state = null, stateAge = 0;
@@ -734,6 +741,7 @@
         stateAge = Math.max(0, Math.round((Date.now() - new Date(j.generated_at).getTime()) / 60000));
         buildPeople();
         paintHud();
+        if (SECTION === 'work') renderWork();
         document.getElementById('hudClock').textContent = fmtClock(new Date(j.generated_at));
       })
       .catch(function () { state = null; paintHud(); });
@@ -746,6 +754,109 @@
   }, 20000);
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+
+  // ---------------------------------------------------------------- sections
+  var SECTION = 'city';
+
+  function setSection(name) {
+    SECTION = name;
+    var panels = { city: 'stage', analytics: 'p-analytics', work: 'p-work', money: 'p-money' };
+    Object.keys(panels).forEach(function (k) {
+      var el = document.getElementById(panels[k]);
+      if (el) el.classList.toggle('is-on', k === name);
+    });
+    var btns = document.querySelectorAll('.rail-btn');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('is-on', btns[i].getAttribute('data-section') === name);
+    var lg = document.getElementById('legend');
+    if (lg) lg.style.display = (name === 'city') ? '' : 'none';
+    if (name === 'city') resize();
+    if (name === 'analytics') renderAnalytics();
+    if (name === 'work') renderWork();
+    if (name === 'money') renderMoney();
+  }
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  function metricRow(k, v, why) {
+    var na = (v === null || v === undefined || v === '' || Number.isNaN(v));
+    return '<div class="metric"><span class="k">' + esc(k) + '</span><span class="v' + (na ? ' na' : '') + '">' +
+      (na ? 'unavailable' : esc(v)) + '</span></div>' + (na && why ? '<p class="why">' + esc(why) + '</p>' : '');
+  }
+
+  function renderAnalytics() {
+    var note = document.getElementById('anNote');
+    var body = document.getElementById('anBody');
+    note.textContent = 'Per-video numbers for both channels, read from analytics.json beside this page.';
+    fetch('analytics.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
+      .then(function (j) {
+        if (!j || !j.channels || !j.channels.length) throw new Error('empty');
+        var html = '';
+        j.channels.forEach(function (ch) {
+          html += '<div class="card"><h3>' + esc(ch.name || 'Channel') + '</h3>';
+          var vids = ch.videos || [];
+          if (!vids.length) html += '<p class="why">No video rows in the feed yet.</p>';
+          vids.forEach(function (v) {
+            html += '<div style="padding:8px 0;border-bottom:1px dashed rgba(120,92,58,.16)">' +
+              '<div style="font-size:12.5px;font-weight:600;margin-bottom:2px">' + esc(v.title || 'Untitled') + '</div>' +
+              '<div style="font-size:11px;color:#7c6448">' +
+              'views ' + (v.views == null ? 'unavailable' : v.views) +
+              ' · impressions ' + (v.impressions == null ? 'unavailable' : v.impressions) +
+              ' · CTR ' + (v.ctr == null ? 'unavailable' : v.ctr + '%') +
+              ' · avg view ' + (v.avd_seconds == null ? 'unavailable' : v.avd_seconds + 's') +
+              '</div></div>';
+          });
+          html += '</div>';
+        });
+        body.innerHTML = html;
+        note.textContent = 'Read from analytics.json, generated ' + (j.generated_at || 'at an unknown time') + '.';
+      })
+      .catch(function () {
+        note.textContent = 'No analytics feed has been published yet, so nothing here is measured.';
+        body.innerHTML = '<div class="card"><h3>Both channels</h3>' +
+          metricRow('Views per video', null, 'The desk that owns the numbers has not published a feed to city/analytics.json yet.') +
+          metricRow('Views per day', null, 'Same feed.') +
+          metricRow('Thumbnail impressions', null, 'Same feed.') +
+          metricRow('Click-through rate', null, 'Same feed.') +
+          metricRow('Average view duration', null, 'Same feed.') +
+          '</div><div class="card"><p class="why" style="margin:0">This section shows unavailable rather than a zero, because a zero would be a claim we have not measured.</p></div>';
+      });
+  }
+
+  function renderWork() {
+    var body = document.getElementById('workBody');
+    if (!state || !state.companies) { body.innerHTML = '<div class="card"><p class="why" style="margin:0">Waiting for live state.</p></div>'; return; }
+    var t = state.totals || {};
+    var html = '<div class="card"><h3>Right now</h3>' +
+      metricRow('Desks working', (t.working || 0) + ' of ' + (t.workers || 0)) +
+      metricRow('Waiting on someone else', t.waiting || 0) +
+      metricRow('Nothing assigned', t.idle || 0) +
+      metricRow('Blocked', t.blocked || 0) + '</div>';
+    html += '<div class="card"><h3>By company</h3>';
+    var accent = { head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
+      community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
+      sales:'#a87c1f', analysis:'#1f6f8b' };
+    state.companies.forEach(function (c) {
+      var st = c.blocked ? 'blocked' : (c.working ? 'working' : (c.waiting ? 'waiting' : 'idle'));
+      html += '<div class="drow"><i style="background:' + (accent[c.id] || '#8a7357') + '"></i>' +
+        '<span class="nm">' + esc(c.name) + '</span><span class="st">' + st + '</span>' +
+        '<span class="n">' + c.workers + '</span></div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
+  }
+
+  function renderMoney() {
+    document.getElementById('moneyBody').innerHTML =
+      '<div class="card"><p class="big">Nothing earned or spent has been recorded.</p>' +
+      '<p class="why" style="margin:0">This section only shows money that has actually been recorded somewhere we can read. ' +
+      'No sale has completed and no purchase has been made, so there is nothing to show. It will not display a zero as if it were a result.</p></div>';
+  }
+
+  document.getElementById('rail').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.rail-btn') : null;
+    if (b) setSection(b.getAttribute('data-section'));
+  });
 
   window.__city = { BUILDINGS: BUILDINGS, cam: cam, iso: iso };
   resize();
