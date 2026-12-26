@@ -318,7 +318,7 @@
 
   var buildings = window.CITY_BUILDINGS || [];
   var accent = window.CITY_ACCENT || {};
-  var LABELS = { head:'HEAD OFFICE', research:'RESEARCH', production:'PRODUCTION', publishing:'PUBLISHING',
+  var LABELS = { head:'HQ', research:'RESEARCH', production:'PRODUCTION', publishing:'PUBLISHING',
     community:'COMMUNITY', learning:'LEARNING', testing:'TESTING', infra:'INFRASTRUCTURE',
     sales:'SALES', analysis:'ANALYSIS' };
 
@@ -396,6 +396,21 @@
     // biggest on screen first, so a far view keeps the labels that carry and
     // drops the ones that would have to be dragged away from their building
     placed.sort(function (a, b) { return (b.size || 0) - (a.size || 0) || a.box.depth - b.box.depth; });
+    // Below 420px of stage width ten labels cannot be read. The map names the four
+    // floors carrying the most desks and leaves the rest to the tap. Which four is
+    // decided by the work, never by which labels happen to collide: a label that
+    // appears or disappears because the camera moved is a map that lies.
+    if (stageW <= 420) {
+      var per = {};
+      ((lastState && lastState.workers) || []).forEach(function (w) {
+        per[w.company] = (per[w.company] || 0) + 1;
+      });
+      placed.sort(function (a, b) {
+        return (per[b.id] || 0) - (per[a.id] || 0) || (b.size || 0) - (a.size || 0);
+      });
+      placed.forEach(function (l, i) { if (i >= 4) l.el.style.visibility = 'hidden'; });
+      placed = placed.slice(0, 4);
+    }
     var taken = [], dropped = [];
     // no sliding sideways: a label sits on its own building or it is not shown.
     // Sliding is what turned a far view into a stack of tags over the middle.
@@ -541,6 +556,7 @@
     }
 
     labels.push({ el: makeLabel(LABELS[b.id] || b.id.toUpperCase()),
+                  id: b.id,
                   anchor: new THREE.Vector3(mesh.position.x, h + 0.35, mesh.position.z) });
   });
 
