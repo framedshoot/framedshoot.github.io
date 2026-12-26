@@ -664,8 +664,8 @@
     var hit = false;
     buildings.forEach(function (b) {
       var p0 = place(b);
-      if (x > p0.x - 0.75 && x < p0.x + b.w + 0.75 &&
-          z > p0.y - 0.75 && z < p0.y + b.d + 0.75) hit = true;
+      if (x > p0.x - 1.05 && x < p0.x + b.w + 1.05 &&
+          z > p0.y - 1.05 && z < p0.y + b.d + 1.05) hit = true;
     });
     return hit;
   }
@@ -698,7 +698,7 @@
       for (var q = 0; q < ROWS; q++) {
         if ((k + q) % 2) continue;
         var side = ((k + q) % 2) ? 1 : -1;
-        var car = kit.vehicle({ rank: 1 + ((k + q) % 5), scale: S * 0.9 });
+        var car = kit.vehicle({ rank: 1 + ((k + q) % 5), scale: S * 0.82 });
         car.position.set(rx + side * (ROAD / 2 - 0.26), 0.03, q * (PLOT + ROAD) + PLOT / 2 + side * 0.4);
         car.rotation.y = Math.PI / 2 * side;
         if (!nearBuilding(car.position.x, car.position.z)) grp.add(car);
@@ -709,7 +709,7 @@
       for (var q2 = 0; q2 < COLS; q2++) {
         if ((k + q2) % 2) continue;
         var side2 = ((k + q2) % 2) ? 1 : -1;
-        var car2 = kit.vehicle({ rank: 1 + ((k + q2 + 2) % 5), scale: S * 0.9 });
+        var car2 = kit.vehicle({ rank: 1 + ((k + q2 + 2) % 5), scale: S * 0.82 });
         car2.position.set(q2 * (PLOT + ROAD) + PLOT / 2 + side2 * 0.4, 0.03, rz + side2 * (ROAD / 2 - 0.26));
         car2.rotation.y = side2 > 0 ? 0 : Math.PI;
         if (!nearBuilding(car2.position.x, car2.position.z)) grp.add(car2);
@@ -722,7 +722,7 @@
       for (var gz = -9; gz < H + 9; gz += 4.4) {
         if (((gi * 3 + Math.round(gz)) % 3) === 0) continue;
         var sgn = ((gi + Math.round(gz)) % 2) ? 1 : -1;
-        var c3 = kit.vehicle({ rank: 1 + (((gi * 3 + Math.round(gz)) % 5) + 5) % 5, scale: S * 0.9 });
+        var c3 = kit.vehicle({ rank: 1 + (((gi * 3 + Math.round(gz)) % 5) + 5) % 5, scale: S * 0.82 });
         c3.position.set(gx + sgn * (ROAD / 2 - 0.26), 0.03, gz);
         c3.rotation.y = Math.PI / 2 * sgn;
         if (!nearBuilding(c3.position.x, c3.position.z)) grp.add(c3);
@@ -733,7 +733,7 @@
       for (var gxr = -9; gxr < W + 9; gxr += 4.4) {
         if (((gj * 3 + Math.round(gxr)) % 3) === 1) continue;
         var sgn2 = ((gj + Math.round(gxr)) % 2) ? 1 : -1;
-        var c4 = kit.vehicle({ rank: 1 + (((gj * 3 + Math.round(gxr)) % 5) + 5) % 5, scale: S * 0.9 });
+        var c4 = kit.vehicle({ rank: 1 + (((gj * 3 + Math.round(gxr)) % 5) + 5) % 5, scale: S * 0.82 });
         c4.position.set(gxr, 0.03, gzr + sgn2 * (ROAD / 2 - 0.26));
         c4.rotation.y = sgn2 > 0 ? 0 : Math.PI;
         if (!nearBuilding(c4.position.x, c4.position.z)) grp.add(c4);
