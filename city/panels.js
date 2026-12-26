@@ -50,9 +50,9 @@
               '<div style="font-size:12.5px;font-weight:600;margin-bottom:2px">' + esc(v.title || 'Untitled') + '</div>' +
               '<div style="font-size:11px;color:#7c6448">' +
               (v.published ? esc(v.published) + ' · ' : '') +
-              'views ' + (v.views == null ? 'unavailable' : v.views) +
-              ' · likes ' + (v.likes == null ? 'unavailable' : v.likes) +
-              ' · comments ' + (v.comments == null ? 'unavailable' : v.comments) + '</div></div>';
+              'views ' + (v.views == null ? 'unavailable' : esc(String(v.views))) +
+              ' · likes ' + (v.likes == null ? 'unavailable' : esc(String(v.likes))) +
+              ' · comments ' + (v.comments == null ? 'unavailable' : esc(String(v.comments))) + '</div></div>';
           });
           html += '</div>';
         });
