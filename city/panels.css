@@ -105,3 +105,7 @@
   .an-chips{gap:5px}
   .an-plot{height:120px}
 }
+
+/* the whole channel, scrolled inside the card rather than cut off by the panel */
+.an-films{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:4px}
+@media (max-width:520px){.an-films{max-height:52vh}}

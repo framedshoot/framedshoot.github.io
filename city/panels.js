@@ -165,7 +165,26 @@
       if (!anExact(v.views)) o.exact = false;
     });
     order.sort();
-    return order.map(function (d) { return map[d]; });
+    if (!order.length) return [];
+    // Cumulative views to date, one point per day in the period: each day carries
+    // every view of every film published on or before it. Views over time, which
+    // is what Studio shows - not a picture of the publishing schedule, where a day
+    // with no upload reads as a collapse to zero.
+    function nextDay(d) {
+      var p = d.split('-');
+      var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+      dt.setUTCDate(dt.getUTCDate() + 1);
+      return dt.toISOString().slice(0, 10);
+    }
+    var end = order[order.length - 1], day = order[0];
+    var out = [], cum = 0, exact = true, films = 0, guard = 0;
+    while (day <= end && guard++ < 400) {
+      var o = map[day];
+      if (o) { cum += o.n; films += o.films; if (!o.exact) exact = false; }
+      out.push({ d: day, n: cum, exact: exact, films: films, added: o ? o.films : 0 });
+      day = nextDay(day);
+    }
+    return out;
   }
 
   var AN = { data: null, sel: 'all' };
@@ -212,7 +231,7 @@
     svg.setAttribute('width', W);
     svg.setAttribute('height', H);
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Views by publish date');
+    svg.setAttribute('aria-label', 'Views to date');
     function el(name, attrs) {
       var e = document.createElementNS(SVGNS, name);
       Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
@@ -267,6 +286,9 @@
       var zero = el('text', { x: 1, y: H - BOT - 5, class: 'an-zero' });
       zero.textContent = '0';
       svg.appendChild(zero);
+      var topLab = el('text', { x: 1, y: TOP + 9, class: 'an-zero' });
+      topLab.textContent = anValue(max, true);
+      svg.appendChild(topLab);
     }
 
     var vline = el('line', { y1: TOP, y2: H - BOT, class: 'an-cursor' });
@@ -341,8 +363,13 @@
       '<div class="an-sub">' + esc(sel.name) + ' · ' + vids.length + (vids.length === 1 ? ' film' : ' films') +
       (dates.length ? ' · ' + esc(anDayLabel(dates[0])) + ' to ' + esc(anDayLabel(dates[dates.length - 1])) : '') +
       '</div><p class="why">No earlier period to compare with yet, so there is no change to show.</p></div>' +
-      '<div class="an-plain"><p class="an-plabel">views by publish date</p><div class="an-plot" id="anPlot"></div></div>' +
-      '<div class="card"><h3>Videos</h3><p class="an-h">Views per film</p>' + anFilms(vids, colourOf) + '</div>';
+      '<div class="an-plain"><p class="an-plabel">views to date</p><div class="an-plot" id="anPlot"></div></div>' +
+      '<div class="card"><h3>Videos</h3><p class="an-h">Views per film</p><div class="an-films">' +
+      anFilms(vids.slice().sort(function (a, b) {
+        var ad = a.published ? String(a.published) : '', bd = b.published ? String(b.published) : '';
+        if (ad !== bd) return ad < bd ? 1 : -1;
+        return (anNum(b.views_n) || 0) - (anNum(a.views_n) || 0);
+      }), colourOf) + '</div></div>';
 
     body.innerHTML = html;
     drawPlot(document.getElementById('anPlot'), series, colour);
