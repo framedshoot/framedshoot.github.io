@@ -7,7 +7,7 @@
   // ---------------------------------------------------------------- geometry
   var TW = 60, TH = 30;                 // iso tile size in world px
   var COLS = 3, ROWS = 4;
-  var PLOT = 3.6, ROAD = 1.0, MARGIN = 1.15;
+  var PLOT = 3.9, ROAD = 1.05, MARGIN = 1.15;
   var W = COLS * PLOT + (COLS - 1) * ROAD;   // plate size in tiles
   var H = ROWS * PLOT + (ROWS - 1) * ROAD;
   var MAX_H = 200;                      // tallest building, for camera fit
@@ -174,8 +174,9 @@
     { id:'research', plot:[1,0], ox:0.20, oy:0.20, w:2.60, d:2.60, h:88, roof:'ac', body:'#37484b' },
     { id:'learning', plot:[2,0], ox:0.18, oy:0.18, w:2.70, d:2.70, h:106, roof:'garden', body:'#463a5c' },
     { id:'production', plot:[0,1], ox:0.10, oy:0.10, w:3.05, d:2.95, h:96, roof:'vents', body:'#4a3a3a' },
-    { id:'analysis', plot:[1,1], ox:0.22, oy:0.22, w:2.75, d:2.75, h:168, base:16, roof:'antenna', body:'#3c4763' },
-    { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:112, roof:'dish', body:'#37425c' }
+    { id:'analysis', plot:[1,3], ox:0.25, oy:0.25, w:2.90, d:2.90, h:176, base:18, roof:'antenna', body:'#3c4763' },
+    { id:'publishing', plot:[2,1], ox:0.28, oy:0.28, w:2.40, d:2.40, h:112, roof:'dish', body:'#37425c' },
+    { id:'testing', plot:[1,1], ox:0.30, oy:0.30, w:2.35, d:2.35, h:84, roof:'ac', body:'#38493f' }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
