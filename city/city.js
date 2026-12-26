@@ -6,7 +6,8 @@
 
   // ---------------------------------------------------------------- geometry
   var TW = 60, TH = 39;                 // iso tile size in world px
-  var COLS = 3, ROWS = 4;
+  var CONCEPT = /[?&]concept=1/.test(location.search);   // concept render: a bigger plate, nothing else changes
+  var COLS = 3, ROWS = CONCEPT ? 7 : 4;
   var PLOT = 3.9, ROAD = 1.05, MARGIN = 1.15;
   var W = COLS * PLOT + (COLS - 1) * ROAD;   // plate size in tiles
   var H = ROWS * PLOT + (ROWS - 1) * ROAD;
@@ -30,7 +31,15 @@
     kerb: '#efe6d0'
   };
 
-  function iso(x, y, z) { return [(x - y) * TW / 2, (x + y) * TH / 2 - (z || 0)]; }
+  // Tilt on X: drag down tips the plate toward the viewer (more map from above),
+  // drag up brings you down to street level. Both axes come out of one pair of
+  // factors so every drawing, sprite and hit test follows for free.
+  var TILT_F = 1, TILT_Z = 1;
+  function iso(x, y, z) { return [(x - y) * TW / 2, (x + y) * TH / 2 * TILT_F - (z || 0) * TILT_Z]; }
+  function setTilt(t) {
+    TILT_F = 1 + Math.sin(t) * 0.78;
+    TILT_Z = 1 / TILT_F;
+  }
 
   var canvas = document.getElementById('city');
   var ctx = canvas.getContext('2d', { alpha: false });
@@ -39,7 +48,7 @@
   var vw = 0, vh = 0;
 
   var cam = { scale: 1, ox: 0, oy: 0, px: 0, py: 0 };
-  var ROT = 0, ZOOM = 1;                // yaw in radians, pinch zoom multiplier
+  var ROT = 0, TILT = 0, ZOOM = 1;      // yaw, X tilt, pinch zoom multiplier
 
   function rotPt(X, Y) {
     if (!ROT) return [X, Y];
@@ -93,8 +102,18 @@
     return h > 0 ? h + 10 : 0;
   }
 
-  function fit() {
+  // scale is measured with the plate at rest, so tilting or turning never resizes
+  // the city: it crops instead
+  function restBBox() {
+    var f = TILT_F, z = TILT_Z;
+    TILT_F = 1; TILT_Z = 1;
     var bb = sceneBBox();
+    TILT_F = f; TILT_Z = z;
+    return bb;
+  }
+
+  function fit() {
+    var bb = restBBox();
     var padX = vw < 700 ? 6 : 16, padT = vw < 700 ? 96 : 66, padB = (vw < 700 ? 16 : 24) + sheetInset();
     var availW = Math.max(80, vw - padX * 2), availH = Math.max(80, vh - padT - padB);
     var bw = bb.x1 - bb.x0, bh = bb.y1 - bb.y0;
@@ -102,7 +121,7 @@
     // city, so the plate's far corners crop instead. On a phone the plate is wider
     // than it is tall and the screen is the opposite way round, so 1x fills the
     // frame and runs off the edges - you stand at the table, you don't hold a photo.
-    var s = (vw < 700 ? Math.max(availW / bw, availH / bh) : Math.min(availW / bw, availH / bh)) * ZOOM;
+    var s = ((vw < 700 && !CONCEPT) ? Math.max(availW / bw, availH / bh) : Math.min(availW / bw, availH / bh)) * ZOOM;
 
     cam.scale = s;
     cam.ox = padX + (availW - bw * s) / 2 - bb.x0 * s;
@@ -262,7 +281,7 @@
   }
 
   function ensureGround() {
-    var key = cam.scale.toFixed(4) + '|' + vw + 'x' + vh + '|' + dpr;
+    var key = cam.scale.toFixed(4) + '|' + vw + 'x' + vh + '|' + dpr + '|' + TILT_F.toFixed(4);
     if (groundKey === key && groundCache) return;
     groundKey = key;
     groundCache = document.createElement('canvas');
@@ -278,23 +297,8 @@
   // ---------------------------------------------------------------- buildings
   // Buildings are data. A new desk is one more entry: plot, footprint, height,
   // roof prop. Nothing is drawn by hand per building.
-  var ACCENT = {
-    head:'#c9762f', research:'#2f8a86', production:'#c05a44', publishing:'#3f6fae',
-    community:'#b5557f', learning:'#7a58a8', testing:'#4f8a52', infra:'#4a5f86',
-    sales:'#a87c1f', analysis:'#1f6f8b'
-  };
-  var BUILDINGS = [
-    { id:'head', plot:[0,0], ox:0.22, oy:0.22, w:2.55, d:2.55, h:196, roof:'tank', body:'#cf8f45', tiers:[[0,0.66],[0.34,0.22],[0.62,0.12]], crown:true },
-    { id:'research', plot:[2,2], ox:0.34, oy:0.34, w:2.30, d:2.30, h:96, roof:'ac', body:'#7fa79c', prop:'dome' },
-    { id:'learning', plot:[1,1], ox:0.26, oy:0.26, w:2.45, d:2.45, h:152, roof:'garden', body:'#ab84b8', tiers:[[0,0.52],[0.30,0.26],[0.58,0.14],[0.82,0.08]] },
-    { id:'production', plot:[0,2], ox:0.10, oy:0.10, w:3.15, d:3.05, h:64, roof:'vents', body:'#c4735a', prop:'chimney' },
-    { id:'analysis', plot:[1,0], ox:0.40, oy:0.40, w:2.30, d:2.30, h:300, base:20, roof:'antenna', body:'#d9bd90', founder:true, spire:true, tiers:[[0,0.82],[0.20,0.18]] },
-    { id:'publishing', plot:[0,1], ox:0.34, oy:0.34, w:2.20, d:2.20, h:148, roof:'dish', body:'#7f97bb', prop:'stack', tiers:[[0,0.84],[0.22,0.16]] },
-    { id:'testing', plot:[1,2], ox:0.32, oy:0.32, w:2.25, d:2.25, h:78, roof:'ac', body:'#8aa87e', tiers:[[0,0.62],[0.34,0.38]] },
-    { id:'community', plot:[1,3], ox:0.30, oy:0.30, w:2.55, d:2.55, h:46, roof:'garden', body:'#c8829c', prop:'wings' },
-    { id:'sales', plot:[2,1], ox:0.36, oy:0.36, w:2.20, d:2.20, h:118, roof:'tank', body:'#cfa847', tiers:[[0,0.80],[0.26,0.20]] },
-    { id:'infra', plot:[2,0], ox:0.46, oy:0.46, w:2.15, d:2.15, h:214, roof:'dish', body:'#8f98ad', tiers:[[0,0.78],[0.26,0.22]], crown:true }
-  ];
+  var ACCENT = window.CITY_ACCENT;;
+  var BUILDINGS = window.CITY_BUILDINGS;;
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rnd(seed) { var x = h32(seed); return function () { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
@@ -382,6 +386,8 @@
   }
 
   function drawBuilding(c, b) {
+    if (b.house) { drawHouse(c, b); return; }
+    if (b.lot) { drawParking(c, b); return; }
     var accent = ACCENT[b.id] || '#f5d12c';
     var body = b.body || '#3a374f';
     var zb = b.base || 0;
@@ -491,6 +497,89 @@
   }
   BUILDINGS.forEach(placeBuilding);
 
+  // ---- concept-only district: homes and parking, drawn for the finished-city picture
+  var HOME_MODELS = {
+    manor:   { wall: '#f2e6cb', roof: '#a4593f', trim: '#c8b48a', rh: 0.60 },
+    house:   { wall: '#eee0c2', roof: '#8d5a45', trim: '#bfa87c', rh: 0.50 },
+    villa:   { wall: '#f1e6d2', roof: '#7d6a4f', trim: '#c4ae86', rh: 0.44 },
+    cottage: { wall: '#ece2cd', roof: '#96603f', trim: '#b9a47c', rh: 0.36 }
+  };
+
+  function drawHouse(c, b) {
+    var M = HOME_MODELS[b.model] || HOME_MODELS.cottage;
+    // garden plot
+    poly(c, rectTiles(b.x - 0.45, b.y - 0.40, b.w + 0.90, b.d + 0.80), '#cfd2ab', 'rgba(96,72,44,.22)', 1);
+    poly(c, rectTiles(b.x - 0.30, b.y - 0.26, b.w + 0.60, b.d + 0.52), '#c4cba0');
+    // drive to the road
+    poly(c, rectTiles(b.x + b.w * 0.10, b.y + b.d + 0.02, b.w * 0.42, 0.55), '#ded3bb', 'rgba(96,72,44,.18)', 1);
+    // hedge along the back
+    isoBox(c, b.x - 0.24, b.y - 0.20, b.w + 0.48, 0.16, 0, 7, '#8a9a6a');
+    // walls
+    isoBox(c, b.x, b.y, b.w, b.d, 0, b.h, M.wall);
+    var top = b.h, rh = b.w * M.rh, half = b.d / 2;
+    var A = iso(b.x, b.y, top), B = iso(b.x + b.w, b.y, top),
+        C = iso(b.x + b.w, b.y + b.d, top), D = iso(b.x, b.y + b.d, top),
+        R1 = iso(b.x, b.y + half, top + rh), R2 = iso(b.x + b.w, b.y + half, top + rh);
+    poly(c, [A, B, R2, R1], shade(M.roof, -0.22), 'rgba(92,64,36,.28)', 1);
+    poly(c, [D, C, R2, R1], M.roof, 'rgba(92,64,36,.34)', 1);
+    poly(c, [A, D, R1], shade(M.wall, -0.06), 'rgba(92,64,36,.24)', 1);
+    poly(c, [B, C, R2], shade(M.wall, 0.04), 'rgba(92,64,36,.24)', 1);
+    if (b.model === 'manor') {
+      isoBox(c, b.x + b.w * 0.16, b.y + 0.35, 0.34, 0.34, top + rh * 0.55, 16, '#b9a487');
+      isoBox(c, b.x + b.w * 0.16, b.y + 0.35, 0.34, 0.34, top + rh * 0.55 + 16, 3, '#8b6f52');
+    }
+    // door and windows on the right face
+    var fx = b.x + b.w + 0.002;
+    function faceRect(u0, u1, z0, z1, col) {
+      poly(c, [iso(fx, b.y + u0, z0), iso(fx, b.y + u1, z0), iso(fx, b.y + u1, z1), iso(fx, b.y + u0, z1)], col);
+    }
+    faceRect(b.d * 0.40, b.d * 0.58, 0, 16, '#6b543c');
+    faceRect(b.d * 0.14, b.d * 0.30, 14, 26, '#fff2d4');
+    faceRect(b.d * 0.68, b.d * 0.84, 14, 26, '#fff2d4');
+    // garden trees
+    drawTree(c, b.x + b.w + 0.28, b.y + b.d * 0.30, b.id + 'a');
+    drawTree(c, b.x - 0.16, b.y + b.d * 0.78, b.id + 'b');
+  }
+
+  function drawParking(c, b) {
+    poly(c, rectTiles(b.x, b.y, b.w, b.d), '#b9b2a0', 'rgba(92,64,36,.24)', 1);
+    for (var i = 0; i < 3; i++) {
+      var u = b.x + 0.22 + i * (b.w - 0.44) / 3;
+      poly(c, [iso(u, b.y + 0.18, 0.4), iso(u + 0.05, b.y + 0.18, 0.4),
+               iso(u + 0.05, b.y + b.d - 0.18, 0.4), iso(u, b.y + b.d - 0.18, 0.4)], 'rgba(255,251,240,.75)');
+    }
+    var cars = b.cars || [];
+    cars.forEach(function (car, k) {
+      var cx = b.x + 0.30 + k * (b.w - 0.6) / Math.max(1, cars.length), cy = b.y + b.d * 0.5;
+      var g = iso(cx, cy, 0);
+      c.beginPath(); c.ellipse(g[0], g[1], 10, 4.4, 0, 0, 7);
+      c.fillStyle = 'rgba(56,40,22,.24)'; c.fill();
+      isoBox(c, cx - 0.16, cy - 0.36, 0.32, 0.72, 0.6, car.tall ? 9.4 : 7.6, car.col);
+      isoBox(c, cx - 0.13, cy - 0.22, 0.26, 0.40, car.tall ? 10 : 8.2, 5.4, car.glass || '#40372c');
+      if (car.kidney) {
+        poly(c, [iso(cx - 0.16, cy - 0.36, 3.4), iso(cx - 0.16, cy - 0.36, 7.0), iso(cx - 0.16, cy - 0.28, 7.0), iso(cx - 0.16, cy - 0.28, 3.4)], '#2b2a26');
+      }
+    });
+  }
+
+  if (CONCEPT) {
+    [
+      { id:'h-manor',  plot:[0,4], ox:0.35, oy:0.30, w:2.55, d:1.85, h:44, model:'manor' },
+      { id:'h-house',  plot:[1,4], ox:0.45, oy:0.45, w:1.95, d:1.55, h:32, model:'house' },
+      { id:'h-villa',  plot:[2,4], ox:0.40, oy:0.40, w:2.05, d:1.60, h:30, model:'villa' },
+      { id:'h-cot-a',  plot:[0,5], ox:0.40, oy:0.40, w:1.75, d:1.40, h:24, model:'cottage' },
+      { id:'h-cot-b',  plot:[1,5], ox:0.40, oy:0.40, w:1.75, d:1.40, h:24, model:'cottage' },
+      { id:'h-cot-c',  plot:[2,5], ox:0.40, oy:0.40, w:1.75, d:1.40, h:24, model:'cottage' },
+      { id:'h-cot-d',  plot:[0,6], ox:0.45, oy:0.45, w:1.70, d:1.35, h:23, model:'cottage' },
+      { id:'h-villa2', plot:[1,6], ox:0.50, oy:0.50, w:1.90, d:1.50, h:28, model:'villa' },
+      { id:'h-cot-e',  plot:[2,6], ox:0.45, oy:0.45, w:1.70, d:1.35, h:23, model:'cottage' }
+    ].forEach(function (h) { h.house = true; BUILDINGS.push(placeBuilding(h)); });
+    BUILDINGS.push(placeBuilding({ id:'lot-office', plot:[2,3], ox:0.55, oy:1.15, w:1.85, d:1.35, h:1, lot:true,
+      cars: [{ col:'#1b1a17', tall:true, kidney:true }, { col:'#6b3f34' }] }));
+    BUILDINGS.push(placeBuilding({ id:'lot-home', plot:[1,5], ox:2.30, oy:0.55, w:1.15, d:1.30, h:1, lot:true,
+      cars: [{ col:'#c9bda3' }] }));
+  }
+
   // Ground contact: soft shadow plus the light each building throws on its apron.
   function buildingGround(c, b) {
     var o = 0.12, zb = b.base || 0;
@@ -511,7 +600,7 @@
   }
 
   function buildingSprite(b) {
-    var key = b.id + '|' + cam.scale.toFixed(4) + '|' + dpr;
+    var key = b.id + '|' + cam.scale.toFixed(4) + '|' + dpr + '|' + TILT_F.toFixed(4);
     if (b._k === key) return b._s;
     var pts = [iso(b.x - 0.4, b.y - 0.4, (b.base || 0) + b.h + 70), iso(b.x + b.w + 0.4, b.y - 0.4, (b.base || 0) + b.h + 70),
                iso(b.x + b.w + 0.4, b.y + b.d + 0.4, (b.base || 0) + b.h + 70), iso(b.x - 0.4, b.y + b.d + 0.4, (b.base || 0) + b.h + 70),
@@ -603,6 +692,14 @@
         target: target, slot: slot, door: door, nodes: nodes, building: b
       });
     });
+    if (CONCEPT) {
+      // a few people on foot through the homes, for the still
+      [[0.7, H - 1.1], [2.2, H - 2.3], [W - 1.3, H - 3.0], [1.3, H - 4.1], [W - 2.1, H - 0.8]].forEach(function (pt, i) {
+        PEOPLE.push({ id: 'stroller' + i, role: '', company: '', state: 'idle',
+                      color: ['#7f8f6a', '#9a6f52', '#6a7f92'][i % 3],
+                      x: pt[0], y: pt[1], path: [], leg: 0, moving: false, speed: 0, phase: i * 1.3, seed: i * 0.7 });
+      });
+    }
   }
 
   function seedCars() {
@@ -1102,30 +1199,7 @@
   function openCompany(b) {
     if (!b || !state) return;
     OPEN = b.id;
-    var comp = (state.companies || []).filter(function (c) { return c.id === b.id; })[0] || { name: b.id, purpose: '' };
-    var ws = (state.workers || []).filter(function (w) { return w.company === b.id; });
-    document.getElementById('sheetKicker').textContent = 'Inside';
-    document.getElementById('sheetName').textContent = comp.name;
-    document.getElementById('sheetPurpose').textContent = comp.purpose || '';
-    var t = { working: 0, waiting: 0, idle: 0, blocked: 0 };
-    ws.forEach(function (w) { t[w.state] = (t[w.state] || 0) + 1; });
-    document.getElementById('sheetStats').innerHTML = ['working', 'waiting', 'idle', 'blocked'].map(function (k) {
-      return '<span class="chip st-' + k + '">' + t[k] + ' ' + k + '</span>';
-    }).join('');
-    var per = 3, rooms = ROOMS[b.id] || ['Floor'], html = '';
-    var floors = Math.max(1, Math.ceil(ws.length / per));
-    for (var f = 0; f < floors; f++) {
-      var chunk = ws.slice(f * per, (f + 1) * per);
-      html += '<div class="flr"><div class="flr-hd"><span>Floor ' + (f + 1) + '</span><em>' + esc(rooms[f % rooms.length]) + '</em></div>';
-      if (!chunk.length) html += '<div class="desk empty"><span class="role">No desk here</span></div>';
-      chunk.forEach(function (w) {
-        html += '<div class="desk st-' + esc(w.state) + '"><i></i><span class="role">' + esc(w.role) + '</span>' +
-                '<span class="chip">' + esc(w.state) + '</span></div>';
-      });
-      html += '</div>';
-    }
-    document.getElementById('sheetList').innerHTML = html;
-    document.getElementById('sheet').hidden = false;
+    if (window.CITY_INTERIOR) window.CITY_INTERIOR.open(b.id, state);
     fit();
   }
 
@@ -1169,9 +1243,12 @@
       return;
     }
     if (!dragging) return;
-    var dx = p.x - prev.x;
+    var dx = p.x - prev.x, dy = p.y - prev.y;
     moved += Math.abs(dx) + Math.abs(p.y - prev.y);
     if (moved > 6) {
+      // drag down: far edge lifts, you look more from above
+      TILT = Math.max(-0.21, Math.min(0.21, TILT + dy * 0.0042));
+      setTilt(TILT);
       // a turntable nudge, not a spin: past ~25 deg a rotated isometric stops
       // reading as a city and starts reading as a tilted photograph
       var lim = 0.44;
@@ -1208,8 +1285,9 @@
 
   window.__view = {
     rot: function (v) { ROT = v; fit(); },
+    tilt: function (v) { TILT = v; setTilt(v); fit(); },
     zoom: function (v) { ZOOM = v; fit(); },
-    get: function () { return { ROT: ROT, ZOOM: ZOOM, scale: cam.scale, px: cam.px, py: cam.py }; }
+    get: function () { return { ROT: ROT, TILT: TILT, ZOOM: ZOOM, scale: cam.scale, px: cam.px, py: cam.py }; }
   };
   document.getElementById('sheetClose').addEventListener('click', closeSheet);
   window.__open = openCompany;

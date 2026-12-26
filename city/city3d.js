@@ -1,0 +1,556 @@
+/* Operations City - 3D renderer.
+   Real geometry, real perspective camera. The data (buildings, companies,
+   state.json) is shared with the 2D renderer; only the space is new. */
+(function () {
+  'use strict';
+
+  var TW = 60;                                   // world px per tile, as in the 2D build
+  var S = 1 / TW;                                // three.js units per world px
+  var COLS = 3, ROWS = 4;
+  var PLOT = 3.9, ROAD = 1.05, MARGIN = 1.15;
+  var W = COLS * PLOT + (COLS - 1) * ROAD;
+  var H = ROWS * PLOT + (ROWS - 1) * ROAD;
+
+  var PAL = { cream: '#f4e9d7', plate: '#e7dbc0', verge: '#d9cfae', road: '#a2917a',
+              kerb: '#efe6d0', earth: '#a58c68', plot: '#e9dfc6' };
+
+  var canvas = document.getElementById('city');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setClearColor(new THREE.Color(PAL.cream), 1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  var scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(new THREE.Color(PAL.cream), 26, 60);
+
+  var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8a8, 0.95));
+  var sun = new THREE.DirectionalLight(0xfff3dc, 1.22);
+  sun.position.set(-14, 26, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  var sc = sun.shadow.camera;
+  sc.left = -W * 0.9; sc.right = W * 0.9; sc.top = H * 0.9; sc.bottom = -H * 0.9;
+  sc.near = 1; sc.far = 90; sc.updateProjectionMatrix();
+  sun.shadow.bias = -0.0006;
+  sun.shadow.radius = 5;                 // soft edge, not a slab of grey
+  sun.target.position.set(W / 2, 0, H / 2);
+  scene.add(sun, sun.target);
+
+  function px(v) { return v * S; }   // world px -> units (heights only)
+
+  // ---------------------------------------------------------------- ground
+  var plate = new THREE.Group();
+  scene.add(plate);
+
+  // the ground runs on well past the block, so at 1x you never see where it ends
+  var slab = new THREE.Mesh(
+    new THREE.BoxGeometry(W + 34, 0.34, H + 34),
+    new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.plate) })
+  );
+  slab.position.set(W / 2, -0.17, H / 2);
+  slab.receiveShadow = true;
+  plate.add(slab);
+
+  // no paler apron round the block: the roads and the plots say where the city is
+
+  var roadMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.road) });
+  var plotMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(PAL.plot) });
+
+  for (var i = 0; i < COLS; i++) {
+    for (var j = 0; j < ROWS; j++) {
+      var o = [i * (PLOT + ROAD), j * (PLOT + ROAD)];
+      var plot = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 0.03, PLOT), plotMat);
+      plot.position.set(o[0] + PLOT / 2, 0.026, o[1] + PLOT / 2);
+      plot.receiveShadow = true;
+      plate.add(plot);
+    }
+  }
+  // road strips between the plots
+  for (var r = 1; r < COLS; r++) {
+    var rx = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.02, H + 2 * MARGIN), roadMat);
+    rx.position.set(r * (PLOT + ROAD) - ROAD / 2, 0.02, H / 2);
+    plate.add(rx);
+  }
+  for (var r2 = 1; r2 < ROWS; r2++) {
+    var rz = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * MARGIN, 0.02, ROAD), roadMat);
+    rz.position.set(W / 2, 0.02, r2 * (PLOT + ROAD) - ROAD / 2);
+    plate.add(rz);
+  }
+
+  // ---------------------------------------------------------------- facades
+  function windowTexture(base, accent) {
+    var c = document.createElement('canvas');
+    c.width = 192; c.height = 192;
+    var g = c.getContext('2d');
+    g.fillStyle = base; g.fillRect(0, 0, 192, 192);
+    // three windows across, three down; a warm lit one now and then
+    var k = 0;
+    for (var row = 0; row < 3; row++) {
+      for (var col = 0; col < 3; col++) {
+        k++;
+        var x = 10 + col * 62, y = 14 + row * 62;
+        g.fillStyle = 'rgba(0,0,0,.10)';
+        g.fillRect(x - 3, y - 3, 50, 46);
+        g.fillStyle = (k % 4 === 0) ? '#fdf0cf' : 'rgba(38,28,18,.30)';
+        g.fillRect(x, y, 44, 40);
+        g.fillStyle = 'rgba(255,255,255,.16)';
+        g.fillRect(x, y, 44, 5);
+      }
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  var buildings = window.CITY_BUILDINGS || [];
+  var accent = window.CITY_ACCENT || {};
+  var LABELS = { head:'HEAD OFFICE', research:'RESEARCH', production:'PRODUCTION', publishing:'PUBLISHING',
+    community:'COMMUNITY', learning:'LEARNING', testing:'TESTING', infra:'INFRASTRUCTURE',
+    sales:'SALES', analysis:'ANALYSIS' };
+
+  function place(b) {
+    var o = [b.plot[0] * (PLOT + ROAD), b.plot[1] * (PLOT + ROAD)];
+    return { x: o[0] + (b.ox || 0.3), y: o[1] + (b.oy || 0.3) };
+  }
+
+  function labelSprite(text) {  // kept for the concept view; the city uses HTML labels
+    var pad = 8, size = 34;
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    g.font = '600 ' + size + 'px Inter, system-ui, sans-serif';
+    var w = Math.ceil(g.measureText(text).width) + pad * 2;
+    c.width = w; c.height = size + pad * 2;
+    g = c.getContext('2d');
+    g.font = '600 ' + size + 'px Inter, system-ui, sans-serif';
+    g.fillStyle = 'rgba(255,252,245,.95)';
+    g.strokeStyle = 'rgba(120,92,58,.45)'; g.lineWidth = 3;
+    var rr = 12;
+    g.beginPath();
+    g.moveTo(rr, 1); g.lineTo(c.width - rr, 1); g.quadraticCurveTo(c.width - 1, 1, c.width - 1, rr);
+    g.lineTo(c.width - 1, c.height - rr); g.quadraticCurveTo(c.width - 1, c.height - 1, c.width - rr, c.height - 1);
+    g.lineTo(rr, c.height - 1); g.quadraticCurveTo(1, c.height - 1, 1, c.height - rr);
+    g.lineTo(1, rr); g.quadraticCurveTo(1, 1, rr, 1);
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(70,48,28,.96)';
+    g.textBaseline = 'middle';
+    g.fillText(text, pad, c.height / 2 + 1);
+    var tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false }));
+    var k = 0.020 / c.height;             // constant screen size, whatever the zoom
+    sp.scale.set(c.width * k, c.height * k, 1);
+    sp.renderOrder = 20;
+    return sp;
+  }
+
+  var stage = canvas.parentNode;
+  var labelLayer = document.createElement('div');
+  labelLayer.className = 'lab-layer';
+  stage.appendChild(labelLayer);
+  var labels = [];
+  function makeLabel(text) {
+    var d = document.createElement('div');
+    d.className = 'lab3d';
+    d.textContent = text;
+    labelLayer.appendChild(d);
+    return d;
+  }
+
+  // Every frame: put each label over its building, then push overlapping labels
+  // apart so none ever sits on another, and keep them all below the stat chips.
+  var v = new THREE.Vector3();
+  var lastKey = '', stageW = 1, stageH = 1;
+  function layoutLabels() {
+    // one pass per camera change, not per frame
+    var key = az.toFixed(4) + '|' + pol.toFixed(4) + '|' + dist.toFixed(3) + '|' +
+              pan.x.toFixed(3) + '|' + pan.z.toFixed(3) + '|' + stageW + 'x' + stageH;
+    if (key === lastKey) return;
+    lastKey = key;
+    var r = { width: stageW, height: stageH };
+    var placed = [], pad = 3, top = TOP_PAD + 4;
+    labels.forEach(function (l) {
+      v.copy(l.anchor).project(camera);
+      if (v.z > 1) { l.el.style.visibility = 'hidden'; return; }
+      var x = (v.x * 0.5 + 0.5) * r.width;
+      var y = (-v.y * 0.5 + 0.5) * r.height;
+      if (l.w == null) { l.w = l.el.offsetWidth || 60; l.h = l.el.offsetHeight || 18; }
+      var w = l.w, h = l.h;
+      l.box = { x: x - w / 2, y: y - h / 2, w: w, h: h, cx: x, cy: y };
+      l.box.depth = v.z;
+      placed.push(l);
+    });
+    placed.sort(function (a, b) { return a.box.depth - b.box.depth; });   // nearest wins
+    var taken = [];
+    placed.forEach(function (l) {
+      var b = l.box, guard = 0;
+      while (guard++ < 40) {
+        var hit = null;
+        for (var i = 0; i < taken.length; i++) {
+          var t = taken[i];
+          if (b.x < t.x + t.w + pad && b.x + b.w + pad > t.x &&
+              b.y < t.y + t.h + pad && b.y + b.h + pad > t.y) { hit = t; break; }
+        }
+        if (!hit) break;
+        b.y = hit.y + hit.h + pad;          // slide down past the label it hit
+      }
+      // never show half a label: if it would cross an edge of the stage, drop it
+      if (b.x < 2 || b.x + b.w > r.width - 2 || b.y + b.h > r.height - 2) {
+        l.el.style.visibility = 'hidden';
+        return;
+      }
+      taken.push(b);
+      l.el.style.visibility = 'visible';
+      l.el.style.transform = 'translate(' + Math.round(b.x) + 'px,' + Math.round(Math.max(top, b.y)) + 'px)';
+    });
+  }
+
+  // trees out on the open ground around the block
+  (function () {
+    var seed = 7, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (var n = 0; n < 26; n++) {
+      var x = -14 + rnd() * (W + 28), z = -14 + rnd() * (H + 28);
+      var inside = x > -MARGIN - 1 && x < W + MARGIN + 1 && z > -MARGIN - 1 && z < H + MARGIN + 1;
+      if (inside) continue;
+      var sc = 0.5 + rnd() * 0.45;
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.24 * sc, 5),
+        new THREE.MeshLambertMaterial({ color: 0x8a6b46 }));
+      trunk.position.set(x, 0.12 * sc, z);
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.2 * sc, 0.62 * sc, 6),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color(n % 3 ? '#7d8f5a' : '#8b9a63') }));
+      cone.position.set(x, 0.24 * sc + 0.31 * sc, z);
+      cone.castShadow = true;
+      scene.add(trunk, cone);
+    }
+  })();
+
+  var pickable = [];
+  buildings.forEach(function (b) {
+    var p = place(b), h = px(b.h), w = b.w, d = b.d;
+    var tex = windowTexture(b.body || '#cf8f45', accent[b.id]);
+    tex.repeat.set(1, Math.max(1, Math.round(h / 2.2)));
+    var mat = new THREE.MeshLambertMaterial({ map: tex, color: 0xffffff });
+    var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(p.x + b.w / 2, h / 2, p.y + b.d / 2);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.userData.building = b.id;
+    pickable.push(mesh);
+    scene.add(mesh);
+
+    var tone = new THREE.Color(b.body || '#cf8f45');
+    // a darker plinth so the block meets the ground properly
+    var plinth = new THREE.Mesh(new THREE.BoxGeometry(w * 1.03, 0.42, d * 1.03),
+      new THREE.MeshLambertMaterial({ color: tone.clone().multiplyScalar(0.82) }));
+    plinth.position.set(mesh.position.x, 0.21, mesh.position.z);
+    plinth.castShadow = true; plinth.receiveShadow = true;
+    scene.add(plinth);
+
+    // roof: a raised rim, and a plant room on the larger blocks
+    var cap = new THREE.Mesh(new THREE.BoxGeometry(w * 1.06, 0.09, d * 1.06),
+      new THREE.MeshLambertMaterial({ color: tone.clone().multiplyScalar(0.9) }));
+    cap.position.set(mesh.position.x, h + 0.045, mesh.position.z);
+    cap.castShadow = true; cap.receiveShadow = true;
+    scene.add(cap);
+    if (w > 2.6 && d > 2.6) {
+      var box = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, 0.3, d * 0.30),
+        new THREE.MeshLambertMaterial({ color: tone.clone().multiplyScalar(1.08) }));
+      box.position.set(mesh.position.x - w * 0.16, h + 0.24, mesh.position.z - d * 0.14);
+      box.castShadow = true;
+      scene.add(box);
+    }
+
+    labels.push({ el: makeLabel(LABELS[b.id] || b.id.toUpperCase()),
+                  anchor: new THREE.Vector3(mesh.position.x, h + 0.35, mesh.position.z) });
+  });
+
+  // trees along the plate edge
+  var trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a6a45 });
+  var leafMat = new THREE.MeshLambertMaterial({ color: 0x8fa26a });
+  function tree(x, z) {
+    var g = new THREE.Group();
+    var t = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.30, 5), trunkMat);
+    t.position.y = 0.15; g.add(t);
+    var l = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 7), leafMat);
+    l.position.y = 0.58; g.add(l);
+    g.position.set(x, 0, z);
+    scene.add(g);
+  }
+  for (var ti = 0; ti < 26; ti++) {
+    var side = ti % 2;
+    var tx = side ? W + MARGIN - 0.3 : MARGIN - 0.3;
+    tree(tx, MARGIN + (ti * 0.7) % (H + 2 * MARGIN - 0.6));
+  }
+
+  // ---------------------------------------------------------------- camera
+  var target = new THREE.Vector3(W / 2, 1.2, H / 2);
+  var pan = new THREE.Vector3();        // framing offset from the fit
+  var az = -0.78, pol = 0.95, dist = 14;   // iso-like three-quarter view of the block
+
+  var TOP_PAD = 132;                      // the header and the stat chips own this strip
+  var fitBox = [], fitW = 1, fitH = 1;
+  function buildFitBox() {
+    var maxH = 0;
+    (window.CITY_BUILDINGS || []).forEach(function (b) { maxH = Math.max(maxH, px(b.h)); });
+    var x0 = -MARGIN, x1 = W + MARGIN, z0 = -MARGIN, z1 = H + MARGIN;
+    [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(function (c) {
+      fitBox.push(new THREE.Vector3(c[0], 0, c[1]), new THREE.Vector3(c[0], maxH, c[1]));
+    });
+  }
+  // the plate's footprint on screen, in stage pixels, from distance d
+  var fp = new THREE.Vector3();
+  function footprint(d) {
+    applyCamera(d);
+    camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    fitBox.forEach(function (c) {
+      fp.copy(c).project(camera);
+      var x = (fp.x * 0.5 + 0.5) * fitW, y = (-fp.y * 0.5 + 0.5) * fitH;
+      if (x < minx) minx = x; if (x > maxx) maxx = x;
+      if (y < miny) miny = y; if (y > maxy) maxy = y;
+    });
+    return { w: maxx - minx, h: maxy - miny, cx: (minx + maxx) / 2, cy: (miny + maxy) / 2 };
+  }
+  // A tall phone viewport gets the cover fit: the city fills the frame and runs off
+  // the top and bottom, with the whole width of the block still on screen. A wide
+  // desktop viewport keeps the entire plate in view.
+  function fitDistance() {
+    var band = Math.max(80, fitH - TOP_PAD);
+    var cover = fitW / fitH < 0.95;
+    var lo = 4, hi = 320, k, f, m;
+    for (k = 0; k < 26; k++) {
+      m = (lo + hi) / 2;
+      f = footprint(m);
+      var r = cover ? Math.min(f.w / fitW, f.h / band) : Math.max(f.w / fitW, f.h / band);
+      if (r > 1) lo = m; else hi = m;            // closer = bigger
+    }
+    // on a phone, come in past the fit so the block fills the frame and the land
+    // only shows past the edges
+    var d = ((lo + hi) / 2) * (cover ? 0.82 : 0.90), f2 = footprint(d);
+    // slide the view so the block is centred in the strip below the chips
+    var wpp = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2) / fitH;
+    var dx = (f2.cx - fitW / 2) * wpp;
+    var dy = (f2.cy - (TOP_PAD + band / 2)) * wpp;
+    var right = new THREE.Vector3(), up = new THREE.Vector3();
+    camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+    pan.set(0, 0, 0).addScaledVector(right, dx).addScaledVector(up, -dy);
+    return d;
+  }
+
+  function resize() {
+    document.body.style.overflow = 'hidden';
+    var r = canvas.parentElement.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    fitW = w; fitH = h; stageW = w; stageH = h; lastKey = '';
+    if (!fitBox.length) buildFitBox();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    camera.aspect = w / h;
+    camera.setViewOffset(w, h, 0, Math.round(-TOP_PAD / 2), w, h);
+    camera.updateProjectionMatrix();
+    dist = Math.min(Math.max(dist, fitDistance() * 0.55), fitDistance() * 2.2);
+    if (!window.__moved) dist = fitDistance();
+  }
+  window.addEventListener('resize', resize);
+
+  function applyCamera(useDist) {
+    var r = useDist || dist;
+    var tx = target.x + pan.x, ty = target.y + pan.y, tz = target.z + pan.z;
+    scene.fog.near = r * 0.95; scene.fog.far = r * 2.0;
+    camera.position.set(
+      tx + r * Math.sin(pol) * Math.cos(az),
+      ty + r * Math.cos(pol),
+      tz + r * Math.sin(pol) * Math.sin(az)
+    );
+    camera.lookAt(tx, ty, tz);
+  }
+
+  // ---------------------------------------------------------------- controls
+  var ptrs = {}, last = null, pinch0 = 0, dist0 = 0, moved = 0;
+  function count() { var n = 0, k; for (k in ptrs) if (ptrs[k]) n++; return n; }
+  function spread() { var a = [], k; for (k in ptrs) if (ptrs[k]) a.push(ptrs[k]);
+    return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    last = { x: e.clientX, y: e.clientY }; moved = 0;
+    if (count() === 2) { pinch0 = spread(); dist0 = dist; }
+    if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!ptrs[e.pointerId]) return;
+    var dx = e.clientX - last.x, dy = e.clientY - last.y;
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    last = { x: e.clientX, y: e.clientY };
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (count() >= 2) {
+      var s = spread();
+      if (pinch0 > 10 && s > 10) {
+        var f = pinch0 / s;
+        dist = Math.min(Math.max(dist0 * f, fitDistance() * 0.5), fitDistance() * 2.2);
+        window.__moved = true;
+      }
+      return;
+    }
+    az -= dx * 0.006;
+    pol = Math.min(Math.PI * 0.46, Math.max(Math.PI * 0.12, pol - dy * 0.004));
+    window.__moved = true;
+  });
+
+  // a tap, not a drag, opens the building under the finger
+  var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  var tapOpen = null, lastState = null;
+  function pick(clientX, clientY) {
+    var r = canvas.getBoundingClientRect();
+    ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((clientY - r.top) / r.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    var hits = ray.intersectObjects(pickable, false);
+    return hits.length ? hits[0].object.userData.building : null;
+  }
+  function openBuilding(id) {
+    if (!window.CITY_INTERIOR || !lastState) return;
+    if (window.CITY_INTERIOR.open(id, lastState)) tapOpen = id;
+  }
+  var sheetClose = document.getElementById('sheetClose');
+  if (sheetClose) sheetClose.addEventListener('click', function () {
+    if (window.CITY_INTERIOR) window.CITY_INTERIOR.close();
+    tapOpen = null;
+  });
+
+  function up(e) {
+    if (count() === 1 && moved < 7 && !(window.CITY_INTERIOR && window.CITY_INTERIOR.isOpen())) {
+      var id = pick(e.clientX, e.clientY);
+      if (id) openBuilding(id);
+    }
+    delete ptrs[e.pointerId]; if (count() === 0) pinch0 = 0;
+  }
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    dist = Math.min(Math.max(dist * (e.deltaY > 0 ? 1.07 : 0.93), fitDistance() * 0.5), fitDistance() * 2.2);
+    window.__moved = true;
+  }, { passive: false });
+
+  window.__city3d = {
+    cam: camera, scene: scene, target: target,
+    set: function (o) { if (o.az != null) az = o.az; if (o.pol != null) pol = o.pol;
+      if (o.dist != null) dist = o.dist; applyCamera(); },
+    get: function () { return { az: az, pol: pol, dist: dist, fit: fitDistance() }; }
+  };
+
+  // ---------------------------------------------------------------- hud
+  function hud() {
+    fetch('state.json?cb=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (st) {
+        var t = st.totals || {};
+        ['working', 'waiting', 'idle', 'blocked'].forEach(function (k) {
+          var el = document.querySelector('#counts .pill[data-k="' + k + '"] b');
+          if (el) el.textContent = (t[k] == null ? '-' : t[k]);
+        });
+        var sub = document.getElementById('hudSub');
+        if (sub) sub.textContent = (t.workers || 0) + ' workers \u00b7 ' + ((st.companies || []).length) + ' companies';
+        lastState = st;
+        buildPeople(st);
+        var d = new Date(st.generated_at);
+        var clock = document.getElementById('hudClock');
+        if (clock) clock.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+      })
+      .catch(function () {});
+  }
+
+  resize();
+  applyCamera();
+  hud();
+  setInterval(hud, 60000);
+
+  // ------------------------------------------------------------------- people
+  // One figure per worker, in the company's colour, with a state pip above the
+  // head. True scale would make them specks at city distance, so they stand a
+  // little proud of life size and read as people when the camera comes down.
+  var peopleGroup = new THREE.Group();
+  scene.add(peopleGroup);
+  var PIP = { working: '#4f8a52', waiting: '#d99a1f', blocked: '#c0392b', idle: '#9a8264' };
+  var bodyGeo = new THREE.CapsuleGeometry(0.115, 0.24, 3, 8);
+  var headGeo = new THREE.SphereGeometry(0.105, 10, 8);
+  var pipGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  var headMat = new THREE.MeshLambertMaterial({ color: 0xe9b78d });
+
+  function perimeterSpot(b, i, n) {
+    var p0 = place(b);
+    var cx = p0.x + b.w / 2, cz = p0.y + b.d / 2;
+    var hw = b.w / 2 + 0.34, hd = b.d / 2 + 0.34;
+    var per = 2 * (hw + hd), t = (i / Math.max(1, n)) * per, x, z;
+    if (t < hw) { x = cx - hw + t; z = cz + hd; }
+    else if (t < hw + 2 * hd) { x = cx + hw; z = cz + hd - (t - hw); }
+    else if (t < 2 * hw + 2 * hd) { x = cx + hw - (t - hw - 2 * hd); z = cz - hd; }
+    else { x = cx - hw; z = cz - hd + (t - 2 * hw - 2 * hd); }
+    return { x: x, z: z };
+  }
+
+  function buildPeople(st) {
+    while (peopleGroup.children.length) peopleGroup.remove(peopleGroup.children[0]);
+    var by = {};
+    (st.workers || []).forEach(function (w) { (by[w.company] = by[w.company] || []).push(w); });
+    var byId = {};
+    buildings.forEach(function (b) { byId[b.id] = b; });
+    Object.keys(by).forEach(function (id) {
+      var b = byId[id] || byId[id === 'infra' ? 'infrastructure' : id];
+      if (!b) return;
+      var list = by[id];
+      list.forEach(function (w, i) {
+        var spot = perimeterSpot(b, i, list.length);
+        var col = new THREE.Color(accent[id] || '#8a7357');
+        var body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: col }));
+        body.position.set(spot.x, 0.30, spot.z);
+        body.castShadow = true;
+        var head = new THREE.Mesh(headGeo, headMat);
+        head.position.set(spot.x, 0.53, spot.z);
+        head.castShadow = true;
+        var pip = new THREE.Mesh(pipGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(PIP[w.state] || PIP.idle) }));
+        pip.position.set(spot.x, 0.70, spot.z);
+        peopleGroup.add(body, head, pip);
+      });
+    });
+  }
+
+  // ------------------------------------------------------- placement interface
+  // The city owns the ground, the streets, the office block and the camera. The
+  // vehicle and house meshes are built by the vehicles desk; they hand us a mesh
+  // and we place it. Until that note lands these calls do nothing, so nothing
+  // has to be torn out later.
+  var placed = new THREE.Group();
+  scene.add(placed);
+  window.CITY_PLACE = {
+    // where a vehicle or house should sit, in city tiles (same grid as the plots)
+    point: function (col, row) {
+      return { x: col * (PLOT + ROAD) + PLOT / 2, z: row * (PLOT + ROAD) + PLOT / 2 };
+    },
+    // place an object at a tile: obj is any THREE.Object3D the vehicles desk builds
+    put: function (obj, col, row, opts) {
+      opts = opts || {};
+      var p = this.point(col, row);
+      obj.position.set(p.x, 0.03, p.z);
+      if (opts.rotY) obj.rotation.y = opts.rotY;
+      placed.add(obj);
+      return obj;
+    },
+    // a parking bay beside an office, or a driveway beside a house
+    bay: function (col, row, index) {
+      var p = this.point(col, row), n = index || 0;
+      return { x: p.x - PLOT / 2 + 0.45 + n * 0.42, z: p.z + PLOT / 2 - 0.35 };
+    },
+    clear: function () { while (placed.children.length) placed.remove(placed.children[0]); }
+  };
+
+  window.__probe = function () { return { d: dist, fit: fitDistance(), f: footprint(dist), w: fitW, h: fitH, target: target.toArray() }; };
+
+  function loop() { applyCamera(); renderer.render(scene, camera); layoutLabels(); requestAnimationFrame(loop); }
+  loop();
+})();

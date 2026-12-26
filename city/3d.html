@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#f7efe1">
+<title>Operations City</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="city.css">
+</head>
+<body>
+<div id="app">
+
+  <nav id="rail" aria-label="Sections">
+    <button class="rail-btn is-on" data-section="city" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l5-3v14M9 20V6l6 3v11M15 20v-8l5 2v6M2 20h20"/></svg>
+      <span>City</span>
+    </button>
+    <button class="rail-btn" data-section="analytics" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-7"/></svg>
+      <span>Analytics</span>
+    </button>
+    <button class="rail-btn" data-section="work" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      <span>Work</span>
+    </button>
+    <button class="rail-btn" data-section="money" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 9.5h5M9.5 14.5h5"/></svg>
+      <span>Money</span>
+    </button>
+  </nav>
+
+  <div id="content">
+    <header id="hud">
+      <div class="hud-left">
+        <div class="wordmark">
+          <span class="dot" id="liveDot"></span>
+          <span class="title">OPERATIONS CITY</span>
+        </div>
+        <div class="sub" id="hudSub">&nbsp;</div>
+      </div>
+      <div class="hud-right">
+        <div class="clock" id="hudClock">--:--</div>
+        <div class="age" id="hudAge">loading</div>
+      </div>
+    </header>
+
+    <div id="counts">
+      <div class="pill" data-k="working"><i></i><b>0</b><span>working</span></div>
+      <div class="pill" data-k="waiting"><i></i><b>0</b><span>waiting</span></div>
+      <div class="pill" data-k="idle"><i></i><b>0</b><span>idle</span></div>
+      <div class="pill" data-k="blocked"><i></i><b>0</b><span>blocked</span></div>
+    </div>
+
+    <main id="stage" class="panel is-on">
+      <canvas id="city" aria-label="Isometric map of the operation"></canvas>
+      <div id="banner" class="banner" hidden></div>
+    </main>
+
+    <section id="p-analytics" class="panel">
+      <h2 class="p-title">Analytics</h2>
+      <p class="p-note" id="anNote">Reading the numbers…</p>
+      <div id="anBody"></div>
+    </section>
+
+    <section id="p-work" class="panel">
+      <h2 class="p-title">Work</h2>
+      <p class="p-note">Every desk and whose move it is. Counts only — the detail stays off a public page.</p>
+      <div id="workBody"></div>
+    </section>
+
+    <section id="p-money" class="panel">
+      <h2 class="p-title">Money</h2>
+      <div id="moneyBody"></div>
+    </section>
+
+  </div>
+
+</div>
+
+  <section id="sheet" hidden>
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-kicker" id="sheetKicker">Company</div>
+        <h2 id="sheetName">—</h2>
+        <p id="sheetPurpose">—</p>
+      </div>
+      <button id="sheetClose" class="close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="sheet-stats" id="sheetStats"></div>
+    <div class="sheet-list" id="sheetList"></div>
+  </section>
+<script src="buildings.js"></script>
+<script src="interior.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="city3d.js?v=1"></script>
+</body>
+</html>
