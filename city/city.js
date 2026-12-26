@@ -141,6 +141,11 @@
     var E = 0.34;
     poly(c, [iso(W + m, -m), iso(W + m, H + m), iso(W + m, H + m, -E * 30), iso(W + m, -m, -E * 30)], PAL.earth);
     poly(c, [iso(-m, H + m), iso(W + m, H + m), iso(W + m, H + m, -E * 30), iso(-m, H + m, -E * 30)], PAL.earthEdge);
+    // soft edge so the slab fades into the page instead of stopping dead
+    for (var fe = 5; fe >= 1; fe--) {
+      var ex = fe * 0.55;
+      poly(c, rectTiles(-m - ex, -m - ex, W + 2 * m + 2 * ex, H + 2 * m + 2 * ex), 'rgba(243,232,214,.16)');
+    }
     // plate
     poly(c, rectTiles(-m, -m, W + 2 * m, H + 2 * m), PAL.plate, PAL.plateEdge, 1);
     // verge inside the plate edge
@@ -251,16 +256,16 @@
     sales:'#a87c1f', analysis:'#1f6f8b'
   };
   var BUILDINGS = [
-    { id:'head', plot:[0,0], ox:0.22, oy:0.22, w:2.55, d:2.55, h:196, roof:'tank', body:'#d9a05b', tiers:[[0,0.66],[0.34,0.22],[0.62,0.12]], crown:true },
-    { id:'research', plot:[2,2], ox:0.34, oy:0.34, w:2.30, d:2.30, h:96, roof:'ac', body:'#93b3aa', prop:'dome' },
-    { id:'learning', plot:[1,1], ox:0.26, oy:0.26, w:2.45, d:2.45, h:152, roof:'garden', body:'#b996c2', tiers:[[0,0.52],[0.30,0.26],[0.58,0.14],[0.82,0.08]] },
-    { id:'production', plot:[0,2], ox:0.10, oy:0.10, w:3.15, d:3.05, h:64, roof:'vents', body:'#cf8a6c', prop:'chimney' },
-    { id:'analysis', plot:[1,0], ox:0.40, oy:0.40, w:2.30, d:2.30, h:300, base:20, roof:'antenna', body:'#e0cba6', founder:true, spire:true, tiers:[[0,0.82],[0.20,0.18]] },
-    { id:'publishing', plot:[0,1], ox:0.34, oy:0.34, w:2.20, d:2.20, h:148, roof:'dish', body:'#96a9c6', prop:'stack', tiers:[[0,0.84],[0.22,0.16]] },
-    { id:'testing', plot:[1,2], ox:0.32, oy:0.32, w:2.25, d:2.25, h:78, roof:'ac', body:'#9dbb92', tiers:[[0,0.62],[0.34,0.38]] },
-    { id:'community', plot:[1,3], ox:0.30, oy:0.30, w:2.55, d:2.55, h:46, roof:'garden', body:'#d59db2', prop:'wings' },
-    { id:'sales', plot:[2,1], ox:0.36, oy:0.36, w:2.20, d:2.20, h:118, roof:'tank', body:'#dcb96a', tiers:[[0,0.80],[0.26,0.20]] },
-    { id:'infra', plot:[2,0], ox:0.46, oy:0.46, w:2.15, d:2.15, h:214, roof:'dish', body:'#a3aabc', tiers:[[0,0.78],[0.26,0.22]], crown:true }
+    { id:'head', plot:[0,0], ox:0.22, oy:0.22, w:2.55, d:2.55, h:196, roof:'tank', body:'#cf8f45', tiers:[[0,0.66],[0.34,0.22],[0.62,0.12]], crown:true },
+    { id:'research', plot:[2,2], ox:0.34, oy:0.34, w:2.30, d:2.30, h:96, roof:'ac', body:'#7fa79c', prop:'dome' },
+    { id:'learning', plot:[1,1], ox:0.26, oy:0.26, w:2.45, d:2.45, h:152, roof:'garden', body:'#ab84b8', tiers:[[0,0.52],[0.30,0.26],[0.58,0.14],[0.82,0.08]] },
+    { id:'production', plot:[0,2], ox:0.10, oy:0.10, w:3.15, d:3.05, h:64, roof:'vents', body:'#c4735a', prop:'chimney' },
+    { id:'analysis', plot:[1,0], ox:0.40, oy:0.40, w:2.30, d:2.30, h:300, base:20, roof:'antenna', body:'#d9bd90', founder:true, spire:true, tiers:[[0,0.82],[0.20,0.18]] },
+    { id:'publishing', plot:[0,1], ox:0.34, oy:0.34, w:2.20, d:2.20, h:148, roof:'dish', body:'#7f97bb', prop:'stack', tiers:[[0,0.84],[0.22,0.16]] },
+    { id:'testing', plot:[1,2], ox:0.32, oy:0.32, w:2.25, d:2.25, h:78, roof:'ac', body:'#8aa87e', tiers:[[0,0.62],[0.34,0.38]] },
+    { id:'community', plot:[1,3], ox:0.30, oy:0.30, w:2.55, d:2.55, h:46, roof:'garden', body:'#c8829c', prop:'wings' },
+    { id:'sales', plot:[2,1], ox:0.36, oy:0.36, w:2.20, d:2.20, h:118, roof:'tank', body:'#cfa847', tiers:[[0,0.80],[0.26,0.20]] },
+    { id:'infra', plot:[2,0], ox:0.46, oy:0.46, w:2.15, d:2.15, h:214, roof:'dish', body:'#8f98ad', tiers:[[0,0.78],[0.26,0.22]], crown:true }
   ];
 
   function h32(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -498,9 +503,10 @@
 
   // ------------------------------------------------------------------- frame
   // ------------------------------------------------------------------ people
-  var PEOPLE = [];
+  var PEOPLE = [], CARS = [];
   function roadList(n, isX) { var a = [], k; for (k = 1; k < n; k++) a.push(k * PLOT + (k - 1) * ROAD + ROAD / 2); return a; }
   var RX = roadList(COLS), RY = roadList(ROWS);
+  seedCars();
   function nearestLine(v, list) {
     var best = list[0], d = 1e9;
     for (var i = 0; i < list.length; i++) { var dd = Math.abs(list[i] - v); if (dd < d) { d = dd; best = list[i]; } }
@@ -568,6 +574,52 @@
         target: target, slot: slot, door: door, nodes: nodes, building: b
       });
     });
+  }
+
+  function seedCars() {
+    CARS = [];
+    var tones = ['#a8412f', '#2f5d80', '#c07f1c', '#4f6b3c', '#6b4f86', '#8d8674'];
+    var k, l, n = 0;
+    for (k = 0; k < RX.length; k++) {
+      for (var a = 0; a < 2; a++) {
+        CARS.push({ x: RX[k] - 0.22, y: (a ? 0.35 : 0.62) * H + (n % 3) * 0.8, dir: a ? -1 : 1, ax: 'y',
+                    sp: 0.55 + (n % 4) * 0.13, col: tones[n % tones.length] });
+        n++;
+      }
+    }
+    for (l = 0; l < RY.length; l++) {
+      for (var b2 = 0; b2 < 2; b2++) {
+        CARS.push({ x: (b2 ? 0.3 : 0.66) * W + (n % 3) * 0.7, y: RY[l] + 0.22, dir: b2 ? 1 : -1, ax: 'x',
+                    sp: 0.5 + (n % 5) * 0.12, col: tones[n % tones.length] });
+        n++;
+      }
+    }
+  }
+
+  function stepCars(dt) {
+    for (var i = 0; i < CARS.length; i++) {
+      var c = CARS[i];
+      if (c.ax === 'y') {
+        c.y += c.dir * c.sp * dt * 4;
+        if (c.y > H + 0.4) c.y = -0.4;
+        if (c.y < -0.4) c.y = H + 0.4;
+      } else {
+        c.x += c.dir * c.sp * dt * 4;
+        if (c.x > W + 0.4) c.x = -0.4;
+        if (c.x < -0.4) c.x = W + 0.4;
+      }
+    }
+  }
+
+  function drawCar(c) {
+    var w = c.ax === 'y' ? 0.34 : 0.78, d = c.ax === 'y' ? 0.78 : 0.34;
+    var px = c.x - w / 2, py = c.y - d / 2;
+    var g = iso(c.x, c.y, 0);
+    ctx.beginPath(); ctx.ellipse(g[0], g[1], 9, 4, 0, 0, 7);
+    ctx.fillStyle = 'rgba(56,40,22,.22)'; ctx.fill();
+    isoBox(ctx, px, py, w, d, 0.6, 8.2, c.col);
+    isoBox(ctx, px + w * 0.15, py + d * 0.15, w * 0.7, d * 0.7, 8.8, 5.6, '#4b4034');
+    isoBox(ctx, px + w * 0.22, py + d * 0.22, w * 0.56, d * 0.56, 14.4, 1.8, shade(c.col, -0.1));
   }
 
   function stepPeople(dt) {
@@ -725,6 +777,9 @@
     for (var pi = 0; pi < PEOPLE.length; pi++) {
       ents.push({ d: PEOPLE[pi].x + PEOPLE[pi].y + 0.30, p: PEOPLE[pi] });
     }
+    for (var ci = 0; ci < CARS.length; ci++) {
+      ents.push({ d: CARS[ci].x + CARS[ci].y + 0.12, c: CARS[ci] });
+    }
     ents.sort(function (m, n) { return m.d - n.d; });
     var t = performance.now();
     for (var i = 0; i < ents.length; i++) {
@@ -733,6 +788,9 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         var sp = buildingSprite(e.b);
         ctx.drawImage(sp, (e.b._bx * cam.scale + cam.ox) - e.b._pad / dpr, (e.b._by * cam.scale + cam.oy) - e.b._pad / dpr, sp.width / dpr, sp.height / dpr);
+      } else if (e.c) {
+        ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
+        drawCar(e.c);
       } else {
         ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
         if (e.p.state === 'working') drawDesk(e.p);
@@ -747,7 +805,7 @@
   function loop(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    if (SECTION === 'city') { stepPeople(dt); render(); }
+    if (SECTION === 'city') { stepPeople(dt); stepCars(dt); render(); }
     requestAnimationFrame(loop);
   }
 
