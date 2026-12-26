@@ -80,7 +80,7 @@
     var s = Math.min(availW / (bb.x1 - bb.x0), availH / (bb.y1 - bb.y0));
     cam.scale = s;
     cam.ox = padX + (availW - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s;
-    var vAlign = vw < 700 ? 0.30 : 0.5;
+    var vAlign = vw < 700 ? 0.42 : 0.5;
     cam.oy = padT + (availH - (bb.y1 - bb.y0) * s) * vAlign - bb.y0 * s;
     groundCache = null;
   }
@@ -711,7 +711,7 @@
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var base = vw < 700 ? 8.6 : Math.max(8.5, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
+    var base = vw < 700 ? 7.4 : Math.max(8.5, Math.min(11.5, 9.5 * Math.sqrt(cam.scale)));
     var order = BUILDINGS.slice().sort(function (a, b) {
       return ((a.x + a.w) + (a.y + a.d)) - ((b.x + b.w) + (b.y + b.d));
     });
