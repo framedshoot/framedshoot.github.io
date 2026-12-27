@@ -159,9 +159,9 @@
 </script>
 <script src="panels.js?v=9"></script>
 <script>window.CITY_ARCH_ON = 1;</script>
-<script src="city3d.js?v=141"></script>
+<script src="city3d.js?v=142"></script>
 <script type="module">
-  import { initArch } from './city-arch.js';
+  import { initArch } from './city-arch.js?v=2';
   try {
     const arch = initArch({ THREE: window.THREE, scene: window.CITY3D.scene, camera: window.CITY3D.camera,
       renderer: window.CITY3D.renderer, buildings: window.CITY_BUILDINGS, accent: window.CITY_ACCENT, staged: true });
