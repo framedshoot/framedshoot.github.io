@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T16:38:00+05:45",
- "generated_at_utc": "2026-12-27T10:53:00+00:00",
+ "generated_at": "2026-12-27T17:00:37+05:45",
+ "generated_at_utc": "2026-12-27T11:15:37+00:00",
  "totals": {
-  "workers": 25,
-  "working": 18,
-  "waiting": 1,
-  "idle": 6,
+  "workers": 27,
+  "working": 20,
+  "waiting": 0,
+  "idle": 7,
   "blocked": 0
  },
  "companies": [
@@ -34,8 +34,8 @@
    "id": "production",
    "name": "Production",
    "purpose": "Makes the films",
-   "workers": 9,
-   "working": 9,
+   "workers": 10,
+   "working": 10,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -84,10 +84,10 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 5,
-   "working": 4,
-   "waiting": 1,
-   "idle": 0,
+   "workers": 6,
+   "working": 5,
+   "waiting": 0,
+   "idle": 1,
    "blocked": 0
   },
   {
@@ -209,6 +209,14 @@
    "expires": null
   },
   {
+   "id": "wee89be",
+   "role": "Production desk",
+   "company": "production",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-28T11:11:06Z"
+  },
+  {
    "id": "w82e2ff",
    "role": "Upload desk",
    "company": "publishing",
@@ -257,10 +265,18 @@
    "expires": "2026-12-27T15:00:47Z"
   },
   {
+   "id": "w5f4657",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "idle",
+   "wakes": 0,
+   "expires": null
+  },
+  {
    "id": "w7c25ee",
    "role": "Infra desk",
    "company": "infra",
-   "state": "waiting",
+   "state": "working",
    "wakes": 0,
    "expires": "2026-12-28T03:33:40Z"
   },
