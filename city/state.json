@@ -1,11 +1,11 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T19:40:47+05:45",
- "generated_at_utc": "2026-12-27T13:55:47+00:00",
+ "generated_at": "2026-12-27T20:02:02+05:45",
+ "generated_at_utc": "2026-12-27T14:17:02+00:00",
  "totals": {
-  "workers": 26,
-  "working": 19,
-  "waiting": 0,
+  "workers": 23,
+  "working": 15,
+  "waiting": 1,
   "idle": 7,
   "blocked": 0
  },
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 6,
-   "working": 5,
+   "workers": 3,
+   "working": 2,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -95,8 +95,8 @@
    "name": "Sales",
    "purpose": "Outreach and revenue",
    "workers": 2,
-   "working": 2,
-   "waiting": 0,
+   "working": 1,
+   "waiting": 1,
    "idle": 0,
    "blocked": 0
   },
@@ -157,7 +157,7 @@
    "role": "Camera desk",
    "company": "production",
    "state": "working",
-   "wakes": 1,
+   "wakes": 0,
    "expires": "2026-12-27T15:01:01Z"
   },
   {
@@ -197,7 +197,7 @@
    "role": "Design desk",
    "company": "production",
    "state": "working",
-   "wakes": 0,
+   "wakes": 1,
    "expires": "2026-12-27T15:04:53Z"
   },
   {
@@ -233,14 +233,6 @@
    "expires": null
   },
   {
-   "id": "w010423",
-   "role": "Performance",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:00:47Z"
-  },
-  {
    "id": "w4ef21d",
    "role": "Access review",
    "company": "infra",
@@ -249,28 +241,12 @@
    "expires": "2026-12-27T15:04:59Z"
   },
   {
-   "id": "w50292d",
-   "role": "Load time",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:00:47Z"
-  },
-  {
    "id": "w5f4657",
    "role": "Infra desk",
    "company": "infra",
    "state": "idle",
    "wakes": 0,
    "expires": null
-  },
-  {
-   "id": "w7c25ee",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-28T03:33:40Z"
   },
   {
    "id": "we222d3",
@@ -284,7 +260,7 @@
    "id": "w69109e",
    "role": "Product test",
    "company": "sales",
-   "state": "working",
+   "state": "waiting",
    "wakes": 0,
    "expires": "2026-12-27T15:04:58Z"
   },
@@ -309,7 +285,7 @@
    "role": "City analysis",
    "company": "analysis",
    "state": "idle",
-   "wakes": 3,
+   "wakes": 2,
    "expires": null
   },
   {
