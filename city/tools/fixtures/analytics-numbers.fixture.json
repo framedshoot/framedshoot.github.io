@@ -1,0 +1,56 @@
+{
+ "captured_at": "2026-12-27T09:41:59+05:45",
+ "channels": [
+  {
+   "id": "UCltXBvNqTCVOa7ZjSQk8PoA",
+   "videos": [
+    {
+     "id": "FIXTURE0001",
+     "title": "A fixture film, not a real one",
+     "published_at": "2026-12-26T18:00:00+05:45",
+     "views": 12,
+     "likes": "missing",
+     "comments": 0,
+     "traffic_sources": [
+      {"source": "Browse features", "views": 9},
+      {"source": "Shorts feed", "share": "25%"}
+     ],
+     "avg_view_duration_seconds": 21.5,
+     "views_60min": [
+      {"at": "2026-12-26T19:00:00+05:45", "views": 3},
+      {"at": "2026-12-26T20:00:00+05:45", "views": 5}
+     ]
+    },
+    {
+     "id": "FIXTURE0002",
+     "title": "Another fixture, measured at zero",
+     "published_at": "2026-12-25T09:15:00+05:45",
+     "views": 0,
+     "likes": 0,
+     "comments": "0"
+    }
+   ]
+  },
+  {
+   "id": "UCPul7AEEHCSn3Mc-TGggAxg",
+   "videos": [
+    {
+     "id": "FIXTURE0003",
+     "title": "Third fixture, Studio had not measured it yet",
+     "published_at": "2026-12-27T02:30:00+05:45",
+     "views": "Not enough data",
+     "likes": "Not enough data",
+     "comments": "missing"
+    },
+    {
+     "id": "FIXTURE0004",
+     "title": "Fourth fixture, a rounded label",
+     "published_at": "2026-12-20T11:00:00+05:45",
+     "views": "1.2K",
+     "likes": "1,318",
+     "comments": 4
+    }
+   ]
+  }
+ ]
+}
