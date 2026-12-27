@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T17:09:09+05:45",
- "generated_at_utc": "2026-12-27T11:24:09+00:00",
+ "generated_at": "2026-12-27T17:37:12+05:45",
+ "generated_at_utc": "2026-12-27T11:52:12+00:00",
  "totals": {
-  "workers": 27,
-  "working": 20,
+  "workers": 26,
+  "working": 19,
   "waiting": 0,
   "idle": 7,
   "blocked": 0
@@ -34,8 +34,8 @@
    "id": "production",
    "name": "Production",
    "purpose": "Makes the films",
-   "workers": 10,
-   "working": 10,
+   "workers": 9,
+   "working": 9,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -209,19 +209,11 @@
    "expires": null
   },
   {
-   "id": "wee89be",
-   "role": "Production desk",
-   "company": "production",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-28T11:11:06Z"
-  },
-  {
    "id": "w82e2ff",
    "role": "Upload desk",
    "company": "publishing",
    "state": "working",
-   "wakes": 5,
+   "wakes": 4,
    "expires": null
   },
   {
