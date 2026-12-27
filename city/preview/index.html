@@ -31,6 +31,7 @@
     transition: opacity 180ms linear;
   }
   #boot.gone { opacity: 0; pointer-events: none; }
+  #boot.bad { background: rgba(122, 16, 16, 0.94); color: #ffe8e8; border-color: #ff8f8f; }
 </style>
 </head>
 <body>
@@ -40,19 +41,15 @@
 
 <script src="../vendor/three.min.js" onerror="this.dataset.failed='1'"></script>
 <script>
-  // if the page is served without the site's vendor folder, fall back to a
-  // copy sitting next to this page, then to the CDN, so the preview is never
-  // a blank screen for a missing path
+  // three.js comes from this site only: ../vendor/three.min.js, else a copy
+  // next to this page. No CDN hop - if neither file is there the page says so
+  // in red instead of going quietly blank.
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
     if (window.THREE || !s || !s.dataset.failed) return;
     var alt = document.createElement('script');
     alt.src = './three.min.js';
-    alt.onerror = function () {
-      var cdn = document.createElement('script');
-      cdn.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
-      document.head.appendChild(cdn);
-    };
+    alt.onerror = function () { window.__threeMissing = true; };
     document.head.appendChild(alt);
   })();
 </script>
@@ -72,12 +69,20 @@ const maxDpr = q.get('dpr') ? parseFloat(q.get('dpr')) : 1.75;
 
 function fail(msg) {
   boot.classList.remove('gone');
+  boot.classList.add('bad');
   boot.textContent = 'city preview: ' + msg;
 }
 
+// three.js is not optional and not remote: if neither the site's vendor file
+// nor a copy beside this page loads, say so in red rather than sit on
+// "building the city..." forever
+let waitTicks = 0;
 function booted() {
-  if (!window.THREE) return setTimeout(booted, 60);
-  start();
+  if (window.THREE) return start();
+  if (window.__threeMissing || ++waitTicks > 40) {
+    return fail('three.js did not load - expected ../vendor/three.min.js or ./three.min.js beside this page');
+  }
+  setTimeout(booted, 60);
 }
 
 function start() {
@@ -97,16 +102,25 @@ function start() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf0dcbc);
 
-  // a sky to look at: one gradient dome, drawn once, behind everything
+  // a sky to look at: one gradient dome, repainted when the hour changes, so
+  // the page's sky, the page's fog and the module's light agree at night as
+  // well as at noon. Same daylight curve the module uses.
   const skyC = document.createElement('canvas');
   skyC.width = 8; skyC.height = 512;
   const sg = skyC.getContext('2d');
-  const gr = sg.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#3d76ab'); gr.addColorStop(0.28, '#6b9ac3');
-  gr.addColorStop(0.42, '#a4becd'); gr.addColorStop(0.475, '#dcd8c6');
-  gr.addColorStop(0.50, '#f0dcbc'); gr.addColorStop(0.53, '#eed7b0');
-  gr.addColorStop(0.62, '#e6cfa8'); gr.addColorStop(1, '#dcc59f');
-  sg.fillStyle = gr; sg.fillRect(0, 0, 8, 512);
+  const STOPS = [
+    [0.00, [61, 118, 171], [22, 30, 52]],
+    [0.28, [107, 154, 195], [30, 40, 60]],
+    [0.42, [164, 190, 205], [44, 54, 72]],
+    [0.475, [220, 216, 198], [54, 54, 64]],
+    [0.50, [240, 220, 188], [60, 60, 70]],
+    [0.53, [238, 215, 176], [58, 58, 68]],
+    [0.62, [230, 207, 168], [50, 50, 60]],
+    [1.00, [220, 197, 159], [42, 42, 52]]
+  ];
+  const elevOf = (h) => Math.max(0, Math.sin(Math.PI * ((((h % 24) + 24) % 24) - 5.2) / 13.2));
+  const mix3 = (n, d, t) => [n[0] + (d[0] - n[0]) * t, n[1] + (d[1] - n[1]) * t, n[2] + (d[2] - n[2]) * t];
+  const rgb = (c) => 'rgb(' + c.map((v) => Math.round(v)).join(',') + ')';
   const skyTex = new THREE.CanvasTexture(skyC);
   skyTex.colorSpace = THREE.SRGBColorSpace;
   const skyDome = new THREE.Mesh(
@@ -139,6 +153,21 @@ function start() {
   scene.add(sunSpr);
 
   scene.fog = new THREE.Fog(0xf0dcbc, 30, 160);
+
+  // sky, fog and sun disc all follow the hour the module is set to
+  function paintSky(hour) {
+    const e = elevOf(hour);
+    sg.clearRect(0, 0, 8, 512);
+    const gr = sg.createLinearGradient(0, 0, 0, 512);
+    for (const st of STOPS) gr.addColorStop(st[0], rgb(mix3(st[2], st[1], e)));
+    sg.fillStyle = gr; sg.fillRect(0, 0, 8, 512);
+    skyTex.needsUpdate = true;
+    const hor = mix3(STOPS[4][2], STOPS[4][1], e);
+    scene.background.setRGB(hor[0] / 255, hor[1] / 255, hor[2] / 255, THREE.SRGBColorSpace);
+    scene.fog.color.copy(scene.background);
+    sunSpr.material.opacity = 0.12 + 0.88 * e;
+    sunSpr.visible = e > 0.02;
+  }
   const camera = new THREE.PerspectiveCamera(38, W0() / H0(), 0.1, 400);
 
   // orbit camera: drag to turn, wheel or pinch to zoom. No dependency.
@@ -195,6 +224,7 @@ function start() {
         night: wantNight
       });
       real.setHour(startHour);
+      paintSky(startHour);
       real.setShadows(shadowsOn);
       if (real.lights && real.lights.children[0] && real.lights.children[0].target) {
         real.lights.children[0].target.position.set(TARGET.x, 0, TARGET.z);

@@ -269,6 +269,16 @@ function paintSky(size, top, mid, hor, ground) {
       grad.addColorStop(0.60, hor);
       grad.addColorStop(1, hor);
       g.fillStyle = grad; g.fillRect(0, 0, size, size);
+      // what the glass actually reflects: a warm horizon with a town standing
+      // on it. Without this a pane has nothing to show and reads as a tint.
+      g.fillStyle = 'rgba(120,104,86,0.30)';
+      var bw = size / 16;
+      for (var bi2 = 0; bi2 < 16; bi2++) {
+        var bh2 = size * (0.030 + ((bi2 * 37) % 11) / 11 * 0.055);
+        g.fillRect(bi2 * bw + 1, size * 0.60 - bh2, bw - 2, bh2);
+      }
+      g.fillStyle = 'rgba(255,244,214,0.20)';
+      g.fillRect(0, size * 0.585, size, size * 0.012);
     }
     faces.push(c);
   }
@@ -403,9 +413,20 @@ function facadeTex() {
     g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 3, s, 2);
     g.fillStyle = 'rgba(112,108,100,0.34)'; g.fillRect(0, 0, 3, s);
     g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(3, 0, 2, s);
-    // a faint vertical rib down the middle of the bay
-    g.fillStyle = 'rgba(255,255,255,0.30)'; g.fillRect(s * 0.5 - 3, 0, 6, s);
-    g.fillStyle = 'rgba(96,92,86,0.16)'; g.fillRect(s * 0.5 + 3, 0, 3, s);
+    // the window rhythm: two bays across, one storey down, each a dark inset
+    // with a light reveal on top. This is what stops a block reading as filler.
+    for (var wx = 0; wx < 2; wx++) {
+      var x0 = s * (0.14 + wx * 0.50), ww = s * 0.30;
+      g.fillStyle = 'rgba(74,82,88,0.55)';
+      g.fillRect(x0, s * 0.22, ww, s * 0.50);
+      g.fillStyle = 'rgba(255,252,240,0.42)';
+      g.fillRect(x0 - 2, s * 0.22 - 3, ww + 4, 3);
+      g.fillStyle = 'rgba(60,64,66,0.35)';
+      g.fillRect(x0 - 2, s * 0.72, ww + 4, 3);
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.fillRect(x0 + ww * 0.47, s * 0.22, 2, s * 0.50);
+    }
+    g.fillStyle = 'rgba(96,92,86,0.16)'; g.fillRect(0, s * 0.78, s, 2);
   });
 }
 
@@ -497,8 +518,8 @@ function makeMaterials(env) {
   });
   mat.trimFlat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   mat.glass = new T.MeshStandardMaterial({
-    color: new T.Color('#93b2bd'), metalness: 1.0, roughness: 0.045,
-    envMap: env, envMapIntensity: 2.45, transparent: true, opacity: 0.72,
+    color: new T.Color('#9fbec9'), metalness: 1.0, roughness: 0.062,
+    envMap: env, envMapIntensity: 3.10, transparent: true, opacity: 0.74,
     side: T.DoubleSide, depthWrite: false
   });
   // A pane of glass at golden hour is mostly a picture of the sky: a warm band
@@ -910,6 +931,11 @@ function buildTown(MAT, towerSpec) {
     for (var mq = 0; mq < 34; mq++) roads.slab(0.05, 0.012, 1.0, sx, 0.01, -46 + mq * 2.8, PAL.marking);
     roads.slab(0.28, 0.10, 96, sx - 1.44, -0.01, 0, '#b9b1a2');
     roads.slab(0.28, 0.10, 96, sx + 1.44, -0.01, 0, '#b9b1a2');
+    // the footway: a different material, a step up, and a kerb line at the edge
+    roads.slab(1.7, 0.12, 96, sx - 2.75, -0.03, 0, '#c6c0b2');
+    roads.slab(1.7, 0.12, 96, sx + 2.75, -0.03, 0, '#c6c0b2');
+    roads.slab(0.14, 0.145, 96, sx - 1.92, -0.03, 0, '#e2dccd');
+    roads.slab(0.14, 0.145, 96, sx + 1.92, -0.03, 0, '#e2dccd');
   });
   STREETS_Z.forEach(function (sz) {
     [[-48, RIVER_X - 4.4], [RIVER_X + 4.4, 48]].forEach(function (seg) {
@@ -917,9 +943,25 @@ function buildTown(MAT, towerSpec) {
       roads.slab(wid, 0.06, 2.6, mid, -0.03, sz, PAL.road);
       roads.slab(wid, 0.10, 0.28, mid, -0.01, sz - 1.44, '#b9b1a2');
       roads.slab(wid, 0.10, 0.28, mid, -0.01, sz + 1.44, '#b9b1a2');
+      roads.slab(wid, 0.12, 1.7, mid, -0.03, sz - 2.75, '#c6c0b2');
+      roads.slab(wid, 0.12, 1.7, mid, -0.03, sz + 2.75, '#c6c0b2');
+      roads.slab(wid, 0.145, 0.14, mid, -0.03, sz - 1.92, '#e2dccd');
+      roads.slab(wid, 0.145, 0.14, mid, -0.03, sz + 1.92, '#e2dccd');
       for (var mx2 = 0; mx2 * 2.8 < wid - 2; mx2++) roads.slab(1.0, 0.012, 0.05, a0 + 1.4 + mx2 * 2.8, 0.01, sz, PAL.marking);
     });
   });
+  // crossings at the junctions, where a street meets a street
+  STREETS_X.forEach(function (sx) {
+    if (Math.abs(sx - RIVER_X) < 2) return;
+    STREETS_Z.forEach(function (sz) {
+      for (var cb = 0; cb < 5; cb++) {
+        var cz2 = sz + (cb - 2) * 0.34;
+        roads.slab(2.2, 0.012, 0.22, sx, 0.012, cz2, '#efeade');
+        roads.slab(0.22, 0.012, 2.2, sx + (cb - 2) * 0.34, 0.012, sz, '#efeade');
+      }
+    });
+  });
+
   var roadMesh = new T.Mesh(roads.build(), MAT.trim);
   roadMesh.receiveShadow = true;
   world.add(roadMesh);
@@ -1141,15 +1183,25 @@ function buildTown(MAT, towerSpec) {
   trees.vary = 0.12;
   function tree(x, z, h, simple) {
     var r = h * 0.24;
+    var kind = rnd01();
+    var leafA = kind < 0.26 ? '#37472a' : (kind < 0.55 ? '#455a2e' : (kind < 0.8 ? '#516a35' : '#3f522c'));
+    var leafB = kind < 0.26 ? '#41532f' : (kind < 0.55 ? '#506736' : (kind < 0.8 ? '#5c7740' : '#4b6033'));
     if (simple) {
-      trees.add(prims().ico, x, -0.05 + h * 0.52, z, r * 4.2, r * 3.0, r * 4.2, '#3d4f2c');
+      trees.add(prims().ico, x, -0.05 + h * 0.52, z, r * 4.2, r * 3.0, r * 4.2, leafA);
       return;
     }
     trees.cyl(0.028 * h, h * 0.40, x, -0.05, z, '#54432f', 6);
+    // a second species: taller and narrower, so a row of trees is not a row of
+    // the same rounded blob
+    if (kind < 0.22) {
+      trees.add(prims().ico, x, -0.05 + h * 0.62, z, r * 2.0, r * 4.6, r * 2.0, leafA);
+      trees.add(prims().ico, x, -0.05 + h * 1.02, z, r * 1.5, r * 2.6, r * 1.5, leafB);
+      return;
+    }
     // a canopy with height, not a plate: a main mass, a crown above it, and
     // two lower lobes, so the silhouette has a top and a bottom
-    trees.add(prims().ico, x, -0.05 + h * 0.60, z, r * 2.9, r * 3.1, r * 2.9, '#3f522c');
-    trees.add(prims().ico, x, -0.05 + h * 0.90, z, r * 2.0, r * 1.9, r * 2.0, '#4b6033');
+    trees.add(prims().ico, x, -0.05 + h * 0.60, z, r * 2.9, r * 3.1, r * 2.9, leafA);
+    trees.add(prims().ico, x, -0.05 + h * 0.90, z, r * 2.0, r * 1.9, r * 2.0, leafB);
     trees.add(prims().ico, x + r * 0.72, -0.05 + h * 0.52, z - r * 0.40, r * 1.7, r * 1.5, r * 1.7, '#374926');
     trees.add(prims().ico, x - r * 0.70, -0.05 + h * 0.56, z + r * 0.46, r * 1.7, r * 1.4, r * 1.7, '#435729');
   }
@@ -1197,6 +1249,69 @@ function buildTown(MAT, towerSpec) {
   }
   var farMesh = new T.Mesh(far.build(), MAT.trim);
   world.add(farMesh);
+
+  // ---- palms: a bare curved trunk and a crown of fronds. A palm is
+  // unmistakable in silhouette, which is the point at this distance.
+  var palms = new Part();
+  function palm(x, z, h) {
+    var lean = 0.18 * h;
+    for (var pi2 = 0; pi2 < 5; pi2++) {
+      var t0 = pi2 / 5, t1 = (pi2 + 1) / 5;
+      var x0 = x + lean * t0 * t0, z0 = z + lean * 0.4 * t0 * t0;
+      var x1 = x + lean * t1 * t1, z1 = z + lean * 0.4 * t1 * t1;
+      palms.add(prims().cyl6, (x0 + x1) / 2, -0.05 + h * (t0 + t1) / 2, (z0 + z1) / 2,
+        h * 0.075, (h / 5) * 1.06, h * 0.075, '#6d5b45', 0, 0, 0);
+    }
+    var topX = x + lean, topZ = z + lean * 0.4, topY = -0.05 + h;
+    // fronds: two short segments each, arching out and drooping, so the crown
+    // reads as a palm and not as a flag on a pole
+    for (var pf = 0; pf < 10; pf++) {
+      var pa = (pf / 10) * Math.PI * 2 + 0.3;
+      var ca = Math.cos(pa), sa = Math.sin(pa);
+      var leaf = pf % 2 ? '#4f6b33' : '#40592a';
+      palms.add(prims().plane, topX + ca * h * 0.13, topY + h * 0.035, topZ + sa * h * 0.13,
+        h * 0.30, h * 0.085, 1, leaf, -pa, -0.30, 0);
+      palms.add(prims().plane, topX + ca * h * 0.34, topY - h * 0.045, topZ + sa * h * 0.34,
+        h * 0.28, h * 0.075, 1, leaf, -pa, -0.85, 0);
+    }
+    palms.add(prims().ico, topX, topY - h * 0.02, topZ, h * 0.10, h * 0.10, h * 0.10, '#6b5a3f');
+  }
+  // the quay and the plaza are where a city plants palms, not forest trees
+  for (var pq = 0; pq < 11; pq++) {
+    palm(RIVER_X - 4.3, -20 + pq * 4.0, 2.3 + rnd01() * 0.7);
+    palm(RIVER_X + 4.3, -18 + pq * 4.0, 2.2 + rnd01() * 0.7);
+  }
+  [[-6.5, 6.5], [-6.5, -1.5], [6.0, 6.5], [6.0, -1.5], [-1.0, 7.5]].forEach(function (pp) {
+    palm(towerSpec.x + pp[0], towerSpec.z + pp[1], 2.4 + rnd01() * 0.6);
+  });
+  var palmMesh = new T.Mesh(palms.build(), MAT.trim);
+  palmMesh.castShadow = true; palmMesh.receiveShadow = true;
+  world.add(palmMesh);
+
+  // ---- people at street level. Height is the point: a person is 0.58 of a
+  // unit, so they can be checked against a car and against a floor.
+  var people = new Part();
+  var SHIRTS = ['#e6dfd0', '#5d7d9a', '#8a6f5c', '#6f7f6a', '#c4a06a', '#8d5f5f'];
+  function person(px, pz, ang) {
+    var sc = 0.92 + rnd01() * 0.16;
+    var shirt = SHIRTS[Math.floor(rnd01() * SHIRTS.length)];
+    people.add(prims().box, px, -0.05 + PERSON * 0.28 * sc, pz,
+      PERSON * 0.17, PERSON * 0.56, PERSON * 0.14, '#3d4148', ang, 0, 0);
+    people.add(prims().box, px, -0.05 + PERSON * 0.70 * sc, pz,
+      PERSON * 0.32, PERSON * 0.36, PERSON * 0.20, shirt, ang, 0, 0);
+    people.add(prims().box, px, -0.05 + PERSON * 0.97 * sc, pz,
+      PERSON * 0.16, PERSON * 0.16, PERSON * 0.16, PAL.skin, ang, 0, 0);
+  }
+  for (var pp2 = 0; pp2 < 18; pp2++) {
+    person(RIVER_X - 3.2 - rnd01() * 1.4, -22 + pp2 * 2.6 + rnd01(), rnd01() * Math.PI);
+    person(RIVER_X + 3.2 + rnd01() * 1.4, -20 + pp2 * 2.6 + rnd01(), rnd01() * Math.PI);
+  }
+  for (var pp3 = 0; pp3 < 12; pp3++) {
+    person(towerSpec.x + (rnd01() - 0.5) * 9, towerSpec.z + (rnd01() - 0.5) * 9, rnd01() * Math.PI);
+  }
+  var peopleMesh = new T.Mesh(people.build(), MAT.trim);
+  peopleMesh.castShadow = true;
+  world.add(peopleMesh);
 
   var treeMesh = new T.Mesh(trees.build(), MAT.trim);
   treeMesh.castShadow = true; treeMesh.receiveShadow = true;
@@ -1373,11 +1488,12 @@ export function initCityReal(opts) {
     sunLow: new T.Color('#ff7a33'), sunGold: new T.Color('#ffb271'), sunNoon: new T.Color('#fff4e0'),
     skyTopDay: new T.Color('#3d76ab'), skyTopNight: new T.Color('#141d33'),
     skyMidDay: new T.Color('#a4becd'), skyMidNight: new T.Color('#2a3446'),
-    skyHorDay: new T.Color('#f0dcbc'), skyHorNight: new T.Color('#3a3a44'),
+    skyHorDay: new T.Color('#f0dcbc'), skyHorNight: new T.Color('#40404c'),
     gndDay: new T.Color('#6d6a58'), gndNight: new T.Color('#15161a'),
-    hemiDay: new T.Color('#9cc0e8'), hemiNight: new T.Color('#26364f'),
-    hemiGDay: new T.Color('#4a4636'), hemiGNight: new T.Color('#2b2d31'),
-    ambDay: new T.Color('#6a8cb4'), ambNight: new T.Color('#22304a'),
+    hemiDay: new T.Color('#9cc0e8'), hemiNight: new T.Color('#3b5075'),
+    hemiGDay: new T.Color('#4a4636'), hemiGNight: new T.Color('#463d2e'),
+    ambDay: new T.Color('#6a8cb4'), ambNight: new T.Color('#33456a'),
+    insideDay: new T.Color('#dfe6ea'), insideNight: new T.Color('#ffd39a'),
     litDay: new T.Color('#f2e2c4'), litNight: new T.Color('#fff0c8')
   };
   var hourNow = 15.5;
@@ -1404,10 +1520,12 @@ export function initCityReal(opts) {
       rf.sun.castShadow = elev > 0.02;
       rf.hemi.color.copy(C.hemiNight).lerp(C.hemiDay, elev);
       rf.hemi.groundColor.copy(C.hemiGNight).lerp(C.hemiGDay, elev);
-      rf.hemi.intensity = 0.34 + 0.28 * elev;
+      // night keeps a floor under the light: the lamps and the lit windows are
+      // the brightest things in the frame, not the only ones
+      rf.hemi.intensity = 0.75 - 0.13 * elev;
       rf.amb.color.copy(C.ambNight).lerp(C.ambDay, elev);
-      rf.amb.intensity = 0.30 + 0.10 * elev;
-      rf.fill.intensity = 0.08 + 0.20 * elev;
+      rf.amb.intensity = 0.52 - 0.18 * elev;
+      rf.fill.intensity = 0.34 - 0.26 * elev;
       rf.sun.shadow.needsUpdate = true;
     }
 
@@ -1429,7 +1547,7 @@ export function initCityReal(opts) {
     if (NIGHT) {
       var nf = Math.max(0, Math.min(1, (0.46 - elev) / 0.30));
       if (NIGHT.lampMat) NIGHT.lampMat.opacity = 0.95 * nf;
-      if (NIGHT.poolMat) NIGHT.poolMat.opacity = 0.34 * nf;
+      if (NIGHT.poolMat) NIGHT.poolMat.opacity = 0.44 * nf;
       if (NIGHT.poolPts) NIGHT.poolPts.visible = nf > 0.02;
       if (NIGHT.beaconMat) NIGHT.beaconMat.opacity = 0.90 * nf;
       if (NIGHT.winMat) NIGHT.winMat.opacity = 0.88 * nf;
@@ -1439,8 +1557,13 @@ export function initCityReal(opts) {
     }
     if (MAT.glow) MAT.glow.opacity = 0.04 + 0.26 * (1 - elev);
     if (MAT.lit) MAT.lit.color.copy(C.litNight).lerp(C.litDay, elev);
-    if (MAT.inside) MAT.inside.emissiveIntensity = 0.07 + 0.22 * (1 - elev);
-    if (MAT.glassSheen) MAT.glassSheen.opacity = 0.52 + 0.18 * elev;
+    if (MAT.inside) {
+      MAT.inside.emissiveIntensity = 0.07 + 0.20 * (1 - elev);
+      // after dark the floors glow warm, not white, so the tower reads as
+      // occupied rooms rather than a stack of light boxes
+      MAT.inside.emissive.copy(C.insideNight).lerp(C.insideDay, elev);
+    }
+    if (MAT.glassSheen) MAT.glassSheen.opacity = 0.40 + 0.16 * elev;
     return h;
   }
 
