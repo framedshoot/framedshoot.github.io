@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f0dcbc">
+<title>City preview</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f0dcbc; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; left: 8px; top: 8px; z-index: 5;
+    font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #1d1a14; background: rgba(255,250,238,0.82);
+    border: 1px solid rgba(60,50,35,0.25); border-radius: 6px;
+    padding: 6px 8px; white-space: pre; pointer-events: none;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+  }
+  #hud b { font-weight: 700; }
+  #badge {
+    position: fixed; left: 8px; bottom: 8px; z-index: 5;
+    font: 12px/1.3 ui-monospace, Menlo, monospace;
+    color: #fff6e2; background: rgba(120,50,20,0.85);
+    border-radius: 6px; padding: 5px 8px; display: none; pointer-events: none;
+  }
+  #boot {
+    position: fixed; inset: 0; z-index: 9; display: flex;
+    align-items: center; justify-content: center;
+    background: #f0dcbc; color: #4a4133;
+    font: 13px/1.4 ui-monospace, Menlo, monospace; text-align: center;
+    transition: opacity 180ms linear;
+  }
+  #boot.gone { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="boot">building the city…</div>
+<div id="hud">…</div>
+<div id="badge"></div>
+
+<script src="../vendor/three.min.js" onerror="this.dataset.failed='1'"></script>
+<script>
+  // if the page is served without the site's vendor folder, fall back to a
+  // copy sitting next to this page, then to the CDN, so the preview is never
+  // a blank screen for a missing path
+  (function () {
+    var s = document.querySelector('script[src$="three.min.js"]');
+    if (window.THREE || !s || !s.dataset.failed) return;
+    var alt = document.createElement('script');
+    alt.src = './three.min.js';
+    alt.onerror = function () {
+      var cdn = document.createElement('script');
+      cdn.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
+      document.head.appendChild(cdn);
+    };
+    document.head.appendChild(alt);
+  })();
+</script>
+<script type="module">
+// City preview: a bare host for city-real.js. It owns nothing but the camera,
+// the sky and the HUD - the module owns the city, the light and the hour.
+const q = new URLSearchParams(location.search);
+const W0 = () => window.innerWidth, H0 = () => window.innerHeight;
+const hud = document.getElementById('hud');
+const badge = document.getElementById('badge');
+const boot = document.getElementById('boot');
+
+const wantNight = q.get('night') !== '0';
+const wantShadows = q.get('shadows') !== '0';
+const startHour = q.get('hour') ? parseFloat(q.get('hour')) : 16.4;
+const maxDpr = q.get('dpr') ? parseFloat(q.get('dpr')) : 1.75;
+
+function fail(msg) {
+  boot.classList.remove('gone');
+  boot.textContent = 'city preview: ' + msg;
+}
+
+function booted() {
+  if (!window.THREE) return setTimeout(booted, 60);
+  start();
+}
+
+function start() {
+  let THREE;
+  try { THREE = window.THREE; } catch (e) { return fail('three.js missing'); }
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  renderer.setSize(W0(), H0());
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = wantShadows;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf0dcbc);
+
+  // a sky to look at: one gradient dome, drawn once, behind everything
+  const skyC = document.createElement('canvas');
+  skyC.width = 8; skyC.height = 512;
+  const sg = skyC.getContext('2d');
+  const gr = sg.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#3d76ab'); gr.addColorStop(0.28, '#6b9ac3');
+  gr.addColorStop(0.42, '#a4becd'); gr.addColorStop(0.475, '#dcd8c6');
+  gr.addColorStop(0.50, '#f0dcbc'); gr.addColorStop(0.53, '#eed7b0');
+  gr.addColorStop(0.62, '#e6cfa8'); gr.addColorStop(1, '#dcc59f');
+  sg.fillStyle = gr; sg.fillRect(0, 0, 8, 512);
+  const skyTex = new THREE.CanvasTexture(skyC);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(330, 32, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false })
+  );
+  scene.add(skyDome);
+
+  // the sun itself: a soft disc where the module puts its light, so the sky
+  // and the light agree instead of the sky being a flat gradient
+  const sunC = document.createElement('canvas');
+  sunC.width = sunC.height = 256;
+  const sg2 = sunC.getContext('2d');
+  const srg = sg2.createRadialGradient(128, 128, 2, 128, 128, 128);
+  srg.addColorStop(0, 'rgba(255,250,232,1)');
+  srg.addColorStop(0.10, 'rgba(255,240,205,0.95)');
+  srg.addColorStop(0.30, 'rgba(255,222,168,0.42)');
+  srg.addColorStop(1, 'rgba(255,214,150,0)');
+  sg2.fillStyle = srg; sg2.fillRect(0, 0, 256, 256);
+  const sunTex = new THREE.CanvasTexture(sunC);
+  sunTex.colorSpace = THREE.SRGBColorSpace;
+  const sunSpr = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sunTex, transparent: true, depthWrite: false, depthTest: false,
+    blending: THREE.AdditiveBlending, fog: false
+  }));
+  sunSpr.scale.set(210, 210, 1);
+  const sdir = new THREE.Vector3(46, 20, 14).normalize().multiplyScalar(300);
+  sunSpr.position.copy(sdir);
+  sunSpr.renderOrder = -1;
+  scene.add(sunSpr);
+
+  scene.fog = new THREE.Fog(0xf0dcbc, 30, 160);
+  const camera = new THREE.PerspectiveCamera(38, W0() / H0(), 0.1, 400);
+
+  // orbit camera: drag to turn, wheel or pinch to zoom. No dependency.
+  const TARGET = new THREE.Vector3(1, 10, 0);
+  const cam = { dist: 52, az: -0.35, pol: 1.30 };
+  const CAM0 = { dist: 52, az: -0.35, pol: 1.30 };
+  function place() {
+    cam.pol = Math.max(0.55, Math.min(1.48, cam.pol));
+    cam.dist = Math.max(14, Math.min(120, cam.dist));
+    camera.position.set(
+      TARGET.x + cam.dist * Math.sin(cam.pol) * Math.cos(cam.az),
+      TARGET.y + cam.dist * Math.cos(cam.pol),
+      TARGET.z + cam.dist * Math.sin(cam.pol) * Math.sin(cam.az)
+    );
+    camera.lookAt(TARGET);
+  }
+  place();
+
+  let dragging = false, px = 0, py = 0, pinch = 0;
+  const el = renderer.domElement;
+  el.style.touchAction = 'none';
+  el.addEventListener('pointerdown', (e) => { dragging = true; px = e.clientX; py = e.clientY; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerup', (e) => { dragging = false; try { el.releasePointerCapture(e.pointerId); } catch (_) {} });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    cam.az -= (e.clientX - px) * 0.006;
+    cam.pol -= (e.clientY - py) * 0.005;
+    px = e.clientX; py = e.clientY;
+    place();
+  });
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    cam.dist *= (1 + Math.sign(e.deltaY) * 0.08);
+    place();
+  }, { passive: false });
+  el.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2) return;
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if (pinch) { cam.dist *= pinch / d; place(); }
+    pinch = d;
+  }, { passive: true });
+  el.addEventListener('touchend', () => { pinch = 0; });
+
+  // ---- build. The page paints the sky and the boot line first, then builds,
+  // so a slow phone sees something immediately instead of a white wait.
+  let real = null, buildMs = 0, shadowsOn = wantShadows, droppedFor = '';
+  requestAnimationFrame(() => {
+    const t0 = performance.now();
+    let mod;
+    import('./city-real.js').then((m) => {
+      mod = m;
+      real = mod.initCityReal({
+        THREE, scene, camera, renderer,
+        night: wantNight
+      });
+      real.setHour(startHour);
+      real.setShadows(shadowsOn);
+      if (real.lights && real.lights.children[0] && real.lights.children[0].target) {
+        real.lights.children[0].target.position.set(TARGET.x, 0, TARGET.z);
+        real.lights.children[0].target.updateMatrixWorld();
+      }
+      buildMs = Math.round(performance.now() - t0);
+      stats = real.stats();
+      boot.classList.add('gone');
+      loop();
+    }).catch((err) => fail(String(err && err.message || err)));
+  });
+
+  // ---- the loop: frame(now) then render(), the same order city3d uses
+  let last = performance.now(), frames = 0, acc = 0, fps = 0, lowFor = 0;
+  let stats = { triangles: 0, drawCalls: 0 };
+
+  let loopErr = '';
+  function loop() {
+    requestAnimationFrame(loop);
+    try {
+    drawFrame();
+    } catch (e) {
+      if (!loopErr) {
+        loopErr = String(e && e.message || e);
+        hud.textContent = 'frame error: ' + loopErr;
+      }
+    }
+  }
+
+  function drawFrame() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+
+    if (real) {
+      real.frame(now / 1000);
+      real.render();
+    } else {
+      renderer.render(scene, camera);
+    }
+
+    frames++; acc += dt;
+    if (acc >= 0.5) {
+      fps = Math.round(frames / acc);
+      frames = 0; acc = 0;
+      if (real) stats = real.stats();
+      if (fps < 24 && shadowsOn) { lowFor += 0.5; } else { lowFor = 0; }
+      if (lowFor >= 1.5) {
+        shadowsOn = false;
+        if (real) real.setShadows(false);
+        droppedFor = 'frame rate ' + fps + '/s';
+        badge.style.display = 'block';
+        badge.textContent = 'shadows off automatically - ' + droppedFor;
+      }
+    }
+    // the readout is written every frame so it is never stale, including on
+    // the very first frame - it is a handful of string concatenations
+    hud.textContent =
+      'tris  ' + stats.triangles.toLocaleString() + '\n' +
+      'draws ' + stats.drawCalls + '\n' +
+      'fps   ' + (fps ? fps : '…') + (shadowsOn ? '' : '  (no shadows)') + '\n' +
+      'hour  ' + startHour + '   night ' + (wantNight ? 'on' : 'off') + '\n' +
+      'build ' + buildMs + ' ms';
+  }
+
+  addEventListener('resize', () => {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    renderer.setSize(W0(), H0());
+    camera.aspect = W0() / H0();
+    camera.updateProjectionMatrix();
+  });
+
+  // expose a little for measurement without a console
+  window.__city = {
+    stats: () => stats, fps: () => fps, buildMs: () => buildMs,
+    setNight: (on) => { if (real) real.night = on; },
+    shadows: () => shadowsOn,
+    reset: () => { cam.dist = CAM0.dist; cam.az = CAM0.az; cam.pol = CAM0.pol; place(); }
+  };
+}
+
+booted();
+</script>
+</body>
+</html>
