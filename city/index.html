@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="city.css?v=3">
-<link rel="stylesheet" href="panels.css?v=2">
-<link rel="stylesheet" href="design.css?v=3">
+<link rel="stylesheet" href="tokens.css?v20261227-1735">
+<link rel="stylesheet" href="city.css?v20261227-1735">
+<link rel="stylesheet" href="panels.css?v20261227-1735">
+<link rel="stylesheet" href="design.css?v20261227-1735">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -144,7 +144,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1735');
   } catch (e) {}
 })();
 </script>
@@ -210,7 +210,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v=3"></script>
+<script src="vendor/three.min.js?v20261227-1735"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -476,6 +476,54 @@
     var scene = real.group.parent;
     if (!scene) { done = false; return; }
     var NEUTRAL = 0xeeeae2;
+    // ---- the presentation floor: hide the module's own ground plane and put
+    // the board from his reference under the city - neutral warm white, a thin
+    // earth edge, a soft contact shadow, no horizon. Nothing in the module is
+    // edited; its ground mesh is switched off at runtime.
+    var biggest = null, biggestArea = 0;
+    real.group.traverse(function (o) {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      var bb = o.geometry.boundingBox;
+      var sx = (bb.max.x - bb.min.x), sz = (bb.max.z - bb.min.z), sy = (bb.max.y - bb.min.y);
+      if (sy > 3) return;                       // flat things only
+      var area = sx * sz;
+      if (area > biggestArea) { biggestArea = area; biggest = o; }
+    });
+    var bsAll = real.buildings(), sAll = real.group.scale;
+    var bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+    bsAll.forEach(function (b) {
+      var x = b.cx / 0.4, z = b.cz / 0.4;
+      bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x);
+      bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z);
+    });
+    var cxm = (bx0 + bx1) / 2 * sAll.x, czm = (bz0 + bz1) / 2 * sAll.x;
+    var spanX = (bx1 - bx0) * sAll.x, spanZ = (bz1 - bz0) * sAll.x;
+    if (biggest && biggestArea > 2000) biggest.visible = false;
+    var BOARD = 0xf4f0e8, EARTH = 0xcbbba2;
+    var board = new THREE.Mesh(new THREE.PlaneGeometry(spanX + 22, spanZ + 22),
+      new THREE.MeshBasicMaterial({ color: BOARD }));
+    board.rotation.x = -Math.PI / 2;
+    board.position.set(cxm, -0.01, czm);
+    scene.add(board);
+    var edge = new THREE.Mesh(new THREE.PlaneGeometry(spanX + 26, spanZ + 26),
+      new THREE.MeshBasicMaterial({ color: EARTH }));
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(cxm, -0.05, czm);
+    scene.add(edge);
+    // no horizon and no scattered trees: the sky dome and the small props go.
+    // Both are runtime switches; the module itself is untouched.
+    var hidSky = 0, hidProps = 0;
+    real.group.traverse(function (o) {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      var bb = o.geometry.boundingBox;
+      var sx2 = bb.max.x - bb.min.x, sy2 = bb.max.y - bb.min.y, sz2 = bb.max.z - bb.min.z;
+      if (sx2 > 300 && sy2 > 300) { o.visible = false; hidSky++; return; }
+      var foot = Math.max(sx2, sz2);
+      if (foot < 2.2 && sy2 > 0.3 && sy2 < 4) { o.visible = false; hidProps++; }
+    });
+    window.__floor = { hidGround: !!(biggest && biggestArea > 2000), area: Math.round(biggestArea), hidSky: hidSky, hidProps: hidProps };
     // The sand and the scattered trees live inside the module's own merged
     // geometry: a traverse looking for meshes by colour finds nothing to key on
     // (0 meshes matched), so recolouring them from the page is not possible
@@ -613,7 +661,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id);
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1735';
     }, true);
   }
   wire();
@@ -935,7 +983,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js').then((m) => {
+    import('./city-real.js?v20261227-1735').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
