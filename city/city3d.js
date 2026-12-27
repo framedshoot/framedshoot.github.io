@@ -1160,9 +1160,13 @@
   // shoulder and the hip, which is what makes a small figure read as a person
   // at whole-map range. No rigged asset, no animation files: the cycles are
   // code, blended over about 0.2 s so nothing snaps.
-  var FS = 1.72;
+  // A person is 1.7 m. The city's own anchors put one world unit at about 3.2 m
+  // (a 2.2-unit street is a 7 m street), so a worker is 0.53 units tall - not the
+  // 1.79 units this used to draw, which made every figure five metres tall and
+  // turned a tower into a shed. Measured against the road and the car, not by eye.
+  var FS = 0.514;
   var unitBox = new THREE.BoxGeometry(1, 1, 1);
-  var pipGeo = new THREE.SphereGeometry(0.052, 8, 6);
+  var pipGeo = new THREE.SphereGeometry(0.028, 8, 6);
   var headMat = new THREE.MeshLambertMaterial({ color: 0xf0c8a0 });   // skin
   var armMat  = new THREE.MeshLambertMaterial({ color: 0xf0c8a0 });   // skin
   var legMat  = new THREE.MeshLambertMaterial({ color: 0x505a70 });   // dark trousers
@@ -1170,7 +1174,7 @@
   var faceMat = new THREE.MeshBasicMaterial({ color: 0x2e241b, side: THREE.DoubleSide });
   var mouthGeo = new THREE.RingGeometry(0.55, 0.85, 10, 1, Math.PI, Math.PI);
   var shadeMat = new THREE.MeshBasicMaterial({ color: 0x241f16, transparent: true, opacity: 0.22, depthWrite: false });
-  var shadeGeo = new THREE.CircleGeometry(0.30 * 1.72, 12);
+  var shadeGeo = new THREE.CircleGeometry(0.30 * FS, 12);
   // Roblox proportions, not human ones: a near-cubic head about a quarter of the
   // body height, a wide torso, short thick limbs. Chunky is the whole look, and
   // chunky is what holds a silhouette at whole-map range.

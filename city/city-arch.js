@@ -742,8 +742,12 @@
   function carGeo(kind) {
     var p = new Part();
     var glass = '#2f3d47', tyre = '#26262a', rim = '#b9bcc0';
-    var L = kind === 'suv' ? 1.72 : 1.62, Wd = kind === 'suv' ? 0.70 : 0.64;
-    var bodyH = kind === 'suv' ? 0.30 : 0.24, lift = kind === 'suv' ? 0.14 : 0.10;
+    // 1.62 x 0.64 units at 3.2 m a unit was a 5.2 m car in a 3.5 m lane, which is
+    // why the cars looked like they were filling the road. 0.88 lands them at
+    // 4.5 x 1.8 m, a real car with a clear margin either side of the lane.
+    var K = 0.88;
+    var L = (kind === 'suv' ? 1.72 : 1.62) * K, Wd = (kind === 'suv' ? 0.70 : 0.64) * K;
+    var bodyH = (kind === 'suv' ? 0.30 : 0.24) * K, lift = (kind === 'suv' ? 0.14 : 0.10) * K;
     p.slab(L, 0.06, Wd * 0.96, 0, lift + 0.03, 0, '#d8d8dc');            // sill, catches light
     p.slab(L, bodyH, Wd, 0, lift + bodyH / 2 + 0.03, 0, '#ffffff');      // body (tinted per instance)
     p.slab(L * 0.52, bodyH * 0.86, Wd * 0.94, -0.03, lift + bodyH + bodyH * 0.42, 0, '#ffffff');
@@ -751,8 +755,8 @@
     p.slab(L * 0.34, 0.035, Wd * 0.86, -0.05, lift + bodyH * 1.72, 0, '#ffffff');             // roof
     var wx = L * 0.31, wz = Wd * 0.52;
     [[wx, wz], [wx, -wz], [-wx, wz], [-wx, -wz]].forEach(function (q) {
-      p.add(U.cyl, q[0], lift + 0.03, q[1], 0.22, 0.09, 0.22, tyre, 0, Math.PI / 2);
-      p.add(U.cyl, q[0], lift + 0.03, q[1] + (q[1] > 0 ? 0.02 : -0.02), 0.13, 0.10, 0.13, rim, 0, Math.PI / 2);
+      p.add(U.cyl, q[0], lift + 0.03, q[1], 0.22 * K, 0.09 * K, 0.22 * K, tyre, 0, Math.PI / 2);
+      p.add(U.cyl, q[0], lift + 0.03, q[1] + (q[1] > 0 ? 0.02 : -0.02), 0.13 * K, 0.10 * K, 0.13 * K, rim, 0, Math.PI / 2);
     });
     p.slab(0.05, 0.05, Wd * 0.70, L / 2 - 0.02, lift + bodyH * 0.72, 0, '#ffe9c4');  // headlights
     p.slab(0.04, 0.05, Wd * 0.68, -L / 2 + 0.01, lift + bodyH * 0.70, 0, '#c8544a'); // tail lights
