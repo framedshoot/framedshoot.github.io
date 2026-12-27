@@ -157,14 +157,11 @@
 <script src="room-2d.js"></script>
 <script src="tablet.js"></script>
 <script>
-  // First person is desktop only. A phone never downloads three.js (650 KB) and
-  // never creates a WebGL context; the isometric room is the whole page there.
+  // First person used to be desktop only, so that a phone never downloaded
+  // three.js at all. He asked for both views on the page he actually opens, so
+  // the phone is offered it now - but nothing downloads until he taps the tab,
+  // and a device without WebGL is told so instead of being shown an empty frame.
   function canDo3D() {
-    // a touch-first small screen is a phone: 2D only, no WebGL at all. Anything
-    // else has to actually have WebGL before it is offered the 3D view.
-    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    var small = Math.min(screen.width || 9999, screen.height || 9999) < 820;
-    if (coarse && small) return false;
     try {
       var c = document.createElement('canvas');
       return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
@@ -174,7 +171,7 @@
   window.CITY_LOAD_3D = function (done) {
     if (window.ROOM_3D) return done();
     var a = document.createElement('script');
-    a.src = 'vendor/three.min.js?v=3';
+    a.src = 'vendor/three.min.js';
     a.onload = function () {
       var b = document.createElement('script');
       b.src = 'room-3d.js';
@@ -211,12 +208,15 @@
     var copy = document.getElementById('orderCopy');
     var current = '';
     rows.innerHTML = '';
-    rm.people.forEach(function (p) {
+    rm.people.forEach(function (p, pi) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'orow';
       b.innerHTML = '<i class="st-' + p.state + '"></i><span>' + p.role + '</span><span class="st">' + p.state + '</span>';
+      b.addEventListener('mouseenter', function () { if (window.ROOM_2D) window.ROOM_2D.hover(pi); });
+      b.addEventListener('mouseleave', function () { if (window.ROOM_2D) window.ROOM_2D.hover(-1); });
       b.addEventListener('click', function () {
+        if (window.ROOM_2D) window.ROOM_2D.hover(pi);
         Array.prototype.forEach.call(rows.children, function (c) { c.classList.remove('is-on'); });
         b.classList.add('is-on');
         current = orderFor(rm.company.name || rm.company.id, p);
@@ -349,12 +349,41 @@
   fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (st) {
-      var id = (location.search.match(/room=([a-z]+)/) || [])[1] || 'production';
+      // take the id from ?room= or ?company=, because the city page and any
+      // link into here are written by different hands, and a silently wrong
+      // room is worse than a fallback: if the id is not a company we know, say
+      // so in the header instead of drawing an empty floor.
+      var q = location.search;
+      var id = (q.match(/[?&](?:room|company|id)=([a-z0-9_-]+)/i) || [])[1] || '';
+      id = String(id).toLowerCase();
+      var known = (st.companies || []).map(function (c) { return c.id; });
+      var asked = id;
+      if (id && known.indexOf(id) < 0) id = 'production';
+      if (!id) id = 'production';
       room = window.ROOM_DATA.build(st, id);
       document.getElementById('roomName').textContent = room.company.name;
       document.getElementById('roomSub').textContent =
         room.people.length + ' at their desks · ' + Math.round(room.w) + ' m by ' + Math.round(room.d) + ' m floor';
-      iso.appendChild(window.ROOM_2D.draw(room));
+      if (asked && asked !== id) {
+        document.getElementById('roomSub').textContent =
+          'no company called "' + asked + '" in the state file - showing ' + room.company.name +
+          ' · ' + room.people.length + ' at their desks';
+      }
+      var isoCanvas = window.ROOM_2D.draw(room);
+      iso.appendChild(isoCanvas);
+      // the name of a desk appears when you point at it, never ten at once
+      isoCanvas.addEventListener('pointermove', function (e) {
+        window.ROOM_2D.hover(window.ROOM_2D.pick(e.clientX, e.clientY));
+      });
+      isoCanvas.addEventListener('pointerdown', function (e) {
+        // a finger never hovers: a tap on the floor names the desk under it
+        window.ROOM_2D.hover(window.ROOM_2D.pick(e.clientX, e.clientY));
+      });
+      isoCanvas.addEventListener('pointerleave', function (e) {
+        // a finger lifting is not the pointer leaving: keep the name he tapped
+        if (e && e.pointerType && e.pointerType !== 'mouse') return;
+        window.ROOM_2D.hover(-1);
+      });
       orderRows(room);
       // the tablet reads the same state object this page just read
       window.CITY_STATE = st;
@@ -389,7 +418,8 @@
         doSit();
       });
     })
-    .catch(function () {
+    .catch(function (err) {
+      if (window.console) console.error('room:', err);
       document.getElementById('roomSub').textContent = 'no reading — the room cannot be drawn without live state';
     });
 })();

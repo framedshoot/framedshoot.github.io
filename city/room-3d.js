@@ -175,6 +175,8 @@
   // path from the doors to the chair is what the called figure walks.
   var liftRef = null, doors = [], lampMat = null, pathPts = null, seatPt = null;
   var seatChair = null, seatChairHome = null, seatChairTuck = null, chairSlide = 0;
+  // the player's own hands, and the lift doors they push
+  var reach = 0, userDoor = 0, atLift = false;
   var act = { on: false, phase: 'off', t: 0, i: 0, door: 0, idle: 0, next: 0, who: -1,
               fig: null, seated: null, tag: null, pos: null, target: null };
 
@@ -314,21 +316,8 @@
   function seatedFigure(shirt, skin, hairCol) {
     var g = new THREE.Group();
     var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 0.60, 12), mat(shirt)));
-    torso.position.y = 0.98; g.add(torso);
-    // legs and arms that read from the front three-quarter: thighs forward, shins
-    // down to the floor, and forearms resting on the near edge of the table
-    [-1, 1].forEach(function (s2) {
-      var thigh = solid(bx(0.155, 0.15, 0.44, '#2f3448'));
-      thigh.position.set(s2 * 0.105, 0.66, 0.20); g.add(thigh);
-      var shin = solid(bx(0.13, 0.42, 0.145, '#2f3448'));
-      shin.position.set(s2 * 0.105, 0.24, 0.40); g.add(shin);
-      var foot = solid(bx(0.14, 0.08, 0.22, '#1c1e2a'));
-      foot.position.set(s2 * 0.105, 0.045, 0.46); g.add(foot);
-      var arm = solid(bx(0.10, 0.46, 0.12, shirt));
-      arm.position.set(s2 * 0.245, 0.98, 0.10); arm.rotation.x = -0.55; g.add(arm);
-      var hand = solid(bx(0.09, 0.09, 0.13, skin));
-      hand.position.set(s2 * 0.245, 0.76, 0.30); g.add(hand);
-    });
+    torso.position.y = 0.96; g.add(torso);
+    var lap = solid(bx(0.34, 0.16, 0.34, '#2f3448')); lap.position.set(0, 0.62, 0.16); g.add(lap);
     var neck = solid(cy(0.062, 0.062, 0.09, 8, skin)); neck.position.y = 1.29; g.add(neck);
     var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(skin)));
     head.position.y = 1.44; g.add(head);
@@ -597,6 +586,35 @@
     seatChair.position.copy(seatChairHome).addScaledVector(seatChairTuck, 1 - chairSlide);
   }
 
+  // the doors open for whoever is in front of them: a call, or the player's own
+  // hands. One function positions them so the two never fight each other.
+  function applyDoors() {
+    var o = Math.max(act.door, userDoor);
+    for (var dI = 0; dI < doors.length; dI++) {
+      var dd = doors[dI];
+      dd.mesh.position.z = dd.base + dd.side * o * dd.dw * 0.96;
+    }
+  }
+
+  // your hands are not decoration. Walk up to the lift, they come up and push
+  // the doors apart; step away, they drop and the doors close behind you.
+  function stepReach(dt) {
+    if (!liftRef || !camera) return;
+    var face = liftRef.x - liftRef.w / 2;
+    var ldx = camera.position.x - face, ldz = camera.position.z - liftRef.z;
+    // in front of the doors, not behind them, and actually facing them: hands
+    // that reach while you look the other way are worse than no hands
+    var facing = 0;
+    var flen = Math.sqrt(ldx * ldx + ldz * ldz) || 1;
+    facing = ((-Math.sin(yaw)) * (-ldx) + (-Math.cos(yaw)) * (-ldz)) / flen;
+    atLift = (ldx > -1.60 && ldx < 0.35 && Math.abs(ldz) < liftRef.d / 2 + 0.45 && facing > 0.25);
+    var wantReach = atLift ? 1 : 0;
+    reach += Math.max(-dt / 0.28, Math.min(dt / 0.28, wantReach - reach));
+    var wantDoor = (atLift && reach > 0.55) ? 1 : 0;
+    userDoor += Math.max(-dt / 0.55, Math.min(dt / 0.55, wantDoor - userDoor));
+    applyDoors();
+  }
+
   function stepCall(dt) {
     stepChair(dt);
     if (!liftRef || !pathPts || !seatPt || !roomRef || !roomRef.people.length) return;
@@ -606,10 +624,7 @@
     // the doors track the state of the call, not the clock
     var want = (act.phase === 'open' || act.phase === 'out') ? 1 : (act.phase === 'close' || act.phase === 'in') ? 0 : 1;
     act.door += Math.max(-dt / 0.9, Math.min(dt / 0.9, want - act.door));
-    for (var dI = 0; dI < doors.length; dI++) {
-      var dd = doors[dI];
-      dd.mesh.position.z = dd.base + dd.side * act.door * dd.dw * 0.96;
-    }
+    applyDoors();
 
     if (act.phase === 'open') {
       if (act.door >= 1) { act.phase = 'out'; act.i = 0; act.target = pt(pathPts[0]); }
@@ -828,19 +843,16 @@
 
   function stop() { running = false; if (raf) cancelAnimationFrame(raf); }
 
-  var lastT = 0, accT = 0, FIXED = 1 / 60;
+  var lastT = 0;
   function loop() {
     if (!running) return;
     raf = requestAnimationFrame(loop);
     var nowT = performance.now();
-    // the room's clock is real time, not frames. A clamped dt still ran the scene
-    // slow below 20 fps, so the call advances in fixed 1/60 steps and catches up
-    // to however much real time has actually passed since the last frame.
-    var dt = lastT ? Math.min(0.25, (nowT - lastT) / 1000) : 0.016;
+    // the cap is what keeps the room's clock honest: at 0.05 a 20 fps machine ran
+    // the scene at quarter speed and the guest's walk took minutes to arrive
+    var dt = lastT ? Math.min(0.12, (nowT - lastT) / 1000) : 0.016;
     lastT = nowT;
-    accT += dt;
-    var guard = 0;
-    while (accT >= FIXED && guard++ < 16) { stepCall(FIXED); accT -= FIXED; }
+    stepCall(dt);
     var sp = walk * 0.016;
     var fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -898,7 +910,7 @@
                    keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
       bob += dt * (moving ? 8.2 : 1.5);
       bobAmt += ((moving ? 1 : 0) - bobAmt) * Math.min(1, dt * 6);
-      hands.visible = !sitting && bobAmt > 0.06;
+      hands.visible = !sitting && (bobAmt > 0.06 || reach > 0.03);
       hands.position.copy(camera.position);
       hands.quaternion.copy(camera.quaternion);
       var stepY = Math.sin(bob) * (0.004 + 0.016 * bobAmt);
@@ -907,7 +919,15 @@
       hands.translateY(stepY);
       hands.rotateZ(Math.sin(bob * 0.5) * (0.004 + 0.016 * bobAmt));
       hands.rotateX(Math.cos(bob) * 0.010 * bobAmt);
+      if (reach > 0.001) {
+        // the push: both hands come up to the doors and forward into them.
+        // No rotation here - tipping the whole group about the camera swings the
+        // hands down and back toward the lens, out of the bottom of the frame.
+        hands.translateY(0.20 * reach);
+        hands.translateZ(0.19 * reach);
+      }
     }
+    stepReach(dt);
     renderer.render(scene, camera);
   }
 
@@ -961,6 +981,8 @@
     sit: sit, stand: stand,
     isSitting: function () { return sitting; },
     dismiss: function () { if (act && act.phase === 'seated') { act.leave = true; return true; } return false; },
+    chair: function () { return seatChair ? { x: seatChair.position.x, z: seatChair.position.z, slide: chairSlide } : null; },
+    reach: function () { return { reach: reach, door: userDoor, atLift: atLift, x: camera ? camera.position.x : 0, z: camera ? camera.position.z : 0, yaw: yaw }; },
     inMeeting: function () { return !!(act && act.on); },
     guestSeated: function () { return !!(act && act.phase === 'seated'); }
   };

@@ -392,7 +392,11 @@
       if (!b.p) return -1;
       return a.p.y - b.p.y;
     });
-    var cap = W < 480 ? 6 : 99;
+    var cap = W < 480 ? 10 : 99;
+    // rotate the priority every four seconds, so a tag that loses a clash now
+    // wins it later: four anonymous buildings is not an acceptable steady state
+    var rot = Math.floor(Date.now() / 4000) % Math.max(1, list.length);
+    if (rot > 0) list = list.slice(rot).concat(list.slice(0, rot));
     var placed = [];
     for (var k = 0; k < list.length; k++) {
       var it = list[k], el2 = it.el, p2 = it.p;
@@ -468,6 +472,11 @@
 (function () {
   'use strict';
   var K = 0.4;                 // the module's world units per module unit
+  // 1.5x life size on his instruction (2026-12-27): at a true 1.7 m a person is
+  // two or three pixels on a 390 frame and reads as dirt. The module draws no
+  // exterior doors, so there is no doorway to cap against yet - when the desk
+  // adds door geometry this goes back on the table.
+  var S = 1.5;
   var groups = null, spots = [];
   function build(real) {
     var st = window.__state;
@@ -490,8 +499,8 @@
       }
     });
     if (!spots.length) return;
-    var bodyG = new THREE.CylinderGeometry(0.055, 0.075, 0.40, 5);
-    var headG = new THREE.SphereGeometry(0.062, 5, 4);
+    var bodyG = new THREE.CylinderGeometry(0.055 * S, 0.075 * S, 0.40 * S, 5);
+    var headG = new THREE.SphereGeometry(0.062 * S, 5, 4);
     var mat = new THREE.MeshLambertMaterial({ color: 0x2f3440 });
     var mat2 = new THREE.MeshLambertMaterial({ color: 0xc9a884 });
     var bodies = new THREE.InstancedMesh(bodyG, mat, spots.length);
@@ -511,11 +520,11 @@
     var now = (t || performance.now()) / 1000;
     for (var i = 0; i < spots.length; i++) {
       var sp = spots[i];
-      var bob = Math.sin(now * 2.2 + sp.ph) * 0.012;
-      v.set(sp.x, 0.20 + bob, sp.z);
+      var bob = Math.sin(now * 2.2 + sp.ph) * 0.012 * S;
+      v.set(sp.x, 0.20 * S + bob, sp.z);
       mtx.compose(v, q, sc);
       groups.bodies.setMatrixAt(i, mtx);
-      v.set(sp.x, 0.46 + bob, sp.z);
+      v.set(sp.x, 0.46 * S + bob, sp.z);
       mtx.compose(v, q, sc);
       groups.heads.setMatrixAt(i, mtx);
     }
@@ -877,6 +886,7 @@ function start() {
   });
 
   // expose a little for measurement without a console
+  window.__cam = camera;
   window.__city = {
     camState: () => ({ dist: cam.dist, az: cam.az, pol: cam.pol, tx: TARGET.x, tz: TARGET.z }),
     stats: () => stats, fps: () => fps, buildMs: () => buildMs,

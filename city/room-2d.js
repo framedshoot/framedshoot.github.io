@@ -17,6 +17,11 @@
     c.style.height = (h * PX) + 'px';
     c.style.imageRendering = 'pixelated';
     c.style.display = 'block';
+    // a 10 m room is wider than a phone: the pixel scale is clamped at 1, so
+    // without this the canvas runs off the side and the room is cut in half
+    c.style.width = '100%';
+    c.style.maxWidth = '100%';
+    c.style.height = 'auto';
     return c;
   }
 
@@ -55,13 +60,25 @@
 
   function draw(room) {
     var ox = 0, oy = 0;
-    var W = Math.ceil((room.w + room.d) * TILE) + 24;
-    var H = Math.ceil((room.w + room.d) * TILE * 0.5) + 96;
+    // the floor plate is not the drawing: desks, chairs, people and the stair
+    // all stick out past its corners, so the canvas is padded and the trim at
+    // the end of draw() takes the true bounds. Trimming to the plate cut desks
+    // in half at the left and right edges.
+    var PAD = 64;
+    var W = Math.ceil((room.w + room.d) * TILE) + PAD * 2;
+    var H = Math.ceil((room.w + room.d) * TILE * 0.5) + PAD * 2 + 40;
     fitScale(W, H);
-    var c = make(W, H), g = c.getContext('2d');
+    // draw into a full-size scratch canvas, then copy the trimmed region into
+    // the one element the page holds, so a redraw never swaps the canvas out
+    if (!baseCanvas || baseCanvas.width !== W || baseCanvas.height !== H) baseCanvas = make(W, H);
+    var c = baseCanvas;
+    lastRoom = room;
+    var g = c.getContext('2d');
+    pending = [];
+    g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = false;
-    ox = room.d * TILE + 12;
-    oy = 70;
+    ox = room.d * TILE + PAD;
+    oy = PAD + 40;
 
     // floor tiles
     for (var x = 0; x < Math.ceil(room.w); x++) {
@@ -179,7 +196,7 @@
     // everything else in depth order
     var items = [];
     room.desks.forEach(function (d, i) { items.push({ z: d.z + d.d, draw: function () { desk(g, d, ox, oy); } }); });
-    room.people.forEach(function (p) { items.push({ z: p.z + 0.2, draw: function () { person(g, p, room, ox, oy, wallH); } }); });
+    room.people.forEach(function (p, pi) { items.push({ z: p.z + 0.2, draw: function () { person(g, p, room, ox, oy, wallH, pi); } }); });
     room.props.filter(function (p) { return p.kind === 'plant'; }).forEach(function (pl) {
       items.push({ z: pl.z, draw: function () { plant(g, pl, ox, oy); } });
     });
@@ -241,7 +258,16 @@
     items.sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { it.draw(); });
     labels(g, W);
 
-    return c;
+    // trim the empty margin around the room, so the floor sits in the frame
+    // instead of floating in a field of background
+    var trim = contentBox(g, W, H) || { x: 0, y: 0, w: W, h: H };
+    var out = lastCanvas;
+    if (!out) { out = make(trim.w, trim.h); lastCanvas = out; }
+    out.width = trim.w; out.height = trim.h;
+    var og = out.getContext('2d');
+    og.imageSmoothingEnabled = false;
+    og.drawImage(c, trim.x, trim.y, trim.w, trim.h, 0, 0, trim.w, trim.h);
+    return out;
   }
 
   // a soft shadow thrown on the floor, so nothing floats
@@ -286,7 +312,7 @@
     rect(g, m.x + 7, m.y - h - 10, 4, 1, '#ffe6a8');
   }
 
-  function person(g, p, room, ox, oy, wallH) {
+  function person(g, p, room, ox, oy, wallH, pi) {
     var b = iso(g, p.x, p.z, ox, oy);
     var col = C.shirt[(p.role.length + p.role.charCodeAt(0)) % C.shirt.length];
     var skin = C.skin[p.role.charCodeAt(0) % C.skin.length];
@@ -306,15 +332,39 @@
     rect(g, b.x - 3, b.y - 24, 7, 7, skin);
     rect(g, b.x - 3, b.y - 25, 7, 3, hair);
     rect(g, b.x - 4, b.y - 24, 2, 4, hair);
-    pending.push({ x: b.x, y: b.y, role: p.role, state: p.state });
+    pending.push({ i: pi, x: b.x, y: b.y, role: p.role, state: p.state });
   }
 
-  var pending = [];
+  var pending = [], hi = -1, lastRoom = null, lastCanvas = null, baseCanvas = null;
+
+  function contentBox(g, W, H) {
+    try {
+      var d = g.getImageData(0, 0, W, H).data;
+      var x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (var y = 0; y < H; y++) {
+        for (var x = 0; x < W; x++) {
+          if (d[(y * W + x) * 4 + 3] > 8) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x;
+            if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      if (x1 < 0) return null;
+      var pad = 2;
+      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+      x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+      return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    } catch (e) { return null; }
+  }
+  // One name at a time, and only the desk you are pointing at or have picked.
+  // Ten white bubbles over a floor is the label soup he complained about on the
+  // city, and it buries the room the page exists to show.
   function labels(g, W) {
+    var one = pending.filter(function (it) { return it.i === hi; });
+    if (!one.length) return;
     g.font = 'bold 6px ui-monospace, monospace';
     var placed = [];
-    pending.sort(function (a, b) { return a.y - b.y; });
-    pending.forEach(function (it) {
+    one.forEach(function (it) {
       var w = Math.ceil(g.measureText(it.role).width) + 12;
       var lx = Math.round(it.x - w / 2), ly = Math.round(it.y - 34);
       lx = Math.max(2, Math.min(W - w - 2, lx));
@@ -335,7 +385,6 @@
       var sx = Math.round(it.x);
       g.fillRect(sx, ly + 12, 1, Math.max(2, it.y - 22 - (ly + 12)));
     });
-    pending = [];
   }
 
   function plant(g, pl, ox, oy) {
@@ -345,5 +394,24 @@
     g.beginPath(); g.moveTo(b.x - 5, b.y - 8); g.lineTo(b.x, b.y - 18); g.lineTo(b.x + 5, b.y - 8); g.closePath(); g.fill();
   }
 
-  window.ROOM_2D = { draw: draw, PX: PX };
+  function hover(i) {
+    if (i === hi) return;
+    hi = (typeof i === 'number') ? i : -1;
+    if (lastRoom) draw(lastRoom);
+  }
+  // which desk is under the pointer, in the canvas's own pixels
+  function pick(cssX, cssY) {
+    if (!lastCanvas || !pending.length) return -1;
+    var r = lastCanvas.getBoundingClientRect();
+    if (!r.width || !r.height) return -1;
+    var ax = (cssX - r.left) * lastCanvas.width / r.width;
+    var ay = (cssY - r.top) * lastCanvas.height / r.height;
+    var best = -1, bestD = 1e9;
+    pending.forEach(function (it) {
+      var d = Math.hypot(it.x - ax, (it.y - 12) - ay);
+      if (d < bestD) { bestD = d; best = it.i; }
+    });
+    return bestD < 26 ? best : -1;
+  }
+  window.ROOM_2D = { draw: draw, hover: hover, pick: pick, PX: PX };
 })();
