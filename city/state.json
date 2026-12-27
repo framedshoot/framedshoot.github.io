@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T21:24:33+05:45",
- "generated_at_utc": "2026-12-27T15:39:33+00:00",
+ "generated_at": "2026-12-27T21:39:38+05:45",
+ "generated_at_utc": "2026-12-27T15:54:38+00:00",
  "totals": {
   "workers": 19,
   "working": 12,
@@ -117,7 +117,7 @@
    "role": "Desk",
    "company": "head",
    "state": "working",
-   "wakes": 1,
+   "wakes": 0,
    "expires": "2026-12-28T15:11:18Z"
   },
   {
