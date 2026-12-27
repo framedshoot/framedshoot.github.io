@@ -607,17 +607,28 @@ export function createCityCamera(opts = {}) {
   // the only thing moving the camera.
   const surface = canvas.parentElement || canvas;
   const ptrs = new Map();
-  let drag = null;          // { x, y, moved, t0, id }
+  let drag = null;          // { x, y, moved, t0, id, ctrl }
   let pinch = null;
+  let ctrlHeld = false;     // the pan mode is armed while Ctrl is down
+  const cursorBefore = surface.style.cursor || '';
+  function armCursor(on, grabbing) {
+    surface.style.cursor = on ? (grabbing ? 'grabbing' : 'grab') : cursorBefore;
+  }
 
   function stop(e) { e.stopPropagation(); e.stopImmediatePropagation(); }
 
   function onDown(e) {
     if (e.__cityCam) return;
     stop(e);
+    // Ctrl+drag pans. The browser would otherwise start a text selection, and on a
+    // Mac Ctrl+click opens the context menu - neither is a camera move.
+    if (e.ctrlKey && e.cancelable) e.preventDefault();
     cancelTransition();
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: 0, t0: nowMs(), id: e.pointerId };
+    if (ptrs.size === 1) {
+      drag = { x: e.clientX, y: e.clientY, moved: 0, t0: nowMs(), id: e.pointerId, ctrl: !!e.ctrlKey };
+      if (drag.ctrl) armCursor(true, true);
+    }
     if (ptrs.size === 2) {
       const a = Array.from(ptrs.values());
       pinch = { d0: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), dist0: cur.dist,
@@ -647,8 +658,12 @@ export function createCityCamera(opts = {}) {
     if (!drag) return;
     const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
     drag.moved += Math.abs(dx) + Math.abs(dy);
-    goal.az -= dx * 0.0055;                                   // drag turns the city
-    goal.pol = clamp(goal.pol - dy * 0.0045, cfg.minPolar, cfg.maxPolar);
+    if (drag.ctrl || e.ctrlKey) {
+      panBy(dx, dy);                                          // Ctrl+drag slides the city
+    } else {
+      goal.az -= dx * 0.0055;                                 // plain drag turns the city
+      goal.pol = clamp(goal.pol - dy * 0.0045, cfg.minPolar, cfg.maxPolar);
+    }
     presetId = null;
   }
 
@@ -669,8 +684,9 @@ export function createCityCamera(opts = {}) {
     ptrs.delete(e.pointerId);
     if (ptrs.size < 2) pinch = null;
     if (drag && drag.id === e.pointerId) {
-      const tap = drag.moved < cfg.tapSlop && nowMs() - drag.t0 < cfg.tapMs;
+      const tap = drag.moved < cfg.tapSlop && nowMs() - drag.t0 < cfg.tapMs && !drag.ctrl;
       drag = null;
+      armCursor(ctrlHeld, false);
       if (tap) tapAt(e.clientX, e.clientY);
     }
     if (surface.releasePointerCapture) { try { surface.releasePointerCapture(e.pointerId); } catch (err) {} }
@@ -790,6 +806,20 @@ export function createCityCamera(opts = {}) {
     globalThis.__moved = true;
   }
 
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Control' || ctrlHeld) return;
+    ctrlHeld = true;
+    if (!drag) armCursor(true, false);
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== 'Control') return;
+    ctrlHeld = false;
+    if (!drag) armCursor(false, false);
+  });
+  // blur with Ctrl still down would leave the cursor armed forever
+  window.addEventListener('blur', () => { ctrlHeld = false; if (!drag) armCursor(false, false); });
+  // Ctrl+click on a Mac is a right-click: keep the menu out of a camera gesture
+  surface.addEventListener('contextmenu', (e) => { if (e.ctrlKey) e.preventDefault(); }, true);
   surface.addEventListener('pointerdown', onDown, true);
   surface.addEventListener('pointermove', onMove, true);
   surface.addEventListener('pointerup', onUp, true);

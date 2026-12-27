@@ -159,7 +159,7 @@
 </script>
 <script src="panels.js?v=9"></script>
 <script>window.CITY_ARCH_ON = 1;</script>
-<script src="city3d.js?v=164"></script>
+<script src="city3d.js?v=165"></script>
 <script type="module">
   import { initArch } from './city-arch.js?v=2';
   try {
@@ -201,7 +201,7 @@
   } catch (e) { console.warn('city-light: not installed', e); }
 </script>
 <script type="module">
-  import { createCityCamera } from './city-cam.js';
+  import { createCityCamera } from './city-cam.js?v=165';
   try {
     const cam = createCityCamera({ THREE: window.THREE, scene: window.CITY3D.scene,
       camera: window.CITY3D.camera, renderer: window.CITY3D.renderer });
