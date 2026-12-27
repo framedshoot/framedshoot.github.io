@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T12:50:23+05:45",
- "generated_at_utc": "2026-12-27T07:05:23+00:00",
+ "generated_at": "2026-12-27T12:50:31+05:45",
+ "generated_at_utc": "2026-12-27T07:05:31+00:00",
  "totals": {
   "workers": 27,
-  "working": 20,
+  "working": 21,
   "waiting": 1,
-  "idle": 6,
+  "idle": 5,
   "blocked": 0
  },
  "companies": [
@@ -54,8 +54,8 @@
    "id": "community",
    "name": "Community",
    "purpose": "Talks to viewers",
-   "workers": 1,
-   "working": 0,
+   "workers": 2,
+   "working": 1,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -84,10 +84,10 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 6,
+   "workers": 5,
    "working": 4,
    "waiting": 1,
-   "idle": 1,
+   "idle": 0,
    "blocked": 0
   },
   {
@@ -217,6 +217,14 @@
    "expires": null
   },
   {
+   "id": "w6511ae",
+   "role": "Community desk",
+   "company": "community",
+   "state": "working",
+   "wakes": 1,
+   "expires": null
+  },
+  {
    "id": "w3ddb18",
    "role": "Script engine",
    "company": "learning",
@@ -263,14 +271,6 @@
    "state": "waiting",
    "wakes": 0,
    "expires": "2026-12-28T03:33:40Z"
-  },
-  {
-   "id": "wa7cee2",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "idle",
-   "wakes": 1,
-   "expires": "2026-12-27T07:59:52Z"
   },
   {
    "id": "we222d3",
