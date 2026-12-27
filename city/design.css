@@ -730,6 +730,16 @@ body.room .tab{white-space:nowrap}
   .hire-btn{left:var(--s5);bottom:var(--s5)}
 }
 
+/* ------------------------------------------------------------- hire at 360 ---
+   On a phone the pill sat over the river and the lower street. It does not need
+   to be a 44px target to be tappable, so it shrinks and tucks into the corner
+   where it covers the least city. */
+@media (max-width:520px){
+  .hire-btn{height:34px;padding:0 var(--s4) 0 var(--s3);font-size:11px;gap:6px;
+    left:var(--s3);bottom:calc(var(--s3) + var(--safe-b))}
+  .hire-btn svg{width:13px;height:13px}
+}
+
 /* ------------------------------------------------------------- motion --- */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
