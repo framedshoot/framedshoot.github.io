@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aesthetic Frame — the camera that looks first</title>
+<meta name="description" content="Aesthetic Frame is an Android camera that reads the scene before you shoot: it marks the crop, tells you where to move, and takes the photo when the moment is clean." />
+<meta name="theme-color" content="#07070a" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://framedclone-backend.ankitjpt7.workers.dev; base-uri 'self'; form-action 'none'; object-src 'none'" />
+<meta name="referrer" content="no-referrer" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Italianno&display=swap" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2307070a'/%3E%3Cpath d='M50 24l6.6 16.9L74 47l-17.4 6.1L50 70l-6.6-16.9L26 47l17.4-6.1z' fill='%23f5c542'/%3E%3C/svg%3E" />
+<style>
+  /* ---- typefaces ---------------------------------------------------------
+     The same two faces the city and the console use, served from this site's
+     own /city/fonts so the landing page and the app are set in one typeface.
+     Instrument Serif and Italianno still come from Google: they are this
+     page's display voice and they are not touched. */
+  @font-face{font-family:'Inter var'; src:url('/city/fonts/inter-var.woff2') format('woff2'); font-weight:100 900; font-style:normal; font-display:swap}
+  @font-face{font-family:'Space Grotesk var'; src:url('/city/fonts/space-grotesk-var.woff2') format('woff2'); font-weight:300 700; font-style:normal; font-display:swap}
+
+  :root{
+    --ink:#07070a; --ink-2:#0d0d12; --line:rgba(25,21,16,.12);
+    --paper:#f7f3ea; --muted:#6a6256; --gold:#f5c542; --gold-ink:#a8760c; --green:#2a7d4f;
+    --cream:#f7f1e3; --cream-2:#fffdf7; --body:#191510;
+    --max:1140px;
+
+    /* ---- type: two faces, one scale ---------------------------------------
+       Sizes below are the site's scale, the same steps as tokens.css:
+       10.5 caps, 12 metadata, 13 small, 14 body, 16 large, 22 card title.
+       The serif display sizes are this page's own and stay exactly as they
+       were: Instrument Serif for headlines, Italianno for the signature. */
+    --font-text:'Inter var',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --font-label:'Space Grotesk var','Inter var',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+
+    /* ---- space: one ladder -----------------------------------------------
+       4 8 12 16 20 24 32 40 56 64 72 96. Every layout margin, padding and gap
+       snaps to it. Not changed on purpose: paddings inside pills and badges
+       (sized to the glyph, not the layout), negative optical offsets that
+       centre a drawn shape, and every width, height, radius and border. */
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--cream); color:var(--body); overflow-x:hidden;
+    font-family:var(--font-text);
+    -webkit-font-smoothing:antialiased; line-height:1.55; font-weight:400;
+  }
+  a{color:inherit}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  /* film grain over everything, one tiny tiled svg */
+  .grain{position:fixed; inset:0; z-index:60; pointer-events:none; opacity:.05; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .nav{position:sticky; top:0; z-index:40; backdrop-filter:blur(16px); background:rgba(247,241,227,.82); border-bottom:1px solid rgba(25,21,16,.10)}
+  .nav-in{display:flex; align-items:center; justify-content:space-between; gap:16px; height:62px}
+  .brand{display:flex; align-items:center; gap:8px; font-weight:700; letter-spacing:.2px; font-size:16px}
+  .brand .star{width:26px;height:26px;border-radius:8px;background:linear-gradient(160deg,#ffd968,#f0b429);color:#191307;display:grid;place-items:center;font-size:14px; box-shadow:0 4px 18px rgba(245,197,66,.35)}
+  .nav nav{display:flex; align-items:center; gap:24px; font-size:14px}
+  .nav nav a{color:#4c463c; text-decoration:none}
+  .nav nav a:hover{color:#191510}
+  @media (max-width:760px){ .nav nav a.hide{display:none} }
+
+  .btn{position:relative; display:inline-flex; align-items:center; justify-content:center; gap:12px;
+    background:linear-gradient(165deg,#ffd968,#f2b52b); color:#191307; font-weight:800; text-decoration:none;
+    padding:16px 24px; border-radius:14px; border:0; font-size:16px;
+    box-shadow:0 10px 26px rgba(196,140,20,.26), inset 0 1px 0 rgba(255,255,255,.45);
+    transition:transform .16s ease, box-shadow .16s ease}
+  .btn:hover{transform:translateY(-1px); box-shadow:0 16px 34px rgba(196,140,20,.34), inset 0 1px 0 rgba(255,255,255,.5)}
+  .btn.small{padding:8px 16px; border-radius:11px; font-size:14px}
+  .btn.big{padding:20px 32px; font-size:16px; border-radius:18px; width:100%; max-width:430px}
+  .ghost{display:inline-flex; align-items:center; gap:8px; color:#2c261d; text-decoration:none;
+    padding:16px 20px; border-radius:14px; border:1px solid rgba(25,21,16,.18); font-size:16px;
+    background:rgba(255,255,255,.55)}
+  .ghost:hover{border-color:rgba(25,21,16,.34)}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative; padding:56px 0 32px; display:grid; grid-template-columns:1.02fr .98fr; gap:48px; align-items:center}
+  .hero:before{content:""; position:absolute; inset:-120px -10% auto -10%; height:620px; z-index:-1;
+    background:radial-gradient(60% 60% at 70% 20%, rgba(240,180,50,.26), rgba(240,180,50,0) 70%),
+               radial-gradient(50% 50% at 20% 0%, rgba(120,170,230,.12), rgba(120,170,230,0) 70%);
+    pointer-events:none}
+  @media (max-width:900px){ .hero{grid-template-columns:1fr; gap:24px; padding:32px 0 16px} }
+  .eyebrow{margin:0 0 16px; font-family:var(--font-label); font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-ink); font-weight:700}
+  h1{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(40px,6.4vw,74px); line-height:.98; letter-spacing:-.012em; margin:0 0 16px}
+  h1 em{font-style:italic; background:linear-gradient(100deg,#d99a10,#a86c05 60%,#c98a0c); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .lede{font-size:16px; color:#4f483d; margin:0 0 24px; max-width:32em}
+  .hero-actions{display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px}
+  .fineprint{font-size:13px; color:var(--muted); margin:0}
+
+  /* ---------- the phone ---------- */
+  .phone{position:relative; justify-self:center; width:min(322px,86vw); aspect-ratio:9/19.2; border-radius:42px; padding:8px;
+    background:linear-gradient(160deg,#2a2a31,#0c0c10 55%);
+    border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 50px 110px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.03) inset,
+               0 0 90px rgba(245,197,66,.10)}
+  .phone:before{content:""; position:absolute; left:50%; top:16px; transform:translateX(-50%); width:74px; height:18px; border-radius:12px; background:#000; z-index:8}
+  .screen{position:relative; height:100%; border-radius:34px; overflow:hidden; background:#05070b}
+
+  /* scene: pure CSS landscape */
+  .scene{position:absolute; inset:0; overflow:hidden}
+  .sky{position:absolute; inset:0; background:
+      radial-gradient(75% 55% at 72% 22%, #ffd9a0 0%, rgba(255,217,160,0) 55%),
+      radial-gradient(90% 70% at 20% 5%, #3f6f9e 0%, rgba(63,111,158,0) 60%),
+      linear-gradient(180deg,#1b3a55 0%, #2b4c63 38%, #6b6a5c 62%, #2a2a25 100%)}
+  .sun{position:absolute; width:120px; height:120px; right:16%; top:16%; border-radius:50%;
+      background:radial-gradient(circle,#fff3cf 0%, #ffce7a 38%, rgba(255,180,90,0) 70%); filter:blur(2px); opacity:.9}
+  .hill{position:absolute; bottom:-6%; width:150%; height:46%; left:-25%;
+      background:linear-gradient(180deg,#3c4a3a,#141813); border-radius:50% 50% 0 0 / 60% 60% 0 0; filter:blur(.3px)}
+  .hill.b{height:34%; left:-40%; bottom:-4%; background:linear-gradient(180deg,#2b3529,#0b0f0b); border-radius:56% 44% 0 0 / 70% 60% 0 0}
+  .subject{position:absolute; left:47%; top:44%; width:46px; height:88px; border-radius:22px 22px 14px 14px;
+      background:linear-gradient(180deg,#f6e7cf,#c99e73); box-shadow:0 12px 30px rgba(0,0,0,.4)}
+  .subject:after{content:""; position:absolute; left:50%; top:-24px; transform:translateX(-50%); width:30px; height:30px; border-radius:50%; background:#f6e7cf}
+
+  /* viewfinder chrome */
+  .vf{position:absolute; inset:16px; z-index:4; border-radius:22px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+  .vf i{position:absolute; width:20px; height:20px; border:2px solid rgba(255,255,255,.9)}
+  .vf i:nth-child(1){top:-1px;left:-1px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+  .vf i:nth-child(2){top:-1px;right:-1px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+  .vf i:nth-child(3){bottom:-1px;left:-1px;border-right:0;border-top:0;border-radius:0 0 0 8px}
+  .vf i:nth-child(4){bottom:-1px;right:-1px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+
+  /* hunting box */
+  .box{position:absolute; z-index:5; left:50%; top:50%; width:120px; height:150px; margin:-75px 0 0 -60px;
+      border:2.5px solid var(--gold); border-radius:12px; opacity:0;
+      box-shadow:0 0 0 9999px rgba(0,0,0,.22), 0 0 22px rgba(245,197,66,.45)}
+  .box .tag{position:absolute; top:-14px; left:-2px; background:var(--gold); color:#1a1405; font-family:var(--font-label); font-weight:800;
+      font-size:10.5px; padding:2px 6px; border-radius:6px; letter-spacing:.02em}
+  .ring{position:absolute; z-index:5; left:50%; top:50%; width:120px; height:150px; margin:-75px 0 0 -60px;
+      border:2px solid var(--gold); border-radius:12px; opacity:0}
+  .scan{position:absolute; z-index:5; left:16px; right:16px; height:2px; top:18%;
+      background:linear-gradient(90deg,transparent,rgba(245,197,66,.9),transparent); opacity:0; filter:blur(.4px)}
+
+  .flash{position:absolute; inset:0; z-index:6; background:#fff; opacity:0}
+  .grade{position:absolute; inset:0; z-index:3; opacity:0; mix-blend-mode:soft-light;
+      background:linear-gradient(180deg,#ffcf8a 0%, #e8a86b 45%, #6d5a3f 100%)}
+  .vignette{position:absolute; inset:0; z-index:3; opacity:1; pointer-events:none;
+      background:radial-gradient(75% 65% at 50% 45%, rgba(0,0,0,0) 40%, rgba(0,0,0,.45) 100%)}
+
+  .hud{position:absolute; z-index:7; left:16px; right:16px; bottom:64px; display:flex; align-items:flex-end; justify-content:space-between; gap:8px}
+  .looks{display:flex; gap:4px; overflow:hidden}
+  .look{font-family:var(--font-label); font-size:10.5px; letter-spacing:.05em; padding:5px 8px; border-radius:8px; white-space:nowrap;
+      background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); color:#f0ede7}
+  .look.on{background:var(--gold); color:#1a1405; border-color:var(--gold); font-weight:800}
+  .hint{position:absolute; z-index:7; left:50%; transform:translateX(-50%); bottom:110px;
+      background:rgba(6,6,9,.7); border:1px solid rgba(255,255,255,.16); color:#fff; font-size:10.5px;
+      padding:6px 11px; border-radius:999px; white-space:nowrap; opacity:0; backdrop-filter:blur(6px)}
+  .hint b{color:var(--gold)}
+  .bar{position:absolute; z-index:7; left:0; right:0; bottom:0; height:54px; display:flex; align-items:center; justify-content:space-between; padding:0 20px;
+      background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.7))}
+  .shutter{width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+  .chip{font-family:var(--font-label);font-size:10.5px;color:#eee;border:1px solid rgba(255,255,255,.28);border-radius:7px;padding:3px 7px; background:rgba(0,0,0,.25)}
+
+  /* hero loop, 4.6s */
+  .hero .phone .box{animation:boxHunt 4.6s cubic-bezier(.4,.1,.3,1) infinite}
+  .hero .phone .scan{animation:scanRun 4.6s ease-in-out infinite}
+  .hero .phone .ring{animation:lockRing 4.6s ease-out infinite}
+  .hero .phone .flash{animation:shutterFlash 4.6s linear infinite}
+  .hero .phone .grade{animation:gradeIn 4.6s ease-in-out infinite}
+  .hero .phone .scene{animation:developScene 4.6s ease-in-out infinite}
+  .hero .phone .hint{animation:hintIn 4.6s ease-in-out infinite}
+
+  @keyframes scanRun{
+    0%{opacity:0; transform:translateY(0)}
+    6%{opacity:.9}
+    26%{opacity:.9; transform:translateY(180px)}
+    34%{opacity:0; transform:translateY(220px)}
+    100%{opacity:0}
+  }
+  @keyframes boxHunt{
+    0%,4%{opacity:0; transform:translate(0,0) scale(1.25)}
+    10%{opacity:1; transform:translate(-34px,-10px) scale(1.18)}
+    18%{opacity:1; transform:translate(26px,14px) scale(1.1)}
+    26%{opacity:1; transform:translate(-12px,-6px) scale(1.04)}
+    34%,46%{opacity:1; transform:translate(0,0) scale(1)}
+    52%{opacity:1; transform:translate(0,0) scale(.96)}
+    60%{opacity:0; transform:translate(0,0) scale(.94)}
+    100%{opacity:0}
+  }
+  @keyframes lockRing{
+    0%,32%{opacity:0; transform:scale(1)}
+    36%{opacity:.85; transform:scale(1.02)}
+    46%{opacity:0; transform:scale(1.35)}
+    100%{opacity:0}
+  }
+  @keyframes shutterFlash{
+    0%,50%{opacity:0}
+    53%{opacity:.92}
+    57%{opacity:.75}
+    63%{opacity:0}
+    100%{opacity:0}
+  }
+  @keyframes gradeIn{
+    0%,54%{opacity:0}
+    66%{opacity:.85}
+    78%,92%{opacity:.62}
+    100%{opacity:0}
+  }
+  @keyframes developScene{
+    0%,52%{filter:saturate(.9) contrast(1.02) brightness(1.03)}
+    66%{filter:saturate(1.05) contrast(1.06) brightness(1.06)}
+    78%,92%{filter:saturate(1.18) contrast(1.1) brightness(1.02)}
+    100%{filter:saturate(.9) contrast(1.02) brightness(1.03)}
+  }
+  @keyframes hintIn{
+    0%,14%{opacity:0; transform:translate(-50%,8px)}
+    22%,34%{opacity:1; transform:translate(-50%,0)}
+    40%,100%{opacity:0; transform:translate(-50%,0)}
+  }
+  @keyframes chipIn{
+    0%,74%{opacity:0; transform:translateY(6px)}
+    82%,94%{opacity:1; transform:translateY(0)}
+    100%{opacity:0}
+  }
+
+  /* ---------- one section per feature ---------- */
+  .feat{padding:72px 0 64px; text-align:center; border-top:1px solid rgba(25,21,16,.09)}
+  .feat h2{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(30px,4.8vw,50px); letter-spacing:-.008em; margin:0 auto 12px; max-width:18ch; line-height:1.05}
+  .feat p{color:#4f483d; margin:0 auto 32px; max-width:36em; font-size:16px}
+  .feat-phone{max-width:288px; margin:0 auto}
+  .feat .phone{box-shadow:0 40px 90px rgba(60,45,20,.20), 0 0 0 1px rgba(25,21,16,.06)}
+  .phone.static .box,.phone.static .hint,.phone.static .lbl,.phone.static .filmstrip,.phone.static .pose,.phone.static .grade{animation:none !important; opacity:1 !important}
+  .phone.static .box{transform:translate(0,0) scale(1)}
+  .phone.static .hint{transform:translateX(-50%)}
+  .phone.static .grade{opacity:.72 !important}
+  .phone.static .lbl{bottom:112px}
+  .quiet{padding:40px 0 8px; text-align:center}
+  .quiet p{max-width:38em; margin:0 auto; color:#5b5449; font-size:16px}
+
+  /* ---------- story: sticky phone that changes with scroll ---------- */
+  .story{position:relative; padding:40px 0 32px}
+  .story-grid{display:grid; grid-template-columns:.9fr 1.1fr; gap:40px; align-items:start}
+  @media (max-width:900px){ .story-grid{grid-template-columns:1fr; gap:8px} }
+  .story-phone-wrap{position:sticky; top:88px; align-self:start}
+  .story-phone{width:min(300px,80vw); margin:0 auto}
+  @media (max-width:900px){
+    /* phones are small screens: keep the hero loop, drop the sticky one and let the cards read */
+    .story-phone-wrap{display:none}
+    .story-grid{grid-template-columns:1fr}
+    .block{background:var(--cream-2)}
+  }
+  .story-phone .phone{box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 60px rgba(245,197,66,.08)}
+
+  .layer{position:absolute; inset:0; z-index:6; opacity:0; transition:opacity .5s ease, transform .5s ease; transform:scale(1.02)}
+  .layer.on{opacity:1; transform:scale(1)}
+  .layer .k{position:absolute; left:16px; right:16px}
+  .lockbox{position:absolute; left:26%; top:26%; width:48%; height:34%; border:2.5px solid var(--gold); border-radius:10px;
+      box-shadow:0 0 0 9999px rgba(0,0,0,.26), 0 0 20px rgba(245,197,66,.4)}
+  .lockbox .tag{position:absolute; top:-13px; left:-2px; background:var(--gold); color:#1a1405; font-family:var(--font-label); font-weight:800; font-size:10.5px; padding:2px 6px; border-radius:5px}
+  .pose{position:absolute; left:50%; top:30%; width:70px; height:130px; transform:translateX(-50%); opacity:.9}
+  .pose i{position:absolute; background:rgba(255,255,255,.85); border-radius:3px}
+  .pose i:nth-child(1){left:50%; top:0; width:22px; height:22px; margin-left:-11px; border-radius:50%}
+  .pose i:nth-child(2){left:50%; top:24px; width:3px; height:52px; margin-left:-1.5px}
+  .pose i:nth-child(3){left:50%; top:30px; width:46px; height:3px; margin-left:-23px; transform:rotate(-8deg)}
+  .pose i:nth-child(4){left:50%; top:76px; width:3px; height:46px; margin-left:-1.5px; transform:rotate(6deg)}
+  .pose i:nth-child(5){left:50%; top:120px; width:40px; height:3px; margin-left:-20px}
+  .lbl{position:absolute; left:50%; transform:translateX(-50%); bottom:74px; font-family:var(--font-label); font-size:10.5px; letter-spacing:.06em;
+      background:rgba(6,6,9,.75); border:1px solid rgba(255,255,255,.18); padding:5px 10px; border-radius:999px; white-space:nowrap; color:#f2efe9}
+  .lbl b{color:var(--gold)}
+  .filmstrip{position:absolute; left:12px; right:12px; bottom:66px; display:flex; gap:6px}
+  .filmstrip span{flex:1; height:32px; border-radius:8px; border:1px solid rgba(255,255,255,.16); opacity:.85}
+  .filmstrip span:nth-child(1){background:linear-gradient(160deg,#c9a06a,#6b4f33)}
+  .filmstrip span:nth-child(2){background:linear-gradient(160deg,#8fb3c9,#3d5566)}
+  .filmstrip span:nth-child(3){background:linear-gradient(160deg,#b7c9a0,#4a5a3c)}
+  .filmstrip span:nth-child(4){background:linear-gradient(160deg,#c9a0a0,#5a3c3c)}
+
+  .blocks{display:flex; flex-direction:column; gap:24px}
+  .block{border:1px solid rgba(25,21,16,.11); border-radius:22px; padding:24px;
+      background:var(--cream-2);
+      box-shadow:0 14px 34px rgba(70,52,24,.09), inset 0 1px 0 rgba(255,255,255,.8);
+      transition:border-color .4s ease, box-shadow .4s ease, transform .4s ease}
+  .block.active{border-color:rgba(184,128,26,.45); box-shadow:0 18px 44px rgba(70,52,24,.14), 0 0 0 1px rgba(184,128,26,.10) inset}
+  .block .num{font-family:var(--font-label); font-size:12px; color:var(--gold-ink); font-weight:800; letter-spacing:.16em}
+  .block h3{margin:8px 0 8px; font-size:22px; line-height:1.35; letter-spacing:-.01em}
+  .block p{margin:0; color:#5b5449; font-size:14px}
+
+  /* ---------- privacy ---------- */
+  .privacy{padding:56px 0 32px; border-top:1px solid rgba(25,21,16,.10)}
+  .split{display:grid; grid-template-columns:1fr 1fr; gap:32px; align-items:center}
+  @media (max-width:900px){ .split{grid-template-columns:1fr; gap:20px} }
+  h2{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(28px,4vw,42px); letter-spacing:-.008em; margin:0 0 10px; line-height:1.1}
+  .list{margin:16px 0 0; padding:0; list-style:none}
+  .list li{display:flex; gap:12px; padding:8px 0; border-top:1px solid rgba(25,21,16,.10); color:#4f483d; font-size:14px}
+  .list li b{color:#191510; font-weight:650}
+  .tick{color:var(--green); flex:none}
+  .card{border:1px solid rgba(25,21,16,.11); background:var(--cream-2);
+      border-radius:22px; padding:24px; box-shadow:0 14px 34px rgba(70,52,24,.09)}
+  .card h3{font-family:"Instrument Serif","Iowan Old Style",Georgia,serif; font-weight:400; margin:0 0 12px; font-size:21px}
+  .card p{color:#5b5449; margin:0 0 12px; font-size:14px}
+  .card p:last-child{margin-bottom:0}
+
+  /* ---------- download ---------- */
+  .download{position:relative; padding:56px 0 64px; text-align:center; border-top:1px solid rgba(25,21,16,.10); overflow:hidden}
+  .download:before{content:""; position:absolute; inset:-40% -10% auto; height:520px;
+    background:radial-gradient(50% 60% at 50% 40%, rgba(240,180,50,.34), rgba(240,180,50,0) 70%); pointer-events:none}
+  .download .inner{position:relative; max-width:660px; margin:0 auto}
+  .download p{color:#4f483d; margin:0 auto 24px; max-width:34em}
+  .dl-meta{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:16px; font-size:13px; color:var(--muted)}
+  .dl-meta span{border:1px solid rgba(25,21,16,.14); border-radius:999px; padding:6px 12px; background:rgba(255,255,255,.6)}
+
+  .nb{white-space:nowrap}
+  .maker{margin:16px 0 0; color:var(--muted); font-size:14px; letter-spacing:.02em}
+  .name{font-family:"Italianno","Segoe Script","Bradley Hand",cursive; font-weight:400; font-size:2.45em; line-height:.9;
+    letter-spacing:.01em; color:#c08a12; padding:0 .04em;
+    text-shadow:0 1px 0 rgba(255,255,255,.9), 0 0 1px rgba(74,50,0,.6), 0 2px 8px rgba(176,122,10,.16)}
+  footer{padding:48px 0 calc(var(--cta-h,76px) + 32px); color:var(--muted); font-size:13px; text-align:center; border-top:1px solid rgba(25,21,16,.09)}
+  .foot-sign{display:block; line-height:1}
+  .foot-sign .name{font-size:clamp(34px,6.5vw,48px); letter-spacing:.02em}
+  .foot-line{margin:8px 0 12px; color:var(--muted); font-size:13px}
+  .foot-links{font-size:14px}
+  .foot-links a{color:#3f3930; text-decoration:none}
+  .foot-links a:hover{color:#191510; text-decoration:underline}
+  .foot-fine{margin:16px 0 0; color:#8a8175; font-size:12px}
+  html{scroll-padding-bottom:calc(var(--cta-h,76px) + 12px)}
+  footer .row{display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:center}
+  footer a{color:#3f3930; text-decoration:none}
+  footer a:hover{color:#191510}
+
+  .sticky-cta{position:fixed; left:0; right:0; bottom:0; z-index:50; transform:translateY(110%);
+    transition:transform .3s cubic-bezier(.3,.8,.3,1); background:rgba(247,241,227,.95); backdrop-filter:blur(16px);
+    border-top:1px solid rgba(25,21,16,.12); padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .sticky-cta.show{transform:translateY(0)}
+  .sticky-in{max-width:var(--max); margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px}
+  .sticky-in span{font-size:14px; color:#4f483d}
+  @media (max-width:560px){ .sticky-in span{display:none} .sticky-cta .btn{width:100%} }
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .hero .phone .box,.hero .phone .scan,.hero .phone .ring,.hero .phone .flash,
+    .hero .phone .grade,.hero .phone .scene,.hero .phone .hint,.hero .phone .look.on{animation:none}
+    .hero .phone .box{opacity:1; transform:none}
+    .hero .phone .grade{opacity:.6}
+    .hero .phone .hint{opacity:1; transform:translate(-50%,0)}
+    .hero .phone .look.on{opacity:1}
+    .layer{transition:none}
+    .block{transition:none}
+  }
+
+  /* ---------- rating ---------- */
+  .rating{position:relative; margin:32px auto 0; padding-top:24px; border-top:1px solid rgba(25,21,16,.12); text-align:center; max-width:560px}
+  .rating h2{font-family:"Instrument Serif","Iowan Old Style",Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(22px,3.2vw,28px); margin:0 0 8px}
+  .rating p{color:#4f483d; margin:0 auto 16px; max-width:32em; font-size:14px}
+  .rate-stars{display:flex; gap:4px; justify-content:center; margin:0 0 12px}
+  .rate-stars button{background:none; border:0; padding:4px 3px; font-size:34px; line-height:1; cursor:pointer; color:#d8cebb; transition:color .15s, transform .15s}
+  .rate-stars button:not(:disabled):hover,.rate-stars button:not(:disabled):focus-visible{color:#b8801a; transform:translateY(-1px)}
+  .rate-stars button.on{color:#c99312}
+  .rate-stars button:disabled{cursor:default}
+  .rate-line{margin:0; font-size:13px; color:var(--muted); min-height:20px}
+  .rate-line b{color:#191510; font-weight:600}
+  .rate-note{margin:12px 0 0; font-size:12px; color:#7a7264; max-width:30em; margin-left:auto; margin-right:auto}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="star">✦</span> Aesthetic Frame</div>
+    <nav>
+      <a class="hide" href="#features">How it works</a>
+      <a class="hide" href="/studio">Studio</a>
+      <a class="btn small" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Android · free beta</p>
+        <h1>It reads the scene.<br><em>You just hold the phone.</em></h1>
+        <p class="lede">Tap the star and it marks the crop, tells you which way to move, and fires when the moment is clean. Nothing to set up.</p>
+        <div class="hero-actions">
+          <a class="btn" href="https://framedshoot.github.io/app.apk" rel="noopener">Download the app</a>
+          <a class="ghost" href="#how">Watch it work ↓</a>
+        </div>
+        <p class="fineprint">Free while it is in beta · Android 9 and up · installs from a file, no store needed</p>
+      </div>
+
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="scene">
+            <div class="sky"></div><div class="sun"></div>
+            <div class="hill"></div><div class="hill b"></div>
+            <div class="subject"></div>
+          </div>
+          <div class="grade"></div>
+          <div class="vignette"></div>
+          <div class="vf"><i></i><i></i><i></i><i></i></div>
+          <div class="scan"></div>
+          <div class="box"><span class="tag" id="score">0%</span></div>
+          <div class="ring"></div>
+          <div class="flash"></div>
+          <div class="hint">move <b>left</b> a little · step <b>back</b></div>
+          <div class="hud">
+            <div class="looks">
+              <div class="look on">KODAK GOLD</div>
+              <div class="look">PORTRA</div>
+              <div class="look">CINESTILL</div>
+            </div>
+          </div>
+          <div class="bar">
+            <div class="chip">9:16</div>
+            <div class="shutter"></div>
+            <div class="chip">POSE</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section id="features" class="feat">
+    <div class="wrap">
+      <h2>It picks the crop.</h2>
+      <p>Tap the star. It scans the scene, draws the crop it would use and scores it, so all you do is nudge the phone until the box sits right.</p>
+      <div class="feat-phone">
+        <div class="phone static" aria-hidden="true">
+          <div class="screen">
+            <div class="scene">
+              <div class="sky"></div><div class="sun"></div>
+              <div class="hill"></div><div class="hill b"></div>
+              <div class="subject"></div>
+            </div>
+            <div class="vignette"></div>
+            <div class="vf"><i></i><i></i><i></i><i></i></div>
+            <div class="box"><span class="tag">89%</span></div>
+            <div class="hint">move <b>left</b> a little</div>
+            <div class="bar">
+              <div class="chip">9:16</div>
+              <div class="shutter"></div>
+              <div class="chip">POSE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feat">
+    <div class="wrap">
+      <h2>It waits for a clean moment.</h2>
+      <p>With a person in the frame it draws a pose line and holds the shutter until the shot is clear, instead of firing on a blink or a blur.</p>
+      <div class="feat-phone">
+        <div class="phone static" aria-hidden="true">
+          <div class="screen">
+            <div class="scene">
+              <div class="sky"></div><div class="sun"></div>
+              <div class="hill"></div><div class="hill b"></div>
+              <div class="subject"></div>
+            </div>
+            <div class="vignette"></div>
+            <div class="vf"><i></i><i></i><i></i><i></i></div>
+            <div class="pose"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="lbl">hold still &mdash; <b>eyes open</b></div>
+            <div class="bar">
+              <div class="chip">9:16</div>
+              <div class="shutter"></div>
+              <div class="chip">POSE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feat">
+    <div class="wrap">
+      <h2>The look comes after.</h2>
+      <p>Film looks, grain and a date stamp are chosen once the photo is taken. The original stays exactly as it was.</p>
+      <div class="feat-phone">
+        <div class="phone static" aria-hidden="true">
+          <div class="screen">
+            <div class="scene">
+              <div class="sky"></div><div class="sun"></div>
+              <div class="hill"></div><div class="hill b"></div>
+              <div class="subject"></div>
+            </div>
+            <div class="vignette"></div>
+            <div class="vf"><i></i><i></i><i></i><i></i></div>
+            <div class="grade"></div>
+            <div class="filmstrip"><span></span><span></span><span></span><span></span></div>
+            <div class="lbl"><b>KODAK GOLD</b> &middot; grain 12</div>
+            <div class="bar">
+              <div class="chip">9:16</div>
+              <div class="shutter"></div>
+              <div class="chip">POSE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="quiet">
+    <div class="wrap">
+      <p>Photos never leave the phone. What does leave is a small anonymous count of shots taken, the phone model and the app version, used to run the studio page on this site. It always runs and cannot be switched off, and the app says so once when you first open it.</p>
+      <p>Page opens here are counted anonymously too: no address, no device, just a number.</p>
+    </div>
+  </section>
+
+  <section id="download" class="download">
+    <div class="wrap inner">
+      <h2>Take better photos on the phone you already have.</h2>
+      <p>Install it in a minute. Android will ask you to allow installs from this source, because the app does not come from the Play Store.</p>
+      <a class="btn big" href="https://framedshoot.github.io/app.apk" rel="noopener">Download for Android</a>
+      <div class="dl-meta">
+        <span>Android 9+</span>
+        <span>Version 3.5.8 (test build) · build 34</span>
+        <span>67 MB</span>
+        <span>Free beta</span>
+        <span>No account</span>
+      </div>
+      <div class="rating" id="rating" hidden>
+        <h2>How does it shoot for you?</h2>
+        <p>Tap the stars. One vote per visitor, counted on the server, nothing padded.</p>
+        <div class="rate-stars" id="rateStars" role="group" aria-label="Rate Aesthetic Frame from 1 to 5 stars">
+          <button type="button" data-stars="1" aria-label="1 star">&#9733;</button>
+          <button type="button" data-stars="2" aria-label="2 stars">&#9733;</button>
+          <button type="button" data-stars="3" aria-label="3 stars">&#9733;</button>
+          <button type="button" data-stars="4" aria-label="4 stars">&#9733;</button>
+          <button type="button" data-stars="5" aria-label="5 stars">&#9733;</button>
+        </div>
+        <p class="rate-line" id="rateLine">Reading the real count&hellip;</p>
+        <p class="rate-note">No login here, so one vote means one browser on one network. Every number above comes from real taps, nothing seeded.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="foot-sign"><span class="name">Ankit Nayak</span></span>
+    <p class="foot-line">Aesthetic Frame &middot; free beta &middot; Android 9 and up</p>
+    <nav class="foot-links"><a href="/studio">Studio</a> &middot; <a href="#features">How it works</a> &middot; <a href="#download">Download</a></nav>
+    <p class="foot-fine">No account, no feed. Photos stay on your phone; a small anonymous usage count always runs, with no address and no account. Page opens are counted anonymously, no address and no device.</p>
+  </div>
+</footer>
+
+<div class="sticky-cta" id="stickyCta">
+  <div class="sticky-in">
+    <span>Try it on your own phone — free beta.</span>
+    <a class="btn" href="https://framedshoot.github.io/app.apk" rel="noopener">Download the app</a>
+  </div>
+</div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* score ticking with the hero loop: 0 -> 89 between 0.9s and 2.1s of a 4.6s cycle */
+  var scoreEl = document.getElementById("score");
+  if (scoreEl && !reduce) {
+    var CYCLE = 4600, START = 900, END = 2100, TARGET = 89;
+    var t0 = performance.now();
+    var raf = function (now) {
+      var t = (now - t0) % CYCLE;
+      var p = t <= START ? 0 : t >= END ? 1 : (t - START) / (END - START);
+      var eased = 1 - Math.pow(1 - p, 3);
+      scoreEl.textContent = Math.round(eased * TARGET) + "%";
+      requestAnimationFrame(raf);
+    };
+    requestAnimationFrame(raf);
+  }
+
+  /* scroll: which screen the sticky phone shows */
+  var layers = Array.prototype.slice.call(document.querySelectorAll(".layer"));
+  var blocks = Array.prototype.slice.call(document.querySelectorAll(".block"));
+  var current = "hunt";
+  function setScreen(name) {
+    if (name === current) return;
+    current = name;
+    layers.forEach(function (l) { l.classList.toggle("on", l.getAttribute("data-screen") === name); });
+    blocks.forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-screen") === name); });
+  }
+  if ("IntersectionObserver" in window && layers.length) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) setScreen(e.target.getAttribute("data-screen"));
+      });
+    }, { rootMargin: "-45% 0px -45% 0px", threshold: 0 });
+    blocks.forEach(function (b) { io.observe(b); });
+  }
+
+  /* sticky download bar */
+  var bar = document.getElementById("stickyCta");
+  var stop = document.getElementById("privacy") || document.getElementById("download");
+  function reserve() {
+    document.documentElement.style.setProperty("--cta-h", bar.offsetHeight + "px");
+  }
+  function onScroll() {
+    var y = window.scrollY || document.documentElement.scrollTop;
+    var top = stop.getBoundingClientRect().top;
+    bar.classList.toggle("show", y > 300 && top > window.innerHeight);
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", function () { reserve(); onScroll(); }, { passive: true });
+  reserve();
+  onScroll();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://framedclone-backend.ankitjpt7.workers.dev/rating";
+  var LS = "framed_rating_v1";
+  var section = document.getElementById("rating");
+  if (!section) return;
+  if (!API || API.indexOf("http") !== 0) return; /* stays hidden until the server route exists */
+  var starsEl = document.getElementById("rateStars");
+  var lineEl = document.getElementById("rateLine");
+  var btns = Array.prototype.slice.call(starsEl.querySelectorAll("button"));
+  var mine = 0;
+  try { mine = parseInt(localStorage.getItem(LS) || "0", 10) || 0; } catch (e) { mine = 0; }
+  if (mine < 0 || mine > 5) mine = 0;
+
+  function paint(n) { btns.forEach(function (b, i) { b.classList.toggle("on", i < n); }); }
+  function lock(on) { starsEl.setAttribute("data-locked", on ? "1" : "0"); btns.forEach(function (b) { b.disabled = !!on; }); }
+  function aggregate(d) {
+    if (!d || typeof d.votes !== "number") return null;
+    if (d.votes === 0) return "No votes yet. Yours would be the first.";
+    var avg = typeof d.average === "number" ? d.average : (typeof d.stars === "number" ? d.stars / d.votes : NaN);
+    if (!isFinite(avg)) return null;
+    return avg.toFixed(1) + " out of 5 from " + d.votes + (d.votes === 1 ? " person" : " people") + ".";
+  }
+  function show(d, prefix) {
+    var a = aggregate(d);
+    if (!a) { lineEl.textContent = "The live count is not loading right now."; return; }
+    lineEl.textContent = prefix || "";
+    var b = document.createElement("b");
+    b.textContent = a;
+    lineEl.appendChild(b);
+  }
+
+  section.hidden = false;
+  if (mine) { paint(mine); lock(true); lineEl.textContent = "You rated it " + mine + " out of 5."; }
+
+  var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
+  fetch(API, { method: "GET", cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)); })
+    .then(function (d) {
+      clearTimeout(timer);
+      var a = aggregate(d);
+      if (mine) { if (a) lineEl.textContent = "You rated it " + mine + " out of 5. " + a; }
+      else {
+        show(d, "");
+        if (d && d.votes > 0 && typeof d.average === "number") paint(Math.round(d.average));
+      }
+    })
+    .catch(function () {
+      clearTimeout(timer);
+      if (!mine) lineEl.textContent = "The live count is not loading right now.";
+    });
+
+  btns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (mine) return;
+      var n = parseInt(b.getAttribute("data-stars"), 10);
+      paint(n); lock(true);
+      lineEl.textContent = "Saving your vote\u2026";
+      fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stars: n }) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          var d = res.d || {};
+          if (res.ok && d.ok !== false) {
+            mine = n;
+            try { localStorage.setItem(LS, String(n)); } catch (e) {}
+            lock(true);
+            show(d, "Counted. ");
+          } else if (d.reason === "already_voted") {
+            mine = n;
+            try { localStorage.setItem(LS, String(n)); } catch (e) {}
+            lock(true);
+            show(d, "This browser already voted. ");
+          } else {
+            paint(0); lock(false);
+            lineEl.textContent = "Could not save that. Try again in a moment.";
+          }
+        })
+        .catch(function () {
+          paint(0); lock(false);
+          lineEl.textContent = "Could not save that. Try again in a moment.";
+        });
+    });
+  });
+})();
+</script>
+<script>
+(function () {
+  var HIT = "https://framedclone-backend.ankitjpt7.workers.dev/hit";
+  function ping() {
+    try {
+      if (navigator.sendBeacon) { navigator.sendBeacon(HIT); return; }
+      if (window.fetch) { fetch(HIT, { method: "POST", mode: "no-cors", keepalive: true }); }
+    } catch (e) {}
+  }
+  if (document.readyState === "complete") { setTimeout(ping, 0); }
+  else { window.addEventListener("load", function () { setTimeout(ping, 0); }); }
+})();
+</script>
+</body>
+</html>
