@@ -1,25 +1,3 @@
-  function seatedFigure(shirt, skin, hairCol) {
-    var g = new THREE.Group();
-    var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 0.58, 12), mat(shirt)));
-    torso.position.y = 0.82; g.add(torso);
-    var lap = solid(bx(0.34, 0.15, 0.40, '#2f3448')); lap.position.set(0, 0.52, 0.14); g.add(lap);
-    [-1, 1].forEach(function (s2) {
-      var shin = solid(bx(0.125, 0.44, 0.145, '#2f3448'));
-      shin.position.set(s2 * 0.10, 0.26, 0.32); g.add(shin);
-      var foot = solid(bx(0.14, 0.08, 0.22, '#1c1e2a'));
-      foot.position.set(s2 * 0.10, 0.05, 0.40); g.add(foot);
-      var arm = solid(bx(0.10, 0.44, 0.12, shirt));
-      arm.position.set(s2 * 0.235, 0.68, 0.06); g.add(arm);
-      var hand = bx(0.09, 0.09, 0.10, skin);
-      hand.position.set(s2 * 0.235, 0.46, 0.12); g.add(hand);
-    });
-    var neck = solid(cy(0.062, 0.062, 0.09, 8, skin)); neck.position.y = 1.14; g.add(neck);
-    var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(skin)));
-    head.position.y = 1.29; g.add(head);
-    var hair = solid(new THREE.Mesh(new THREE.SphereGeometry(0.131, 14, 12), mat(hairCol)));
-    hair.scale.set(1, 0.72, 1); hair.position.set(0, 1.34, -0.012); g.add(hair);
-    return g;
-  }
 
 // The first-person view of the same room description. You stand in it at eye
 // height, your hands are in front of you, and the HUD names who is at which desk.
@@ -326,8 +304,21 @@
   function seatedFigure(shirt, skin, hairCol) {
     var g = new THREE.Group();
     var torso = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 0.60, 12), mat(shirt)));
-    torso.position.y = 0.96; g.add(torso);
-    var lap = solid(bx(0.34, 0.16, 0.34, '#2f3448')); lap.position.set(0, 0.62, 0.16); g.add(lap);
+    torso.position.y = 0.98; g.add(torso);
+    // legs and arms that read from the front three-quarter: thighs forward, shins
+    // down to the floor, and forearms resting on the near edge of the table
+    [-1, 1].forEach(function (s2) {
+      var thigh = solid(bx(0.155, 0.15, 0.44, '#2f3448'));
+      thigh.position.set(s2 * 0.105, 0.66, 0.20); g.add(thigh);
+      var shin = solid(bx(0.13, 0.42, 0.145, '#2f3448'));
+      shin.position.set(s2 * 0.105, 0.24, 0.40); g.add(shin);
+      var foot = solid(bx(0.14, 0.08, 0.22, '#1c1e2a'));
+      foot.position.set(s2 * 0.105, 0.045, 0.46); g.add(foot);
+      var arm = solid(bx(0.10, 0.46, 0.12, shirt));
+      arm.position.set(s2 * 0.245, 0.98, 0.10); arm.rotation.x = -0.55; g.add(arm);
+      var hand = solid(bx(0.09, 0.09, 0.13, skin));
+      hand.position.set(s2 * 0.245, 0.76, 0.30); g.add(hand);
+    });
     var neck = solid(cy(0.062, 0.062, 0.09, 8, skin)); neck.position.y = 1.29; g.add(neck);
     var head = solid(new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), mat(skin)));
     head.position.y = 1.44; g.add(head);
@@ -569,7 +560,7 @@
     if (!liftRef || !pathPts || !seatPt || !roomRef || !roomRef.people.length) return;
     if (!act.on) {
       act.idle += dt;
-      if (act.idle > 5.5) { act.idle = 0; startCall(act.next % roomRef.people.length); act.next++; }
+      if (act.idle > (act.next ? 6.0 : 1.4)) { act.idle = 0; startCall(act.next % roomRef.people.length); act.next++; }
       return;
     }
     var p = roomRef.people[act.who], speed = 1.5;
@@ -737,14 +728,18 @@
 
   function stop() { running = false; if (raf) cancelAnimationFrame(raf); }
 
-  var lastT = 0;
+  var lastT = 0, accT = 0, FIXED = 1 / 60;
   function loop() {
     if (!running) return;
     raf = requestAnimationFrame(loop);
     var nowT = performance.now();
-    var dt = lastT ? Math.min(0.05, (nowT - lastT) / 1000) : 0.016;
+    // the call runs on real elapsed time, not on frames: on a slow machine the
+    // old 0.05 s clamp stretched a ten second call into a minute and a half.
+    var real = lastT ? Math.min(0.25, (nowT - lastT) / 1000) : 0.016;
     lastT = nowT;
-    stepCall(dt);
+    accT += real;
+    var guard = 0;
+    while (accT >= FIXED && guard++ < 16) { stepCall(FIXED); accT -= FIXED; }
     var sp = walk * 0.016;
     var fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
