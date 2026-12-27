@@ -29,6 +29,23 @@
     .err { margin:.75rem 0 0; font-size:.75rem; color:#f87171; }
     .foot { margin:.9rem 0 0; text-align:center; font-size:.6875rem; color:#71717a; }
     .link { margin-top:.5rem; width:100%; background:none; border:0; color:#a1a1aa; font-size:.75rem; text-decoration:underline; cursor:pointer; padding:.25rem; }
+  
+/* Framed Studio gate - palette only, to match the console behind it.
+   Night tokens as used by the dashboard chrome: paper #0e121e, surface #181c2a,
+   ink #f8f1e3, accent #e8b21e. Insert at the end of the style block in studio/index.html.
+   No layout, no markup, no lock logic. */
+:root { --bg:#141726; --surface:#181c2a; --border:rgba(248,241,227,.14); --gold:#e8b21e; }
+html, body { background:#0e121e; color:#f8f1e3; }
+.mark { color:#0e121e; }
+.sub { color:rgba(248,241,227,.66); }
+.role { background:#1d2131; color:rgba(248,241,227,.78); }
+.role.on { background:rgba(232,178,30,.13); }
+input { color:#f8f1e3; }
+input::placeholder { color:rgba(248,241,227,.42); }
+.primary { color:#0e121e; }
+.err { color:#f08a7a; }
+.foot { color:rgba(248,241,227,.45); }
+.link { color:rgba(248,241,227,.66); }
   </style>
 </head>
 <body>
