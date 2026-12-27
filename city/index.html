@@ -460,6 +460,63 @@
   }, 250);
 })();
 
+
+// ---- GROUND_TREATMENT: a neutral backdrop and a soft contact shadow under the
+// district, the presentation the reference renders have. The sand and the trees
+// are geometry inside city-real.js - the desk's module - so this does not touch
+// them; it changes what the city sits in, not what it is made of.
+(function () {
+  'use strict';
+  var done = false;
+  function apply() {
+    if (done) return;
+    var real = window.CITY_REAL, THREE = window.THREE;
+    if (!real || !THREE || !real.group) { setTimeout(apply, 300); return; }
+    done = true;
+    var scene = real.group.parent;
+    if (!scene) { done = false; return; }
+    var NEUTRAL = 0xeeeae2;
+    // The sand and the scattered trees live inside the module's own merged
+    // geometry: a traverse looking for meshes by colour finds nothing to key on
+    // (0 meshes matched), so recolouring them from the page is not possible
+    // without touching the module. Backdrop only; the ground pass is the desk's.
+    // the backdrop: one flat neutral, so the frame reads as a presentation
+    // board rather than a sky with a horizon in it
+    if (scene.background && scene.background.setHex) scene.background.setHex(NEUTRAL);
+    if (scene.fog && scene.fog.color) scene.fog.color.setHex(NEUTRAL);
+    // a soft contact shadow: one textured quad under the town, dark at the
+    // middle and gone by the edge, so the city sits on the board
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var g = c.getContext('2d');
+    var grad = g.createRadialGradient(128, 128, 10, 128, 128, 126);
+    grad.addColorStop(0, 'rgba(60,48,32,0.34)');
+    grad.addColorStop(0.55, 'rgba(60,48,32,0.18)');
+    grad.addColorStop(1, 'rgba(60,48,32,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    var tex = new THREE.CanvasTexture(c);
+    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9 });
+    var quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    quad.rotation.x = -Math.PI / 2;
+    // sized from the district itself, so it scales with the city
+    var bs = real.buildings();
+    var s = real.group.scale;
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    bs.forEach(function (b) {
+      var x = b.cx / 0.4, z = b.cz / 0.4;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    });
+    var w = (maxX - minX + 14) * s.x, d = (maxZ - minZ + 14) * s.x;
+    quad.scale.set(w, d, 1);
+    quad.position.set(((minX + maxX) / 2) * s.x, 0.06, ((minZ + maxZ) / 2) * s.x);
+    quad.renderOrder = -1;
+    scene.add(quad);
+    window.__ground = true;
+  }
+  apply();
+})();
+
 // ---- A/B/C appended: de-collision, and a click that walks into the room ----
 (function () {
   'use strict';
