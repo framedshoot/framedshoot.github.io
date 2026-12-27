@@ -56,6 +56,29 @@ var PAL = {
 };
 
 var T, scene, camera, renderer;
+
+// EVERY TEXTURE IN THIS CITY IS GENERATED, and every one of them used
+// Math.random: the board's mottle, the paving grain, the glass's opposite
+// skyline, the noise on the trim. So two loads of the same page drew two
+// different cities from identical geometry - same camera, different picture.
+// That is a large part of why three desks spent an evening describing three
+// different pictures of one page. One seeded generator, fixed by default: the
+// city is now the same city on every load, and two stills at the same camera
+// can be compared pixel for pixel. Pass opts.seed to get a different one.
+var RND_STATE = 1;
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+var rnd = mulberry32(RND_STATE);
+function reseed(seed) {
+  RND_STATE = (seed == null) ? 1 : (seed | 0) || 1;
+  rnd = mulberry32(RND_STATE);
+}
 var NIGHT = null;   // night props, driven from the same hour as the rig
 // day only: he removed night on 27 Dec. The props are off unless a page asks for
 // them explicitly, so the night pass costs nothing on a phone by default.
@@ -94,7 +117,7 @@ var _vc = null;
 function varyColor(hex, amt) {
   if (!_vc) _vc = new T.Color();
   _vc.set(hex);
-  var k = 1 + (Math.random() - 0.5) * amt;
+  var k = 1 + (rnd() - 0.5) * amt;
   _vc.multiplyScalar(k);
   return '#' + _vc.getHexString();
 }
@@ -330,7 +353,7 @@ function grassTex() {
   return canvasTex(128, function (g, s) {
     g.fillStyle = '#6f6b63'; g.fillRect(0, 0, s, s);
     for (var i = 0; i < 2200; i++) {
-      var x = Math.random() * s, y = Math.random() * s, r = 0.8 + Math.random() * 2.6, t = Math.random();
+      var x = rnd() * s, y = rnd() * s, r = 0.8 + rnd() * 2.6, t = rnd();
       g.fillStyle = t < 0.42 ? 'rgba(104,100,93,0.55)'
         : t < 0.78 ? 'rgba(126,121,112,0.40)'
         : 'rgba(146,140,128,0.26)';
@@ -345,7 +368,7 @@ function boardTex() {
   return canvasTex(256, function (g, sz) {
     g.fillStyle = '#f4efe3'; g.fillRect(0, 0, sz, sz);
     for (var i = 0; i < 1100; i++) {
-      var x = Math.random() * sz, y = Math.random() * sz, r = 2 + Math.random() * 11;
+      var x = rnd() * sz, y = rnd() * sz, r = 2 + rnd() * 11;
       g.fillStyle = (i % 2) ? 'rgba(233,227,214,0.45)' : 'rgba(251,248,241,0.5)';
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
@@ -358,14 +381,14 @@ function pavingTex() {
     g.fillStyle = '#8d8577'; g.fillRect(0, 0, s, s);
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
-        var v = 0.90 + Math.random() * 0.16;
+        var v = 0.90 + rnd() * 0.16;
         var r = Math.round(214 * v), gg = Math.round(204 * v), b = Math.round(186 * v);
         g.fillStyle = 'rgb(' + r + ',' + gg + ',' + b + ')';
         g.fillRect(x * cell + 1.5, y * cell + 1.5, cell - 3, cell - 3);
         // a little grain inside each slab
         for (var k = 0; k < 40; k++) {
-          g.fillStyle = 'rgba(120,112,98,' + (0.03 + Math.random() * 0.06) + ')';
-          g.fillRect(x * cell + Math.random() * cell, y * cell + Math.random() * cell, 2, 2);
+          g.fillStyle = 'rgba(120,112,98,' + (0.03 + rnd() * 0.06) + ')';
+          g.fillRect(x * cell + rnd() * cell, y * cell + rnd() * cell, 2, 2);
         }
       }
     }
@@ -376,9 +399,9 @@ function asphaltTex() {
   return canvasTex(128, function (g, s2) {
     g.fillStyle = '#6a6459'; g.fillRect(0, 0, s2, s2);
     for (var i = 0; i < 3200; i++) {
-      var v = Math.random();
+      var v = rnd();
       g.fillStyle = v < 0.5 ? 'rgba(88,83,76,0.55)' : v < 0.85 ? 'rgba(120,114,104,0.45)' : 'rgba(52,49,45,0.40)';
-      g.fillRect(Math.random() * s2, Math.random() * s2, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      g.fillRect(rnd() * s2, rnd() * s2, 1 + rnd() * 2, 1 + rnd() * 2);
     }
   });
 }
@@ -393,18 +416,18 @@ function detailTex(kind) {
     var i, v, t;
     if (kind === 'asphalt') {
       for (i = 0; i < 2800; i++) {
-        t = Math.random();
+        t = rnd();
         g.fillStyle = t < 0.50 ? 'rgba(74,72,68,0.50)'
           : t < 0.86 ? 'rgba(196,194,188,0.42)' : 'rgba(44,42,40,0.42)';
         g.beginPath();
-        g.arc(Math.random() * s, Math.random() * s, 0.6 + Math.random() * 1.7, 0, 6.2832);
+        g.arc(rnd() * s, rnd() * s, 0.6 + rnd() * 1.7, 0, 6.2832);
         g.fill();
       }
     } else {
       for (i = 0; i < 5200; i++) {
-        v = Math.round(255 * (0.82 + Math.random() * 0.18));
-        g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.16 + Math.random() * 0.22) + ')';
-        g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 1 + Math.random() * 2);
+        v = Math.round(255 * (0.82 + rnd() * 0.18));
+        g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.16 + rnd() * 0.22) + ')';
+        g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 2, 1 + rnd() * 2);
       }
     }
     if (kind === 'stone') {
@@ -419,9 +442,9 @@ function detailTex(kind) {
         g.fillStyle = 'rgba(138,134,126,0.15)'; g.fillRect(0, y2, s, 1);
       }
       for (var b = 0; b < 24; b++) {
-        var x2 = Math.random() * s, w2 = 1 + Math.random() * 3;
-        g.fillStyle = 'rgba(148,144,136,' + (0.05 + Math.random() * 0.07) + ')';
-        g.fillRect(x2, 0, w2, s * (0.3 + Math.random() * 0.7));
+        var x2 = rnd() * s, w2 = 1 + rnd() * 3;
+        g.fillStyle = 'rgba(148,144,136,' + (0.05 + rnd() * 0.07) + ')';
+        g.fillRect(x2, 0, w2, s * (0.3 + rnd() * 0.7));
       }
     }
   });
@@ -433,9 +456,9 @@ function facadeTex() {
   return canvasTex(128, function (g, s) {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s);
     for (var i = 0; i < 3000; i++) {
-      var v = Math.round(255 * (0.86 + Math.random() * 0.14));
-      g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.14 + Math.random() * 0.18) + ')';
-      g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      var v = Math.round(255 * (0.86 + rnd() * 0.14));
+      g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.14 + rnd() * 0.18) + ')';
+      g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 2, 1 + rnd() * 2);
     }
     // the joint between panels, and the shadow under the one above
     g.fillStyle = 'rgba(112,108,100,0.42)'; g.fillRect(0, 0, s, 3);
@@ -573,7 +596,7 @@ function makeMaterials(env) {
       g.fillStyle = 'rgba(64,58,52,0.55)';
       var x = 0;
       while (x < sz) {
-        var bw = 10 + Math.random() * 26, bh = 12 + Math.random() * 46;
+        var bw = 10 + rnd() * 26, bh = 12 + rnd() * 46;
         g.fillRect(x, sz - bh - 18, bw, bh + 20);
         x += bw + 2;
       }
@@ -1910,6 +1933,7 @@ function buildLightRig(opts) {
 // ---------------------------------------------------------------- entry
 export function initCityReal(opts) {
   opts = opts || {};
+  reseed(opts.seed);
   var T2 = opts.THREE || (typeof globalThis !== 'undefined' && globalThis.THREE);
   if (!T2) throw new Error('city-real: THREE is required');
   boot(T2);
