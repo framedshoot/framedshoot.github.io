@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-1824">
-<link rel="stylesheet" href="city.css?v20261227-1824">
-<link rel="stylesheet" href="panels.css?v20261227-1824">
-<link rel="stylesheet" href="design.css?v20261227-1824">
+<link rel="stylesheet" href="tokens.css?v20261227-1828">
+<link rel="stylesheet" href="city.css?v20261227-1828">
+<link rel="stylesheet" href="panels.css?v20261227-1828">
+<link rel="stylesheet" href="design.css?v20261227-1828">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -105,6 +105,7 @@
 
   /* ---- A/B/C appended: the bubble shape, the compact phone chrome -------- */
   .blabel { border-radius: 999px; padding: 5px 11px 6px; }
+  .blabel .accent { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
   .blabel::after {
     content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
     width: 0; height: 0;
@@ -144,7 +145,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1824');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1828');
   } catch (e) {}
 })();
 </script>
@@ -163,6 +164,63 @@
     border-radius: 16px !important;
     box-shadow: 0 3px 8px -2px rgba(40,30,15,.22) !important;
     padding: 8px 12px 9px !important;
+  }
+  /* ONE ROW. The bubbles come up onto the header line, beside the wordmark,
+     clock still at the far right, and the band gives its second row back to
+     the city (2026-12-27, his photo). Surface untouched. */
+  #hud {
+    display: flex !important; align-items: center !important; gap: 16px !important;
+    height: 54px !important; min-height: 54px !important; padding: 0 14px !important;
+  }
+  #hud {
+    background: none !important;
+    border-bottom: 1px solid rgba(36,29,20,.14) !important;
+  }
+  #hud .title, #hud .wordmark .title { color: #241d14 !important; opacity: 1 !important; position: relative; z-index: 3; }
+  #hud .hud-left { position: relative; z-index: 3; opacity: 1 !important; }
+  #hud .hud-left .wordmark, #hud .hud-left .wordmark *, #hud .hud-left .sub {
+    opacity: 1 !important; filter: none !important; color: #241d14 !important;
+  }
+  #hud .hud-right { position: relative; z-index: 3; }
+  #hud .hud-left .sub { color: rgba(43,36,24,.62) !important; }
+  #hud .hud-left { flex: 0 0 auto; }
+  #hud .hud-right { margin-left: auto !important; flex: 0 0 auto; text-align: right; }
+  /* the old shelf pseudo-element is what washed the wordmark out: once the
+     counts moved onto the header line, its inset:0 resolved against the whole
+     header and its gradient painted across the wordmark */
+  #hud #counts::before, #hud #counts::after { content: none !important; background: none !important; }
+  #hud #counts {
+    position: static !important; top: auto !important; left: auto !important; right: auto !important;
+    display: flex !important; gap: 7px !important; align-items: center !important;
+    background: none !important; padding: 0 !important; flex: 0 1 auto !important;
+    transform: none !important;
+  }
+  #hud #counts .pill, #hud #counts .pill:first-child, #hud #counts .pill:last-child {
+    padding: 5px 10px 6px !important; border-radius: 14px !important;
+  }
+  #hud #counts .pill b, #hud #counts .pill:first-child b { font-size: 20px !important; margin-top: 1px !important; }
+  #hud #counts .pill span, #hud #counts .pill:first-child span { font-size: 8.5px !important; margin-top: 4px !important; letter-spacing: .1em !important; }
+  /* a pale page, not more sand: the board sits on the family colour */
+  html, body { background: #f5f4ef !important; }
+  #app, #content { background-color: transparent !important; }
+  @media (max-width: 860px) {
+    /* a phone cannot hold wordmark + four readable bubbles + clock at desktop
+       sizes. What gives: the sub-line goes (the bubbles already say the numbers
+       in figures) and the age goes with it. The four counts keep their bubbles
+       and stay readable; the clock stays on the row, small. */
+    #hud { height: 44px !important; min-height: 44px !important; gap: 8px !important; padding: 0 10px !important; }
+    #hud .hud-left .sub, #hud .age { display: none !important; }
+    #hud .wordmark .title { font-size: 8.5px !important; letter-spacing: .1em !important; }
+    #hud .hud-right .clock { font-size: 11px !important; }
+    #hud #counts { gap: 4px !important; }
+    #hud #counts .pill, #hud #counts .pill:first-child, #hud #counts .pill:last-child {
+      flex: 1 1 0 !important; min-width: 0 !important;
+      padding: 4px 6px 5px !important; border-radius: 11px !important;
+    }
+    #hud #counts .pill b, #hud #counts .pill:first-child b { font-size: 15px !important; }
+    #hud #counts .pill span, #hud #counts .pill:first-child span {
+      font-size: 6.5px !important; letter-spacing: .04em !important; margin-top: 3px !important;
+    }
   }
 </style>
 </head>
@@ -227,7 +285,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-1824"></script>
+<script src="vendor/three.min.js?v20261227-1828"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -326,6 +384,10 @@
   var labelsEl = document.getElementById('labels');
   var stageEl2 = document.getElementById('stage');
   var tags = {};
+  // the module's own accents, so a label and its building agree
+  var ACCENT = { head: '#b08a4e', research: '#6f8f88', learning: '#8f7f9c',
+    production: '#a3705e', analysis: '#b6a488', publishing: '#74889e',
+    testing: '#7f9179', community: '#a67f8c', sales: '#b09a5c', infra: '#7e8592' };
   window.__labelsInit = function (real) {
     if (!labelsEl || !state || !real) { window.__pendingLabels = real; return; }
     labelsEl.innerHTML = '';
@@ -334,7 +396,11 @@
       var el = document.createElement('div');
       el.className = 'blabel';
       el.setAttribute('data-id', c.id);
-      el.textContent = c.name || c.id;
+      var dot2 = document.createElement('i');
+      dot2.className = 'accent';
+      dot2.style.background = (ACCENT[c.id] || 'transparent');
+      el.appendChild(dot2);
+      el.appendChild(document.createTextNode(c.name || c.id));
       el.style.visibility = 'hidden';
       labelsEl.appendChild(el);
       tags[c.id] = el;
@@ -453,24 +519,8 @@
     // the near edge of the board and the front row were being cut by the frame
     // at 1440: the diorama has to sit inside the frame whole, board and all, so
     // the board's own four corners go into the fit on a wide stage
-    var bd = window.__board;
-    if (bd && W / H >= 1.3) {
-      var bc = [[bd.x0, bd.z0], [bd.x1, bd.z0], [bd.x0, bd.z1], [bd.x1, bd.z1]];
-      for (var pass2 = 0; pass2 < 7; pass2++) {
-        window.__setCam({ dist: dist });
-        var lx = 1e9, hx = -1e9, lo = 1e9, hi = -1e9;
-        for (var j = 0; j < bc.length; j++) {
-          var qq = window.__project(bc[j][0], 0, bc[j][1]);
-          if (qq.x < lx) lx = qq.x; if (qq.x > hx) hx = qq.x;
-          if (qq.y < lo) lo = qq.y; if (qq.y > hi) hi = qq.y;
-        }
-        var sw2 = Math.max(1, hx - lx), sh2 = Math.max(1, hi - lo);
-        var fx2 = (W - 2 * (W * 0.045)) / sw2, fy2 = (H - topGuard - H * 0.055) / sh2;
-        var ff = Math.min(fx2, fy2);
-        if (Math.abs(ff - 1) < 0.03) break;
-        dist = Math.max(14, Math.min(160, dist / ff));
-      }
-    }
+    // the board does not get a vote: the module owns the floor and the slab is
+    // allowed to run out of the frame.
     // the BUILT VOLUME fills the frame; the slab may run out of the bottom, it
     // reads as the diorama continuing. Target: the ten buildings at 80-85 per
     // cent of the frame height, the tallest mast clear of the header, the front
@@ -631,7 +681,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1824';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1828';
     }, true);
   }
   wire();
@@ -883,7 +933,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-1824').then((m) => {
+    import('./city-real.js?v20261227-1828').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -916,11 +966,11 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261227-1824').then(function (mod) {
+      import('./city-life.js?v20261227-1828').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
-            meetingsUrl: './meetings.json?v20261227-1824', buildsUrl: './builds.json?v20261227-1824'
+            meetingsUrl: './meetings.json?v20261227-1828', buildsUrl: './builds.json?v20261227-1828'
           });
           window.__life = life;
           // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,
@@ -1048,6 +1098,18 @@ function start() {
 }
 
 booted();
+</script>
+<script>
+/* the four counts ride on the header line, beside the wordmark */
+(function () {
+  function go() {
+    var h = document.getElementById('hud'), c = document.getElementById('counts');
+    if (!h || !c) { setTimeout(go, 60); return; }
+    var r = h.querySelector('.hud-right');
+    if (r) h.insertBefore(c, r); else h.appendChild(c);
+  }
+  go();
+})();
 </script>
 </body>
 </html>
