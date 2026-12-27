@@ -59,6 +59,15 @@
   }
   #hud { background: var(--chrome-scrim); }
   #counts { background: var(--chrome-shelf); }
+  /* on a phone the rail is only 56px and the hero number sat right against its
+     edge, which reads as a number cut in half. Give the header and the counts a
+     real gutter and draw the seam, so the rail is a rail and not a crop. */
+  @media (max-width: 859px) {
+    #hud { padding-left: 26px; }
+    #counts { padding-left: 26px; padding-right: 14px; }
+    #rail { border-right: 1px solid var(--chrome-hair); }
+    #counts .pill + .pill { padding-left: 12px; }
+  }
   #hudDbg { display: none !important; }
   #counts .pill b:empty::after { content: '–'; }
   #workBody .wk { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 7px 0; border-top: 1px solid rgba(25,21,16,.10); font-size: 13px; }
@@ -497,6 +506,11 @@ function start() {
   });
   el.addEventListener('wheel', (e) => {
     e.preventDefault();
+    const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (e.shiftKey || horiz) {
+      panBy(-(e.deltaX || (e.shiftKey ? e.deltaY : 0)), 0);
+      return;
+    }
     cam.dist *= (1 + Math.sign(e.deltaY) * 0.08);
     place();
   }, { passive: false });
@@ -642,6 +656,7 @@ function start() {
 
   // expose a little for measurement without a console
   window.__city = {
+    camState: () => ({ dist: cam.dist, az: cam.az, pol: cam.pol, tx: TARGET.x, tz: TARGET.z }),
     stats: () => stats, fps: () => fps, buildMs: () => buildMs,
     setNight: (on) => { if (real) real.night = on; },
     shadows: () => shadowsOn,
