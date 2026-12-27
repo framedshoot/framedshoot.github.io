@@ -53,6 +53,13 @@
   --sh-3:0 26px 60px -30px rgba(46,30,12,.42);
 
   --rail-w:56px; --band-h:56px; --content-max:900px;
+  /* the counts strip is not the band: it carries its own top and bottom padding
+     and sits below the band, so it is taller than --band-h. Measured on the live
+     page at 390 it is 59px and at 900 it is 78px, and the panels were reserving
+     --band-h + 56px, which put the Analysis heading 3px under the strip on a
+     phone and 22px under it on a tablet. The panels now reserve the strip's own
+     height, with a few pixels of air. */
+  --strip-h:62px;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --ease:cubic-bezier(.2,.7,.2,1); --dur-1:140ms; --dur-2:240ms; --dur-3:420ms;
 
@@ -159,7 +166,7 @@ html,body{background:var(--paper);color:var(--ink);font-family:var(--font-text);
 
 /* ------------------------------------------------------------- panels --- */
 #p-work,#p-money{
-  padding:calc(var(--band-h) + 56px + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
+  padding:calc(var(--band-h) + var(--strip-h) + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
   background:var(--paper);
 }
 .p-title{margin:0 0 var(--s1);font-family:var(--font-display);font-size:22px;
@@ -185,7 +192,7 @@ html,body{background:var(--paper);color:var(--ink);font-family:var(--font-text);
 /* wide windows: the same rules, at desk proportions (2d.html is the phone page,
    but a tablet can land here) */
 @media (min-width:560px){
-  :root{--rail-w:178px;--band-h:64px}
+  :root{--rail-w:178px;--band-h:64px;--strip-h:82px}
   .rail-btn{flex-direction:row;justify-content:flex-start;gap:10px;
     min-height:40px;padding:0 var(--s3);font-size:12px;letter-spacing:0;text-transform:none}
   #rail::before{width:32px;height:32px;margin:0 0 var(--s4) var(--s2)}
@@ -194,7 +201,7 @@ html,body{background:var(--paper);color:var(--ink);font-family:var(--font-text);
   .pill:first-child b{font-size:40px}
   .pill:not(:first-child){padding-left:var(--s6)}
   .pill:not(:first-child) b{font-size:20px}
-  #p-work,#p-money{padding:calc(var(--band-h) + 70px) var(--s6) var(--s6)}
+  #p-work,#p-money{padding:calc(var(--band-h) + var(--strip-h) + var(--safe-t)) var(--s6) var(--s6)}
 }
 
 /* ------------------------------------------------- the hands-short table ---
@@ -226,11 +233,11 @@ html,body{background:var(--paper);color:var(--ink);font-family:var(--font-text);
    the same files the desk loads, so the markup is identical and only the phone's
    own scale is set here. */
 #p-analytics,#p-vote,#p-settings{
-  padding:calc(var(--band-h) + 56px + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
+  padding:calc(var(--band-h) + var(--strip-h) + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
   background:var(--paper);overflow-y:auto;-webkit-overflow-scrolling:touch;
 }
 #p-chat{
-  padding:calc(var(--band-h) + 56px + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
+  padding:calc(var(--band-h) + var(--strip-h) + var(--safe-t)) var(--s4) calc(var(--s6) + var(--safe-b));
   background:var(--paper);
 }
 #p-analytics .p-note,#p-vote .p-note,#p-settings .p-note{margin-bottom:var(--s4)}
