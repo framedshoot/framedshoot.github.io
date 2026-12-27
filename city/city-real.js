@@ -339,6 +339,19 @@ function grassTex() {
   });
 }
 
+// the presentation board: warm white, two tones, no colour of its own. The
+// district's own paving is grey and olive; the board under it must not be.
+function boardTex() {
+  return canvasTex(256, function (g, sz) {
+    g.fillStyle = '#f4efe3'; g.fillRect(0, 0, sz, sz);
+    for (var i = 0; i < 1100; i++) {
+      var x = Math.random() * sz, y = Math.random() * sz, r = 2 + Math.random() * 11;
+      g.fillStyle = (i % 2) ? 'rgba(233,227,214,0.45)' : 'rgba(251,248,241,0.5)';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
 function pavingTex() {
   return canvasTex(256, function (g, s) {
     var n = 4, cell = s / n;
@@ -600,6 +613,10 @@ function makeMaterials(env) {
     envMap: env, envMapIntensity: 0.20
   });
   mat.road = new T.MeshLambertMaterial({ color: new T.Color(PAL.road) });
+  mat.board = new T.MeshStandardMaterial({
+    map: boardTex(), color: new T.Color('#ffffff'),
+    roughness: 0.97, metalness: 0.0, envMap: env, envMapIntensity: 0.08
+  });
   mat.concrete = new T.MeshStandardMaterial({
     vertexColors: true, color: new T.Color('#ffffff'),
     roughness: 0.92, metalness: 0.02,
@@ -680,7 +697,7 @@ function buildTower(spec, MAT) {
   // (2.167 units) is one structural bay, and the wall behind it is solid, so
   // the plate behind the cut is dark and costs nothing. +x/+z is the arris the
   // district camera looks at first.
-  var CUT_BAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.36 * Math.min(w, d));
+  var CUT_BAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.46 * Math.min(w, d));
   var cxCut = cx + w / 2 - CUT_BAY;      // back wall, parallel to the +x face
   var czCut = cz + d / 2 - CUT_BAY;      // back wall, parallel to the +z face
   var cutL = cx + w / 2 - CUT_BAY / 2;   // centre of the open bay, in x
@@ -1130,7 +1147,7 @@ function buildTown(MAT, towerSpec, PLAN) {
   var SW = SX1 - SX0, SD = SZ1 - SZ0;
   var SCX = (SX0 + SX1) / 2, SCZ = (SZ0 + SZ1) / 2;
   var TOPY = -0.09;
-  var board = new T.Mesh(uvPlane(SW, SD, SW / 3.4, SD / 3.4), MAT.paving);
+  var board = new T.Mesh(uvPlane(SW, SD, SW / 6.0, SD / 6.0), MAT.board);
   board.position.set(SCX, TOPY, SCZ);
   board.receiveShadow = true;
   world.add(board);
@@ -1314,7 +1331,11 @@ function buildTown(MAT, towerSpec, PLAN) {
     var floors = Math.max(2, Math.round(h / STOREY));
     // the two towers of the ten that get a cut corner, per the doc's mix
     var isCut = (b.id === 'analysis' || b.id === 'infra');
-    var CBAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.36 * Math.min(w, d));
+    var CBAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.46 * Math.min(w, d));
+    // the open corner is at +x/-z: that is the corner the live default camera
+    // (az -0.78) looks at. zs is the sign of the open face in z.
+    var zs = -1;
+    function zAt(k) { return bz + zs * (d / 2 - k); }
     var tiers = (b.tiers && b.tiers.length) ? b.tiers : [[0, 1]];
     var y = 0;
     // a darker plinth, so the building meets the pavement instead of floating
@@ -1323,8 +1344,9 @@ function buildTown(MAT, towerSpec, PLAN) {
       var th = h * tiers[t][1];
       var tw = w * (1 - 0.085 * t), td = d * (1 - 0.085 * t);
       if (isCut) {
-        bodies.box(tw, th, td - CBAY, bx, y, bz - CBAY / 2, bodyC);
-        bodies.box(tw - CBAY, th, CBAY, bx - CBAY / 2, y, bz + td / 2 - CBAY / 2, bodyC);
+        // the mass is an L: the +x/-z corner is left open full height
+        bodies.box(tw, th, td - CBAY, bx, y, bz + zs * CBAY / 2, bodyC);
+        bodies.box(tw - CBAY, th, CBAY, bx - CBAY / 2, y, bz + zs * (td / 2 - CBAY / 2), bodyC);
       } else {
         bodies.box(tw, th, td, bx, y, bz, bodyC);
       }
@@ -1335,17 +1357,10 @@ function buildTown(MAT, towerSpec, PLAN) {
       for (var f = 0; f < nf; f++) {
         var wy = y + f * (th / nf) + (th / nf) * 0.26;
         var wh = (th / nf) * 0.44;
-        if (isCut) {
-          bodies.slab(tw * 0.9 - CBAY, wh, 0.03, bx - CBAY / 2, wy + wh / 2, bz + td / 2 + 0.008, '#82929a');
-        } else {
-          bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz + td / 2 + 0.008, '#82929a');
-        }
-        bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz - td / 2 - 0.008, '#82929a');
-        if (isCut) {
-          bodies.slab(0.03, wh, td * 0.86 - CBAY, bx + tw / 2 + 0.008, wy + wh / 2, bz - CBAY / 2, '#82929a');
-        } else {
-          bodies.slab(0.03, wh, td * 0.86, bx + tw / 2 + 0.008, wy + wh / 2, bz, '#82929a');
-        }
+        bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz + td / 2 + 0.008, '#82929a');
+        bodies.slab(isCut ? tw * 0.9 - CBAY : tw * 0.9, wh, 0.03,
+          isCut ? bx - CBAY / 2 : bx, wy + wh / 2, bz - td / 2 - 0.008, '#82929a');
+        bodies.slab(0.03, wh, td * 0.86, bx + tw / 2 + 0.008, wy + wh / 2, bz, '#82929a');
         bodies.slab(0.03, wh, td * 0.86, bx - tw / 2 - 0.008, wy + wh / 2, bz, '#82929a');
         if (f === 0) {
           // pilasters: four fins a face, so a wall has edges and shadow instead
@@ -1375,34 +1390,35 @@ function buildTown(MAT, towerSpec, PLAN) {
       // floors you can read, one plate at a time, inside the cut bay only
       var nfc = Math.max(1, Math.round(h / STOREY));
       var cHalf = CBAY / 2;
+      var cbx2 = bx + w / 2 - cHalf;
       for (var fc = 1; fc <= nfc; fc++) {
         var fy = fc * STOREY;
-        // the plate and its edge
-        cutIn.slab(CBAY, SLAB, CBAY, bx + w / 2 - cHalf, fy - SLAB / 2, bz + d / 2 - cHalf, '#c6c0b3');
-        cutIn.slab(CBAY, 0.016, CBAY, bx + w / 2 - cHalf, fy + 0.008, bz + d / 2 - cHalf, '#8c7f6d');
+        // the plate and its finish
+        cutIn.slab(CBAY, SLAB, CBAY, cbx2, fy - SLAB / 2, zAt(cHalf), '#c6c0b3');
+        cutIn.slab(CBAY, 0.016, CBAY, cbx2, fy + 0.008, zAt(cHalf), '#8c7f6d');
         // back walls
-        cutIn.box(0.05, STOREY, CBAY, bx + w / 2 - CBAY, fy, bz + d / 2 - cHalf, PAL.iwall);
-        cutIn.box(CBAY, STOREY, 0.05, bx + w / 2 - cHalf, fy, bz + d / 2 - CBAY, PAL.iwall);
+        cutIn.box(0.05, STOREY, CBAY, bx + w / 2 - CBAY, fy, zAt(cHalf), PAL.iwall);
+        cutIn.box(CBAY, STOREY, 0.05, cbx2, fy, zAt(CBAY), PAL.iwall);
         // the unlit section rim: slab edge, soffit line, two arrises
-        rimT.slab(CBAY + 0.05, 0.034, 0.05, bx + w / 2 - cHalf, fy + SLAB * 0.30, bz + d / 2, PAL.cut);
-        rimT.slab(0.05, 0.034, CBAY + 0.05, bx + w / 2, fy + SLAB * 0.30, bz + d / 2 - cHalf, PAL.cut);
-        rimT.slab(CBAY + 0.05, 0.024, 0.024, bx + w / 2 - cHalf, fy + STOREY - 0.03, bz + d / 2, PAL.cut);
-        rimT.slab(0.024, 0.024, CBAY + 0.05, bx + w / 2, fy + STOREY - 0.03, bz + d / 2 - cHalf, PAL.cut);
-        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - CBAY, fy, bz + d / 2 - 0.025, PAL.cut);
-        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - 0.025, fy, bz + d / 2 - CBAY, PAL.cut);
+        rimT.slab(CBAY + 0.05, 0.034, 0.05, cbx2, fy + SLAB * 0.30, zAt(0), PAL.cut);
+        rimT.slab(0.05, 0.034, CBAY + 0.05, bx + w / 2, fy + SLAB * 0.30, zAt(cHalf), PAL.cut);
+        rimT.slab(CBAY + 0.05, 0.024, 0.024, cbx2, fy + STOREY - 0.03, zAt(0), PAL.cut);
+        rimT.slab(0.024, 0.024, CBAY + 0.05, bx + w / 2, fy + STOREY - 0.03, zAt(cHalf), PAL.cut);
+        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - CBAY, fy, zAt(0.025), PAL.cut);
+        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - 0.025, fy, zAt(CBAY), PAL.cut);
         // the warm band across the whole bay
-        lits.slab(CBAY * 0.96, 0.008, CBAY * 0.96, bx + w / 2 - cHalf, fy + 0.030, bz + d / 2 - cHalf, '#ffcf9c');
+        lits.slab(CBAY * 0.96, 0.008, CBAY * 0.96, cbx2, fy + 0.030, zAt(cHalf), '#ffcf9c');
         // three desks against the back wall, cheap: top, monitor, chair
         for (var dk2 = 0; dk2 < 3; dk2++) {
-          var dz3 = bz + d / 2 - CBAY + 0.32 + dk2 * ((CBAY - 0.64) / 2);
+          var dz3 = zAt(CBAY - 0.32 - dk2 * ((CBAY - 0.64) / 2));
           cutIn.box(0.22, 0.030, 0.42, bx + w / 2 - CBAY + 0.30, fy + 0.246, dz3, '#a08a6c');
           cutIn.box(0.020, 0.095, 0.155, bx + w / 2 - CBAY + 0.33, fy + 0.283, dz3, '#15181b');
           cutIn.box(0.135, 0.018, 0.135, bx + w / 2 - CBAY + 0.50, fy + 0.145, dz3, '#2b2f33');
         }
       }
       // the roof edge across the open corner is section too
-      rimT.slab(CBAY + 0.05, 0.13, 0.05, bx + w / 2 - cHalf, y + 0.02, bz + d / 2, PAL.cut);
-      rimT.slab(0.05, 0.13, CBAY + 0.05, bx + w / 2, y + 0.02, bz + d / 2 - cHalf, PAL.cut);
+      rimT.slab(CBAY + 0.05, 0.13, 0.05, cbx2, y + 0.02, zAt(0), PAL.cut);
+      rimT.slab(0.05, 0.13, CBAY + 0.05, bx + w / 2, y + 0.02, zAt(cHalf), PAL.cut);
     }
 
     var topW = w * (1 - 0.085 * (tiers.length - 1));
@@ -1650,9 +1666,12 @@ function buildTown(MAT, towerSpec, PLAN) {
     trees.add(prims().ico, x + r * 0.72, -0.05 + h * 0.52, z - r * 0.40, r * 1.7, r * 1.5, r * 1.7, '#374926');
     trees.add(prims().ico, x - r * 0.70, -0.05 + h * 0.56, z + r * 0.46, r * 1.7, r * 1.4, r * 1.7, '#435729');
   }
-  // one tree per plot corner that no building stands on, so the streets are
-  // lined without the canopies closing over the road
-  for (c = 0; c < PLAN.COLS; c++) {
+  // r8: no trees inside the district. The plot-corner planting and the street
+  // rows are off - he asked for a clean district on a presentation slab, and a
+  // street lined with trees is the thing he pointed at twice. The quay palms
+  // stay: they are on the water's edge, not in a block. The loop bodies are left
+  // in place and their counts set to zero so the record shows what was cut.
+  for (c = 0; c < 0; c++) {
     for (r = 0; r < PLAN.ROWS; r++) {
       if (c === 2 && r === 3) continue;                 // the square keeps its palms
       var px = X0 + c * PITCH, pz = Z0 + r * PITCH;
@@ -1664,14 +1683,14 @@ function buildTown(MAT, towerSpec, PLAN) {
   }
   // a row along every street, on the footway, so the streets read as streets
   SX_LAND.forEach(function (sx) {
-    for (var t1 = Z_A + 1.5; t1 < Z_B - 1.0; t1 += 2.6) {
+    for (var t1 = Z_A + 1.5; t1 < Z_A; t1 += 2.6) {
       if (rnd01() < 0.18) continue;
       tree(sx - KERB - WALK * 0.5, t1, 1.05 + rnd01() * 0.55);
       tree(sx + KERB + WALK * 0.5, t1 + 1.3, 1.05 + rnd01() * 0.55);
     }
   });
   SZ.forEach(function (sz) {
-    for (var t2 = X_A + 1.5; t2 < X_B - 1.0; t2 += 2.6) {
+    for (var t2 = X_A + 1.5; t2 < X_A; t2 += 2.6) {
       if (rnd01() < 0.22) continue;
       tree(t2, sz - KERB - WALK * 0.5, 1.05 + rnd01() * 0.55);
       tree(t2 + 1.3, sz + KERB + WALK * 0.5, 1.05 + rnd01() * 0.55);
@@ -1797,11 +1816,11 @@ function buildTown(MAT, towerSpec, PLAN) {
   }
   // a row down the street nearest the water, so the coast reads from the
   // default camera and not only from the quay
-  for (var pe = 0; pe < 12; pe++) {
+  for (var pe = 0; pe < 0; pe++) {
     palm(X_B - 1.1, Z_A + 4 + pe * 3.4, 1.9 + rnd01() * 0.5);
   }
   var SQX = X0 + 2 * PITCH + PLOT / 2, SQZ = Z0 + 3 * PITCH + PLOT / 2;
-  [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2], [0, 0]].forEach(function (pp) {
+  [].forEach(function (pp) {
     palm(SQX + pp[0], SQZ + pp[1], 2.2 + rnd01() * 0.5);
   });
   var palmMesh = new T.Mesh(palms.build(), MAT.trim);
@@ -1836,9 +1855,14 @@ function buildTown(MAT, towerSpec, PLAN) {
   peopleMesh.castShadow = true;
   world.add(peopleMesh);
 
-  var treeMesh = new T.Mesh(trees.build(), MAT.trim);
-  treeMesh.castShadow = true; treeMesh.receiveShadow = true;
-  world.add(treeMesh);
+  // with the district cleared of trees this part can be empty, and an empty
+  // part builds to null: a Mesh needs a geometry
+  var treesGeo = trees.build();
+  if (treesGeo) {
+    var treeMesh = new T.Mesh(treesGeo, MAT.trim);
+    treeMesh.castShadow = true; treeMesh.receiveShadow = true;
+    world.add(treeMesh);
+  }
 
   world.userData.buildings = BUILDINGS;
   return world;
@@ -1945,7 +1969,13 @@ export function initCityReal(opts) {
   if (rimGeo) { meshes.rim = new T.Mesh(rimGeo, MAT.cut); }
   var glowGeo = tw.glow.build();
   if (glowGeo) { meshes.glow = new T.Mesh(glowGeo, MAT.glow); meshes.glow.renderOrder = 2; }
-  Object.keys(meshes).forEach(function (k) { group.add(meshes[k]); });
+  // The cut is built at the +x/+z corner. The live default camera sits at
+  // az -0.78, i.e. +x/-z of the target, so a cut at +z faces away from it and
+  // reads as a closed box - which is exactly what he saw. The tower is built in
+  // +z form and mirrored in z here, which puts the open corner on the two faces
+  // the camera actually sees without touching the camera.
+  var twGroup = new T.Group();
+  Object.keys(meshes).forEach(function (k) { twGroup.add(meshes[k]); });
 
   var mullMeshes = [];
   ['px', 'nx', 'pz', 'nz'].forEach(function (k) {
@@ -1956,7 +1986,7 @@ export function initCityReal(opts) {
     m.castShadow = true; m.receiveShadow = true;
     m.userData.face = k;
     mullMeshes.push(m);
-    group.add(m);
+    twGroup.add(m);
   });
 
   // ---- the glass: four faces, and the +x/+z corner is built open, so those
@@ -1979,7 +2009,7 @@ export function initCityReal(opts) {
     m.renderOrder = 3;
     m.userData.face = k;
     glassMeshes.push(m);
-    group.add(m);
+    twGroup.add(m);
 
     var sh = new T.Mesh(g.clone(), MAT.glassSheen);
     sh.position.copy(m.position);
@@ -1992,8 +2022,12 @@ export function initCityReal(opts) {
     sh.renderOrder = 4;
     sh.userData.face = k;
     glassSheen.push(sh);
-    group.add(sh);
+    twGroup.add(sh);
   });
+
+  twGroup.scale.z = -1;
+  twGroup.position.z = 2 * tower.cz;
+  group.add(twGroup);
 
   group.add(world);
 

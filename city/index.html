@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-1900">
-<link rel="stylesheet" href="city.css?v20261227-1900">
-<link rel="stylesheet" href="panels.css?v20261227-1900">
-<link rel="stylesheet" href="design.css?v20261227-1900">
+<link rel="stylesheet" href="tokens.css?v20261227-1938">
+<link rel="stylesheet" href="city.css?v20261227-1938">
+<link rel="stylesheet" href="panels.css?v20261227-1938">
+<link rel="stylesheet" href="design.css?v20261227-1938">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -145,7 +145,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1900');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1938');
   } catch (e) {}
 })();
 </script>
@@ -285,7 +285,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-1900"></script>
+<script src="vendor/three.min.js?v20261227-1938"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -419,7 +419,7 @@
       var H = stageEl2 ? stageEl2.clientHeight : 0;
       if (!p || p.x < -30 || p.x > W + 30 || p.y < 0 || p.y > H + 20) { el.style.visibility = 'hidden'; continue; }
       el.style.visibility = 'visible';
-      var half = (el.offsetWidth || 80) / 2 + 6;
+      var half = (el.offsetWidth || 96) / 2 + 8;
       var x = Math.max(half, Math.min(W - half, p.x));
       el.style.left = x.toFixed(1) + 'px';
       el.style.top = (p.y - 3).toFixed(1) + 'px';
@@ -479,7 +479,7 @@
     var W = stageBox ? stageBox.clientWidth : window.innerWidth;
     var H = stageBox ? stageBox.clientHeight : window.innerHeight;
     // the chrome sits on top; keep the district out from under it
-    var topGuard = Math.max(70, H * 0.12), bottomGuard = H * 0.04, sideGuard = W * 0.03;
+    var topGuard = Math.max(70, H * 0.12), bottomGuard = H * 0.03, sideGuard = W * 0.045;
     // the visible mass is the buildings themselves: each roof and each base.
     // Fitting the ground rectangle instead backs the camera off for empty
     // ground nobody is looking at, which is exactly the complaint.
@@ -488,8 +488,8 @@
       var x = b.cx / K, z = b.cz / K, top = b.top / K;
       corners.push(new THREE.Vector3(x, 0, z).multiply(s));
       corners.push(new THREE.Vector3(x, top, z).multiply(s));
-      corners.push(new THREE.Vector3(x - 2.6, 0, z - 2.6).multiply(s));
-      corners.push(new THREE.Vector3(x + 2.6, 0, z + 2.6).multiply(s));
+      corners.push(new THREE.Vector3(x - 3.9, 0, z - 3.9).multiply(s));
+      corners.push(new THREE.Vector3(x + 3.9, 0, z + 3.9).multiply(s));
     });
     // aim at the middle of the district, at a little below the roofline
     var az = 0.98, pol = 1.20;
@@ -551,10 +551,8 @@
     var tx0 = cx * s.x;
     for (var pass4 = 0; pass4 < 10; pass4++) {
       measure();
-      var bandTop = Math.max(topGuard, H * 0.145);
-      var band = (H * 0.985) - bandTop;
-      var want = bandTop + band / 2;
-      var have = (boxT + boxB) / 2;
+      var want = H * 0.972;
+      var have = boxB;
       if (Math.abs(have - want) < 2) break;
       var wpp = 2 * dist * Math.tan((window.__fov || 38) * Math.PI / 360) / H;
       ty0 -= (have - want) * wpp;
@@ -696,7 +694,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1900';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1938';
     }, true);
   }
   wire();
@@ -948,7 +946,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-1900').then((m) => {
+    import('./city-real.js?v20261227-1938').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -981,11 +979,11 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261227-1900').then(function (mod) {
+      import('./city-life.js?v20261227-1938').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
-            meetingsUrl: './meetings.json?v20261227-1900', buildsUrl: './builds.json?v20261227-1900'
+            meetingsUrl: './meetings.json?v20261227-1938', buildsUrl: './builds.json?v20261227-1938'
           });
           window.__life = life;
           // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,
