@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T20:54:23+05:45",
- "generated_at_utc": "2026-12-27T15:09:23+00:00",
+ "generated_at": "2026-12-27T21:09:28+05:45",
+ "generated_at_utc": "2026-12-27T15:24:28+00:00",
  "totals": {
-  "workers": 18,
-  "working": 11,
+  "workers": 19,
+  "working": 12,
   "waiting": 0,
   "idle": 7,
   "blocked": 0
@@ -14,8 +14,8 @@
    "id": "head",
    "name": "Head Office",
    "purpose": "Direction, platform and the founder's room",
-   "workers": 2,
-   "working": 0,
+   "workers": 3,
+   "working": 1,
    "waiting": 0,
    "idle": 2,
    "blocked": 0
@@ -112,6 +112,14 @@
   }
  ],
  "workers": [
+  {
+   "id": "w314272",
+   "role": "Desk",
+   "company": "head",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2026-12-28T15:11:18Z"
+  },
   {
    "id": "w4781d8",
    "role": "Peer channel",
