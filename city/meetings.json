@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "note": "One meeting the city can seat. Attendees are worker ids from state.json or company ids; a company sends its first person. place is the building the room is in.",
+  "meetings": [
+    {
+      "id": "m-2026-12-27-1508",
+      "title": "The ten and the swap",
+      "at": "2026-12-27T15:08:00+05:45",
+      "minutes": 60,
+      "place": "head",
+      "attendees": [
+        "head",
+        "production",
+        "infra",
+        "analysis",
+        "publishing",
+        "learning"
+      ]
+    }
+  ]
+}

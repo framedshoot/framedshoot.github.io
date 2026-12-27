@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "note": "What a passing vote builds. kind: park | works | block. landed_at is when it started going up; the city puts it together over 90 s and it stays.",
+  "builds": [
+    {
+      "id": "b-park-1",
+      "kind": "park",
+      "name": "The vote's park",
+      "option": "A park on the empty plot",
+      "votes": 6,
+      "at": "2026-12-27T16:30:00+05:45",
+      "landed_at": "2026-12-27T16:58:40+05:45",
+      "x": 11.9,
+      "z": 16.9,
+      "w": 1.7,
+      "d": 1.4
+    },
+    {
+      "id": "b-works-1",
+      "kind": "works",
+      "name": "Water tower",
+      "option": "Water for the district",
+      "votes": 4,
+      "at": "2026-12-26T18:00:00+05:45",
+      "landed_at": "2026-12-26T18:00:00+05:45",
+      "x": 13.2,
+      "z": 17.7,
+      "w": 1.2,
+      "d": 1.2
+    }
+  ]
+}
