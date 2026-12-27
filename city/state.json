@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T12:38:51+05:45",
- "generated_at_utc": "2026-12-27T06:53:51+00:00",
+ "generated_at": "2026-12-27T12:50:23+05:45",
+ "generated_at_utc": "2026-12-27T07:05:23+00:00",
  "totals": {
-  "workers": 25,
+  "workers": 27,
   "working": 20,
   "waiting": 1,
-  "idle": 4,
+  "idle": 6,
   "blocked": 0
  },
  "companies": [
@@ -84,10 +84,10 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 5,
+   "workers": 6,
    "working": 4,
    "waiting": 1,
-   "idle": 0,
+   "idle": 1,
    "blocked": 0
   },
   {
@@ -104,10 +104,10 @@
    "id": "analysis",
    "name": "Analysis",
    "purpose": "Watches the city and decides what to improve",
-   "workers": 3,
+   "workers": 4,
    "working": 2,
    "waiting": 0,
-   "idle": 1,
+   "idle": 2,
    "blocked": 0
   }
  ],
@@ -265,6 +265,14 @@
    "expires": "2026-12-28T03:33:40Z"
   },
   {
+   "id": "wa7cee2",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "idle",
+   "wakes": 1,
+   "expires": "2026-12-27T07:59:52Z"
+  },
+  {
    "id": "we222d3",
    "role": "App build line",
    "company": "infra",
@@ -285,7 +293,7 @@
    "role": "First sale",
    "company": "sales",
    "state": "working",
-   "wakes": 1,
+   "wakes": 2,
    "expires": null
   },
   {
@@ -294,6 +302,14 @@
    "company": "analysis",
    "state": "idle",
    "wakes": 1,
+   "expires": null
+  },
+  {
+   "id": "w83de2b",
+   "role": "City analysis",
+   "company": "analysis",
+   "state": "idle",
+   "wakes": 2,
    "expires": null
   },
   {
