@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T13:07:20+05:45",
- "generated_at_utc": "2026-12-27T07:22:20+00:00",
+ "generated_at": "2026-12-27T13:30:00+05:45",
+ "generated_at_utc": "2026-12-27T07:45:00+00:00",
  "totals": {
   "workers": 25,
   "working": 18,
@@ -173,7 +173,7 @@
    "role": "Docs daily film",
    "company": "production",
    "state": "working",
-   "wakes": 1,
+   "wakes": 2,
    "expires": null
   },
   {
@@ -285,7 +285,7 @@
    "role": "First sale",
    "company": "sales",
    "state": "working",
-   "wakes": 2,
+   "wakes": 1,
    "expires": null
   },
   {
