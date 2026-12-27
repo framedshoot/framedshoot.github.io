@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-1746">
-<link rel="stylesheet" href="city.css?v20261227-1746">
-<link rel="stylesheet" href="panels.css?v20261227-1746">
-<link rel="stylesheet" href="design.css?v20261227-1746">
+<link rel="stylesheet" href="tokens.css?v20261227-1818">
+<link rel="stylesheet" href="city.css?v20261227-1818">
+<link rel="stylesheet" href="panels.css?v20261227-1818">
+<link rel="stylesheet" href="design.css?v20261227-1818">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -144,7 +144,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1746');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1818');
   } catch (e) {}
 })();
 </script>
@@ -163,17 +163,6 @@
     border-radius: 16px !important;
     box-shadow: 0 3px 8px -2px rgba(40,30,15,.22) !important;
     padding: 8px 12px 9px !important;
-  }
-  @media (max-width: 860px) {
-    #counts { gap: 6px !important; padding: 0 10px 8px !important; }
-    #counts .pill, #counts .pill:first-child, #counts .pill:last-child {
-      flex: 1 1 0 !important; min-width: 0 !important;
-      padding: 6px 8px 7px !important; border-radius: 13px !important;
-    }
-    #counts .pill b, #counts .pill:first-child b { font-size: 18px !important; }
-    #counts .pill span, #counts .pill:first-child span {
-      font-size: 8px !important; letter-spacing: .08em !important; margin-top: 4px !important;
-    }
   }
 </style>
 </head>
@@ -238,7 +227,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-1746"></script>
+<script src="vendor/three.min.js?v20261227-1818"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -461,6 +450,28 @@
       var f = Math.min(availX / spanX, availY / spanY);
       dist = Math.max(14, Math.min(120, dist / f));
     }
+    // the near edge of the board and the front row were being cut by the frame
+    // at 1440: the diorama has to sit inside the frame whole, board and all, so
+    // the board's own four corners go into the fit on a wide stage
+    var bd = window.__board;
+    if (bd && W / H >= 1.3) {
+      var bc = [[bd.x0, bd.z0], [bd.x1, bd.z0], [bd.x0, bd.z1], [bd.x1, bd.z1]];
+      for (var pass2 = 0; pass2 < 7; pass2++) {
+        window.__setCam({ dist: dist });
+        var lx = 1e9, hx = -1e9, lo = 1e9, hi = -1e9;
+        for (var j = 0; j < bc.length; j++) {
+          var qq = window.__project(bc[j][0], 0, bc[j][1]);
+          if (qq.x < lx) lx = qq.x; if (qq.x > hx) hx = qq.x;
+          if (qq.y < lo) lo = qq.y; if (qq.y > hi) hi = qq.y;
+        }
+        var sw2 = Math.max(1, hx - lx), sh2 = Math.max(1, hi - lo);
+        var fx2 = (W - 2 * (W * 0.045)) / sw2, fy2 = (H - topGuard - H * 0.055) / sh2;
+        var ff = Math.min(fx2, fy2);
+        if (Math.abs(ff - 1) < 0.03) break;
+        dist = Math.max(14, Math.min(160, dist / ff));
+      }
+    }
+    if (W / H >= 1.3) dist = dist * 1.15;
     window.__setCam({ dist: dist });
     var best = dist;
     window.__fitDist = +best.toFixed(2);
@@ -489,109 +500,8 @@
 })();
 
 
-// ---- GROUND_TREATMENT: a neutral backdrop and a soft contact shadow under the
-// district, the presentation the reference renders have. The sand and the trees
-// are geometry inside city-real.js - the desk's module - so this does not touch
-// them; it changes what the city sits in, not what it is made of.
-(function () {
-  'use strict';
-  var done = false;
-  function apply() {
-    if (done) return;
-    var real = window.CITY_REAL, THREE = window.THREE;
-    if (!real || !THREE || !real.group) { setTimeout(apply, 300); return; }
-    done = true;
-    var scene = real.group.parent;
-    if (!scene) { done = false; return; }
-    var NEUTRAL = 0xeeeae2;
-    // ---- the presentation floor: hide the module's own ground plane and put
-    // the board from his reference under the city - neutral warm white, a thin
-    // earth edge, a soft contact shadow, no horizon. Nothing in the module is
-    // edited; its ground mesh is switched off at runtime.
-    var biggest = null, biggestArea = 0;
-    real.group.traverse(function (o) {
-      if (!o.isMesh || !o.geometry) return;
-      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      var bb = o.geometry.boundingBox;
-      var sx = (bb.max.x - bb.min.x), sz = (bb.max.z - bb.min.z), sy = (bb.max.y - bb.min.y);
-      if (sy > 3) return;                       // flat things only
-      var area = sx * sz;
-      if (area > biggestArea) { biggestArea = area; biggest = o; }
-    });
-    var bsAll = real.buildings(), sAll = real.group.scale;
-    var bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
-    bsAll.forEach(function (b) {
-      var x = b.cx / 0.4, z = b.cz / 0.4;
-      bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x);
-      bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z);
-    });
-    var cxm = (bx0 + bx1) / 2 * sAll.x, czm = (bz0 + bz1) / 2 * sAll.x;
-    var spanX = (bx1 - bx0) * sAll.x, spanZ = (bz1 - bz0) * sAll.x;
-    if (biggest && biggestArea > 2000) biggest.visible = false;
-    var BOARD = 0xf4f0e8, EARTH = 0xcbbba2;
-    var board = new THREE.Mesh(new THREE.PlaneGeometry(spanX + 22, spanZ + 22),
-      new THREE.MeshBasicMaterial({ color: BOARD }));
-    board.rotation.x = -Math.PI / 2;
-    board.position.set(cxm, -0.01, czm);
-    scene.add(board);
-    var edge = new THREE.Mesh(new THREE.PlaneGeometry(spanX + 26, spanZ + 26),
-      new THREE.MeshBasicMaterial({ color: EARTH }));
-    edge.rotation.x = -Math.PI / 2;
-    edge.position.set(cxm, -0.05, czm);
-    scene.add(edge);
-    // no horizon and no scattered trees: the sky dome and the small props go.
-    // Both are runtime switches; the module itself is untouched.
-    var hidSky = 0, hidProps = 0;
-    real.group.traverse(function (o) {
-      if (!o.isMesh || !o.geometry) return;
-      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      var bb = o.geometry.boundingBox;
-      var sx2 = bb.max.x - bb.min.x, sy2 = bb.max.y - bb.min.y, sz2 = bb.max.z - bb.min.z;
-      if (sx2 > 300 && sy2 > 300) { o.visible = false; hidSky++; return; }
-      var foot = Math.max(sx2, sz2);
-      if (foot < 2.2 && sy2 > 0.3 && sy2 < 4) { o.visible = false; hidProps++; }
-    });
-    window.__floor = { hidGround: !!(biggest && biggestArea > 2000), area: Math.round(biggestArea), hidSky: hidSky, hidProps: hidProps };
-    // The sand and the scattered trees live inside the module's own merged
-    // geometry: a traverse looking for meshes by colour finds nothing to key on
-    // (0 meshes matched), so recolouring them from the page is not possible
-    // without touching the module. Backdrop only; the ground pass is the desk's.
-    // the backdrop: one flat neutral, so the frame reads as a presentation
-    // board rather than a sky with a horizon in it
-    if (scene.background && scene.background.setHex) scene.background.setHex(NEUTRAL);
-    if (scene.fog && scene.fog.color) scene.fog.color.setHex(NEUTRAL);
-    // a soft contact shadow: one textured quad under the town, dark at the
-    // middle and gone by the edge, so the city sits on the board
-    var c = document.createElement('canvas');
-    c.width = c.height = 256;
-    var g = c.getContext('2d');
-    var grad = g.createRadialGradient(128, 128, 10, 128, 128, 126);
-    grad.addColorStop(0, 'rgba(60,48,32,0.34)');
-    grad.addColorStop(0.55, 'rgba(60,48,32,0.18)');
-    grad.addColorStop(1, 'rgba(60,48,32,0)');
-    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-    var tex = new THREE.CanvasTexture(c);
-    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9 });
-    var quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-    quad.rotation.x = -Math.PI / 2;
-    // sized from the district itself, so it scales with the city
-    var bs = real.buildings();
-    var s = real.group.scale;
-    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    bs.forEach(function (b) {
-      var x = b.cx / 0.4, z = b.cz / 0.4;
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
-    });
-    var w = (maxX - minX + 14) * s.x, d = (maxZ - minZ + 14) * s.x;
-    quad.scale.set(w, d, 1);
-    quad.position.set(((minX + maxX) / 2) * s.x, 0.06, ((minZ + maxZ) / 2) * s.x);
-    quad.renderOrder = -1;
-    scene.add(quad);
-    window.__ground = true;
-  }
-  apply();
-})();
+// the floor is the module's now: no page board, edge or shadow.
+
 
 // ---- A/B/C appended: de-collision, and a click that walks into the room ----
 (function () {
@@ -689,84 +599,14 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1746';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1818';
     }, true);
   }
   wire();
 })();
 
-// ---- PEOPLE. The module draws a town and not one person, so the four counts
-// were true about the operation and decorative on the page. One figure per
-// worker the state says is working, standing near the building of the company
-// they belong to: two instanced meshes, so 21 or 27 people cost two draw calls.
-(function () {
-  'use strict';
-  var K = 0.4;                 // the module's world units per module unit
-  // 1.5x life size on his instruction (2026-12-27): at a true 1.7 m a person is
-  // two or three pixels on a 390 frame and reads as dirt. The module draws no
-  // exterior doors, so there is no doorway to cap against yet - when the desk
-  // adds door geometry this goes back on the table.
-  var S = 1.5;
-  var groups = null, spots = [];
-  function build(real) {
-    var st = window.__state;
-    if (!st) { setTimeout(function () { build(real); }, 400); return; }
-    if (!window.THREE || !real || !real.group) return;
-    var THREE = window.THREE;
-    var bmap = {};
-    try { real.buildings().forEach(function (b) { bmap[b.id] = b; }); } catch (e) { return; }
-    spots = [];
-    (st.companies || []).forEach(function (c) {
-      var n = +c.working || 0;
-      if (!n) return;
-      var b = bmap[c.id];
-      if (!b) return;
-      var cx = b.cx / K, cz = b.cz / K;
-      for (var i = 0; i < n; i++) {
-        var a = (i / Math.max(1, n)) * Math.PI * 2 + (c.id.length * 0.3);
-        var r = 3.3 + (i % 3) * 0.55;
-        spots.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, ph: i * 0.9 + c.id.length });
-      }
-    });
-    if (!spots.length) return;
-    var bodyG = new THREE.CylinderGeometry(0.055 * S, 0.075 * S, 0.40 * S, 5);
-    var headG = new THREE.SphereGeometry(0.062 * S, 5, 4);
-    var mat = new THREE.MeshLambertMaterial({ color: 0x2f3440 });
-    var mat2 = new THREE.MeshLambertMaterial({ color: 0xc9a884 });
-    var bodies = new THREE.InstancedMesh(bodyG, mat, spots.length);
-    var heads = new THREE.InstancedMesh(headG, mat2, spots.length);
-    bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    bodies.frustumCulled = false; heads.frustumCulled = false;
-    real.group.add(bodies); real.group.add(heads);
-    groups = { bodies: bodies, heads: heads };
-    window.__people = spots.length;
-  }
-  var m = new (window.THREE ? window.THREE.Matrix4 : Object)();
-  function tick(t) {
-    requestAnimationFrame(tick);
-    if (!groups || !window.THREE) return;
-    var THREE = window.THREE, mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
-    var now = (t || performance.now()) / 1000;
-    for (var i = 0; i < spots.length; i++) {
-      var sp = spots[i];
-      var bob = Math.sin(now * 2.2 + sp.ph) * 0.012 * S;
-      v.set(sp.x, 0.20 * S + bob, sp.z);
-      mtx.compose(v, q, sc);
-      groups.bodies.setMatrixAt(i, mtx);
-      v.set(sp.x, 0.46 * S + bob, sp.z);
-      mtx.compose(v, q, sc);
-      groups.heads.setMatrixAt(i, mtx);
-    }
-    groups.bodies.instanceMatrix.needsUpdate = true;
-    groups.heads.instanceMatrix.needsUpdate = true;
-  }
-  function wait() {
-    if (window.CITY_REAL) { build(window.CITY_REAL); requestAnimationFrame(tick); return; }
-    setTimeout(wait, 300);
-  }
-  wait();
-})();
+// people: drawn by city-life.js, not by this page.
+
 </script>
 <script type="module">
 // City preview: a bare host for city-real.js. It owns nothing but the camera,
@@ -1011,7 +851,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-1746').then((m) => {
+    import('./city-real.js?v20261227-1818').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1040,6 +880,38 @@ function start() {
         cam.az = 0.98; cam.pol = 1.20;
         place();
       }
+      // ---- CITY LIFE. city-life.js reads state.json, meetings.json and
+      // builds.json and draws the crew, the room and the build. Its layer is
+      // the only people layer on this page now.
+      window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
+      import('./city-life.js?v20261227-1818').then(function (mod) {
+        try {
+          var life = mod.initCityLife({
+            THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
+            meetingsUrl: './meetings.json?v20261227-1818', buildsUrl: './builds.json?v20261227-1818'
+          });
+          window.__life = life;
+          // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,
+          // stopped at 15:12 and held. The same every load, no dependence on
+          // the real clock - the header clock stays the real one. He opens the
+          // page and watches the six walk up into the roof room.
+          var CLOCK_T0 = performance.now() / 1000;
+          var CLOCK_FROM = 15 * 3600 + 6 * 60, CLOCK_TO = 15 * 3600 + 12 * 60;
+          function secOfClock() {
+            var el = performance.now() / 1000 - CLOCK_T0;
+            var s = CLOCK_FROM + el * 60;
+            return s > CLOCK_TO ? CLOCK_TO : s;
+          }
+          window.__sceneClock = secOfClock;
+          var lifeBase = real.render;
+          real.render = function () {
+            life.setTime(secOfClock());
+            life.frame(0.016);
+            return lifeBase.apply(real, arguments);
+          };
+        } catch (e) { window.__lifeError = String((e && e.message) || e); }
+      }).catch(function (e) { window.__lifeError = 'import: ' + String((e && e.message) || e); });
+
       paintSky(startHour);
       real.setShadows(shadowsOn);
       if (real.lights && real.lights.children[0] && real.lights.children[0].target) {

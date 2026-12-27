@@ -30,20 +30,36 @@ var SLAB = 0.35 * M;              // 0.117
 var HEAD = 2.6 * M;               // 0.867
 var PERSON = 1.75 * M;            // 0.58
 
+// r8: one accent per company, desaturated, for the fascia band and the lobby
+// wall. The mass of every building is glass and stone; ten saturated towers is
+// what made the city read as a toy. The page matches these hexes for the labels.
+var ACCENTS = {
+  head: '#b08a4e', research: '#6f8f88', learning: '#8f7f9c', production: '#a3705e',
+  analysis: '#b6a488', publishing: '#74889e', testing: '#7f9179',
+  community: '#a67f8c', sales: '#b09a5c', infra: '#7e8592'
+};
+
 var PAL = {
   sky: '#f3d9b4', skyTop: '#a8c2d8', sun: '#ffd9a0',
   glass: '#8fa9b4', glassDark: '#5d7681', mullion: '#4c5358', spandrel: '#b9b2a4',
   concrete: '#cfc7b8', concreteDark: '#a49b8b', stone: '#9a8d7a',
   floor: '#cda877', floorDark: '#a8845a', core: '#6b6456',
   desk: '#cfc9bd', deskTop: '#e2dccf', chair: '#33383d',
-  steel: '#8e949a', rail: '#b6bcc0', road: '#4a4a4c', marking: '#e8e3d4',
+  steel: '#8e949a', rail: '#b6bcc0', cornice: '#c8bda7', road: '#4a4a4c', marking: '#e8e3d4',
+  // the cutaway palette, sampled from the design desk's references: the section
+  // cut is the brightest thing on a building, the interior is warm, the glass is
+  // cool, and nothing is pure black or pure white
+  cut: '#e6e3da', ceil: '#ffc98f', iwall: '#c6bdad', frame: '#63665c',
+  woodDk: '#594b3b', woodFloor: '#8c7f6d', soil: '#6a5744', waterC: '#8fb6ba',
   water: '#2c4a52', grass: '#7d9459', earth: '#8a7454',
   shirt: '#efe7d6', skin: '#d3a882'
 };
 
 var T, scene, camera, renderer;
 var NIGHT = null;   // night props, driven from the same hour as the rig
-var NIGHT_ENABLED = true;   // opts.night === false drops the props (phone profile)
+// day only: he removed night on 27 Dec. The props are off unless a page asks for
+// them explicitly, so the night pass costs nothing on a phone by default.
+var NIGHT_ENABLED = false;
 
 // ---------------------------------------------------------------- geometry kit
 var _v, _s, _e, _q, _m4, _c;
@@ -312,12 +328,12 @@ function canvasTex(size, paint, srgb) {
 
 function grassTex() {
   return canvasTex(128, function (g, s) {
-    g.fillStyle = '#8d8868'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#6f6b63'; g.fillRect(0, 0, s, s);
     for (var i = 0; i < 2200; i++) {
       var x = Math.random() * s, y = Math.random() * s, r = 0.8 + Math.random() * 2.6, t = Math.random();
-      g.fillStyle = t < 0.42 ? 'rgba(126,120,90,0.55)'
-        : t < 0.78 ? 'rgba(158,150,112,0.40)'
-        : 'rgba(176,168,130,0.28)';
+      g.fillStyle = t < 0.42 ? 'rgba(104,100,93,0.55)'
+        : t < 0.78 ? 'rgba(126,121,112,0.40)'
+        : 'rgba(146,140,128,0.26)';
       g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
     }
   });
@@ -498,11 +514,13 @@ function makeMaterials(env) {
   });
   // the inside of a floor plate has no sky to see and no sun reaches it: it
   // gets its own material with a warm floor of light, or the cutaway is black
+  // A cut-open floor is lit by its own ceiling, not by the sun, so the material
+  // carries the light: a warm emissive floor of its own. Without it every floor
+  // in the section renders as a dark shelf, which is exactly how a cutaway dies.
   mat.inside = new T.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.92, metalness: 0.0,
-    map: detailTex('stone'),
-    emissive: new T.Color('#dfe6ea'), emissiveIntensity: 0.07,
-    envMap: env, envMapIntensity: 0.20
+    vertexColors: true, roughness: 0.90, metalness: 0.0,
+    emissive: new T.Color('#ffd9a8'), emissiveIntensity: 0.88,
+    envMap: env, envMapIntensity: 0.12
   });
   // the pool of warm light each floor plate sits in
   mat.glow = new T.MeshBasicMaterial({
@@ -587,7 +605,18 @@ function makeMaterials(env) {
     roughness: 0.92, metalness: 0.02,
     map: detailTex('stone'), envMap: env, envMapIntensity: 0.18
   });
-  mat.lit = new T.MeshBasicMaterial({ color: new T.Color('#f2e2c4') });
+  // the ceiling line: emissive geometry, never a light object. The doc's
+  // #ffe3bd at full basic brightness is what makes the interior glow warm
+  // against the cool glass, and it is the whole reason the references look
+  // expensive at a glance.
+  // unlit AND per-vertex: a Basic material without vertexColors throws away the
+  // colour each part was given, which is why the warm band kept coming out
+  // cream whatever hex it was handed
+  mat.lit = new T.MeshBasicMaterial({ color: new T.Color('#ffffff'), vertexColors: true });
+  // the section cut is unlit on purpose. The cut faces are the shadow side of
+  // the building, and a lit rim there is a rim you cannot see: the doc calls the
+  // cut edge the brightest thing on the building, so it is drawn flat pale.
+  mat.cut = new T.MeshBasicMaterial({ color: new T.Color('#efece3') });
   return mat;
 }
 
@@ -600,7 +629,7 @@ function buildTower(spec, MAT) {
   var cx = spec.x + w / 2, cz = spec.z + d / 2;
 
   var skin = new Part(), inside = new Part(), detail = new Part(), lightPart = new Part();
-  var wall = new Part(), glow = new Part();
+  var wall = new Part(), glow = new Part(), rim = new Part();
   skin.vary = 0.05; detail.vary = 0.05; inside.vary = 0.05;
   // the curtain wall is per face, so the faces the cut removes take their
   // mullions with them - otherwise the section is seen through a black cage
@@ -609,17 +638,20 @@ function buildTower(spec, MAT) {
   // Four floor finishes, so no two neighbouring plates read the same. Warm
   // timber, pale carpet, grey stone, darker timber.
   var FIN = [
-    { a: '#b3ada0', b: '#918b7e', c: '#c2bcae' },   // pale carpet
-    { a: '#a9a396', b: '#87816f', c: '#b8b2a4' },   // pale grey stone
-    { a: '#bab4a7', b: '#96907f', c: '#c8c2b4' },   // pale warm concrete
-    { a: '#9a7a52', b: '#72583a', c: '#ab8b60' }    // one warm timber floor
+    { a: '#8c7f6d', b: '#6f6455', c: '#9a8d7a' },   // herringbone office floor
+    { a: '#c6bdad', b: '#a79a87', c: '#d2c9b8' },   // pale stone
+    { a: '#7f7362', b: '#655b4c', c: '#8f8371' },   // darker timber
+    { a: '#b3a898', b: '#948a7b', c: '#c2b7a6' }    // warm concrete screed
   ];
 
   // ---- podium: two storeys of glass on a stone base, wider than the shaft
-  var podH = 2 * STOREY;
+  var podH = 2.35 * STOREY;   // a taller first storey, so the base reads as a base
   var pw = w * 1.34, pd = d * 1.34;
   detail.slab(pw * 1.04, 0.12, pd * 1.04, cx, 0.06, cz, PAL.stone);        // base plinth
-  wall.box(pw, podH, pd, cx, 0.12, cz, PAL.stone);
+  // the podium is opened at the same corner, so the cut runs to the ground and
+  // the lobby is seen through it. Two boxes make the L.
+  wall.box(pw - CUT_BAY, podH, pd, cx - CUT_BAY / 2, 0.12, cz, PAL.stone);
+  wall.box(CUT_BAY, podH, pd - CUT_BAY, cx + pw / 2 - CUT_BAY / 2, 0.12, cz - CUT_BAY / 2, PAL.stone);
   detail.slab(pw * 1.02, SLAB, pd * 1.02, cx, podH + 0.06, cz, PAL.concreteDark);
   // podium glazing, deep-set, with a stone pier at each corner
   ['pz', 'nz', 'px', 'nx'].forEach(function (k) {
@@ -642,6 +674,31 @@ function buildTower(spec, MAT) {
       podH * 0.06, az + (k === 'pz' ? -0.05 : k === 'nz' ? 0.05 : -span * 0.5 + 0.05), PAL.stone);
   });
 
+  // ---- THE CUT. One bay at the +x/+z corner, fixed for the life of the model.
+  // Two faces open at a corner stay legible through about 180 degrees of orbit;
+  // a single open face closes at 90 and reads as a missing wall. 6.5 m deep
+  // (2.167 units) is one structural bay, and the wall behind it is solid, so
+  // the plate behind the cut is dark and costs nothing. +x/+z is the arris the
+  // district camera looks at first.
+  var CUT_BAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.36 * Math.min(w, d));
+  var cxCut = cx + w / 2 - CUT_BAY;      // back wall, parallel to the +x face
+  var czCut = cz + d / 2 - CUT_BAY;      // back wall, parallel to the +z face
+  var cutL = cx + w / 2 - CUT_BAY / 2;   // centre of the open bay, in x
+  var cutM = cz + d / 2 - CUT_BAY / 2;   // centre of the open bay, in z
+
+  // ---- the lobby: stone floor, a reception desk, a bench, and a straight
+  // flight crossing the two-storey void behind the open corner
+  inside.slab(pw * 0.97, 0.022, pd * 0.97, cx, 0.13, cz, '#cfc7b8');
+  inside.box(0.62, 0.34, 0.20, cx - pw * 0.14, 0.15, cz + pd * 0.18, PAL.woodFloor);
+  inside.box(0.58, 0.05, 0.25, cx - pw * 0.14, 0.49, cz + pd * 0.18, PAL.deskTop);
+  inside.box(0.50, 0.10, 0.17, cx + pw * 0.16, 0.15, cz - pd * 0.20, PAL.woodDk);
+  inside.box(0.05, 0.15, 0.15, cx + pw * 0.16 - 0.21, 0.15, cz - pd * 0.20, '#4a463c');
+  inside.box(0.05, 0.15, 0.15, cx + pw * 0.16 + 0.21, 0.15, cz - pd * 0.20, '#4a463c');
+  for (var lb = 0; lb < 10; lb++) {
+    inside.box(0.30, 0.032, 0.13, cx + pw / 2 - 0.36, 0.13 + (lb + 0.5) * (podH - 0.13) / 10,
+      cz + pd / 2 - 0.30 - (lb + 0.5) * 0.125, PAL.cut);
+  }
+
   // ---- the shaft
   var shaftW = w, shaftD = d;
   for (var f = 0; f < floors; f++) {
@@ -654,7 +711,7 @@ function buildTower(spec, MAT) {
     inside.slab(shaftW * 0.985, 0.018, shaftD * 0.985, cx, y + 0.009, cz, fin.a);
     // the ceiling of the room: a warm plane under the slab above, so a floor
     // reads as a room with a lit lid rather than a shelf with an edge
-    inside.slab(shaftW * 0.985, 0.012, shaftD * 0.985, cx, top - 0.014, cz, '#ded9cd');
+    inside.slab(shaftW * 0.985, 0.012, shaftD * 0.985, cx, top - 0.014, cz, '#efe2c9');
     // the ceiling shadows the floor at the window, so the plate has a dark
     // border and its bright edge stops reading as a shelf
     var bw2 = shaftW * 0.14, bd2 = shaftD * 0.14;
@@ -664,10 +721,10 @@ function buildTower(spec, MAT) {
     inside.slab(bw2, 0.010, shaftD, cx - shaftW / 2 + bw2 / 2, y + 0.020, cz, '#9a9486');
     // the section cut: a thin bright line along the slab edge, which is most
     // of what makes a cutaway read as a section rather than a shelf
-    detail.slab(shaftW * 1.012, 0.026, 0.026, cx, y + SLAB * 0.30, cz + shaftD / 2, '#efe9db');
-    detail.slab(shaftW * 1.012, 0.026, 0.026, cx, y + SLAB * 0.30, cz - shaftD / 2, '#efe9db');
-    detail.slab(0.026, 0.026, shaftD * 1.012, cx + shaftW / 2, y + SLAB * 0.30, cz, '#efe9db');
-    detail.slab(0.026, 0.026, shaftD * 1.012, cx - shaftW / 2, y + SLAB * 0.30, cz, '#efe9db');
+    detail.slab(shaftW * 1.012, 0.026, 0.026, cx, y + SLAB * 0.30, cz + shaftD / 2, PAL.cut);
+    detail.slab(shaftW * 1.012, 0.026, 0.026, cx, y + SLAB * 0.30, cz - shaftD / 2, PAL.cut);
+    detail.slab(0.026, 0.026, shaftD * 1.012, cx + shaftW / 2, y + SLAB * 0.30, cz, PAL.cut);
+    detail.slab(0.026, 0.026, shaftD * 1.012, cx - shaftW / 2, y + SLAB * 0.30, cz, PAL.cut);
     // spandrel band at the plate edge: dark, so the floors do not read as
     // bright stacked shelves from outside
     var spC = '#a7a9a4';
@@ -686,89 +743,125 @@ function buildTower(spec, MAT) {
     }
     lightPart.slab(shaftW * 0.10, 0.012, 0.038, cx + shaftW * 0.30, top - 0.040, cz, '#d8c49e');
 
-    // ---- the core: dark, at the back of the plate, lift doors and a stair
-    var cw = shaftW * 0.26, cd = shaftD * 0.30;
-    var coreX = cx - shaftW * 0.32, coreZ = cz - shaftD * 0.31;
-    inside.box(cw, STOREY, cd, coreX, y, coreZ, '#4a463c');
-    inside.slab(cw * 0.30, 0.012, 0.02, coreX + cw * 0.22, y + 0.02, coreZ + cd / 2 + 0.005, '#9aa0a4');
-    inside.box(cw * 0.32, STOREY * 0.92, 0.03, coreX - cw * 0.30, y, coreZ + cd / 2 + 0.006, '#6e6a5e');
-    // the stair, climbing one storey and landing on the slab above
-    var steps = 7;
-    for (var st = 0; st < steps; st++) {
-      var t2 = (st + 0.5) / steps;
-      inside.box(cw * 0.40, 0.02, cd * 0.10,
-        coreX + (f % 2 ? -1 : 1) * cw * (0.16 - 0.32 * t2), y + t2 * STOREY,
-        coreZ + cd * 0.10, '#8f959a');
-    }
+    // ---- the cut box. Everything furnished is inside it: a solid back wall,
+    // the bright section rim, the warm ceiling band, the stair in the open
+    // corner and one floor of office. The plate behind the back wall is dark
+    // and never seen, so it carries no furniture at all.
+    inside.box(0.05, STOREY, CUT_BAY, cxCut, y, cz + d / 2 - CUT_BAY / 2, PAL.iwall);
+    inside.box(CUT_BAY, STOREY, 0.05, cutL, y, czCut, PAL.iwall);
+    // THE RIM: every cut slab edge, wall arris and soffit line in the section
+    // colour. This is the single most important detail on the building. Without
+    // it a cut reads as a missing wall, i.e. a bug.
+    var RW = 0.050;      // 0.15 m, the doc's rim, at 1 unit = 3 m
+    rim.slab(CUT_BAY + RW, 0.034, RW, cutL, y + SLAB * 0.30, cz + d / 2, PAL.cut);
+    rim.slab(RW, 0.034, CUT_BAY + RW, cx + w / 2, y + SLAB * 0.30, cutM, PAL.cut);
+    rim.slab(CUT_BAY + RW, 0.026, 0.026, cutL, top - 0.032, cz + d / 2, PAL.cut);
+    rim.slab(0.026, 0.026, CUT_BAY + RW, cx + w / 2, top - 0.032, cutM, PAL.cut);
+    rim.box(RW, STOREY, RW, cxCut, y, cz + d / 2 - RW / 2, PAL.cut);
+    rim.box(RW, STOREY, RW, cx + w / 2 - RW / 2, y, czCut, PAL.cut);
+    // the warm band, twice: a lit ceiling strip for a level view, and a warm
+    // pool on the floor for the district camera, which looks down into the cut
+    // and would otherwise see only the ceiling's shadow side
+    lightPart.slab(CUT_BAY * 0.92, 0.034, CUT_BAY * 0.66, cutL - CUT_BAY * 0.03,
+      top - 0.090, cutM - CUT_BAY * 0.12, PAL.ceil);
+    // the floor pool sits ON TOP of the floor finish (the finish tops out at
+    // 0.027): at 0.026 it was buried inside it and the warm band did not read
+    // at all on the phone
+    lightPart.slab(CUT_BAY * 0.98, 0.008, CUT_BAY * 0.98, cutL, y + 0.034, cutM, '#ffcf9c');
 
-    // ---- desks: dark walnut against a pale plate, a black screen, a grey
-    // chair, and someone at about half of them
-    // fewer desks, scattered: a floor of furniture bunched in the middle
-    // reads as one dark clump, and at 360 that is all it is
-    var cols = (f % 3 === 2) ? 1 : 2, rows = 2;
-    var usableW = shaftW * 0.60, usableD = shaftD * 0.50;
-    var jx = (((f * 37) % 11) / 11 - 0.5) * shaftW * 0.20;
-    var jz = (((f * 53) % 7) / 7 - 0.5) * shaftD * 0.18;
-    for (var r2 = 0; r2 < rows; r2++) {
-      for (var c2 = 0; c2 < cols; c2++) {
-        var dx = cx + shaftW * 0.14 + (c2 - (cols - 1) / 2) * (usableW / Math.max(cols, 2)) + jx;
-        var dz = cz + (r2 ? 0.26 : -0.26) * usableD + jz;
-        var dw = 1.4 * M, dd = 0.7 * M;
-        inside.box(dw, 0.028, dd, dx, y + 0.73 * M, dz, '#8f897d');            // top
-        inside.box(dw * 0.94, 0.70 * M, 0.035, dx, y, dz - dd / 2, '#7c766a'); // modesty panel
-        inside.box(0.05, 0.73 * M, dd * 0.9, dx - dw / 2, y, dz, '#b3ada1');
-        inside.box(0.05, 0.73 * M, dd * 0.9, dx + dw / 2, y, dz, '#b3ada1');
-        inside.box(0.50 * M, 0.30 * M, 0.015, dx, y + 0.78 * M, dz - dd * 0.34, '#15181b');
-        // chair: seat, back, post
-        inside.box(0.46 * M, 0.05, 0.44 * M, dx, y + 0.44 * M, dz + 0.62 * M, '#2b2f33');
-        inside.box(0.44 * M, 0.50 * M, 0.045, dx, y + 0.46 * M, dz + 0.86 * M, '#23272b');
-        inside.box(0.04, 0.44 * M, 0.04, dx, y, dz + 0.62 * M, '#7c8288');
-        if ((f + r2 + c2) % 2 === 0) {
-          var px = dx, pz = dz + 0.62 * M;
-          var shirt = (f + c2) % 3 === 0 ? '#e6dfd0' : (f + c2) % 3 === 1 ? '#5d7d9a' : '#8a6f5c';
-          inside.box(0.40 * M, 0.50 * M, 0.25 * M, px, y + 0.50 * M, pz, shirt);
-          inside.box(0.17 * M, 0.24 * M, 0.17 * M, px, y + 1.00 * M, pz, PAL.skin);
-          inside.box(0.38 * M, 0.14 * M, 0.20 * M, px, y + 0.31 * M, pz - 0.02, '#4a4f54');
-        }
-      }
+    // ---- a desk run along the back wall: four desks, each a top, two legs, a
+    // dark monitor, a dark chair. The run reads as a line from outside.
+    var dkr = 4;
+    for (var dk = 0; dk < dkr; dk++) {
+      var dz2 = cz + d / 2 - CUT_BAY + 0.30 + dk * ((CUT_BAY - 0.58) / (dkr - 1));
+      var dx2 = cxCut + 0.30;
+      inside.box(0.22, 0.030, 0.42, dx2, y + 0.246, dz2, '#a08a6c');
+      inside.box(0.19, 0.230, 0.022, dx2 - 0.01, y, dz2 - 0.20, PAL.woodDk);
+      inside.box(0.024, 0.246, 0.38, dx2 - 0.09, y, dz2, PAL.concrete);
+      inside.box(0.024, 0.246, 0.38, dx2 + 0.09, y, dz2, PAL.concrete);
+      inside.box(0.020, 0.095, 0.155, dx2 + 0.03, y + 0.283, dz2, '#15181b');
+      inside.box(0.135, 0.018, 0.135, dx2 + 0.215, y + 0.145, dz2, '#2b2f33');
+      inside.box(0.018, 0.155, 0.135, dx2 + 0.275, y + 0.155, dz2, '#23272b');
+      inside.box(0.024, 0.145, 0.024, dx2 + 0.215, y, dz2, '#7c8288');
     }
-    // a meeting table now and then, with chairs round it
-    if (f % 3 === 1) {
-      var mx = cx + shaftW * 0.04, mz = cz + shaftD * 0.24;
-      inside.box(1.9 * M, 0.032, 0.9 * M, mx, y + 0.72 * M, mz, '#8f897d');
-      inside.box(0.05, 0.72 * M, 0.05, mx - 0.85 * M, y, mz, '#b3ada1');
-      inside.box(0.05, 0.72 * M, 0.05, mx + 0.85 * M, y, mz, '#33261a');
+    // a person at one of them, two floors in three
+    if (f % 3 !== 1) {
+      var pxs = cxCut + 0.46, pzs = cz + d / 2 - CUT_BAY + 0.30 + (f % 3) * 0.55;
+      var shirt = (f % 3) === 0 ? '#e6dfd0' : (f % 3) === 2 ? '#5d7d9a' : '#8a6f5c';
+      inside.box(0.115, 0.170, 0.085, pxs, y + 0.165, pzs, shirt);
+      inside.box(0.058, 0.070, 0.058, pxs, y + 0.285, pzs, PAL.skin);
+      inside.box(0.110, 0.045, 0.070, pxs, y + 0.100, pzs - 0.01, '#4a4f54');
+    }
+    // one enclosed meeting room on alternate floors: a framed glass partition,
+    // a table and six chairs. It is the thing that says "office" instantly.
+    if (f % 2 === 0) {
+      var mxx = cxCut + CUT_BAY * 0.60, mzz = czCut + 0.30;
+      inside.box(CUT_BAY * 0.50, 0.030, 0.115, mxx, y + 0.240, mzz, '#a08a6c');
+      inside.box(0.024, 0.240, 0.024, mxx - CUT_BAY * 0.19, y, mzz, PAL.steel);
+      inside.box(0.024, 0.240, 0.024, mxx + CUT_BAY * 0.19, y, mzz, PAL.steel);
       for (var mc = 0; mc < 3; mc++) {
-        inside.box(0.42 * M, 0.05, 0.42 * M, mx - 0.6 * M + mc * 0.6 * M, y + 0.44 * M, mz + 0.72 * M, '#585d62');
-        inside.box(0.42 * M, 0.05, 0.42 * M, mx - 0.6 * M + mc * 0.6 * M, y + 0.44 * M, mz - 0.72 * M, '#585d62');
+        var mqx = mxx - CUT_BAY * 0.16 + mc * CUT_BAY * 0.16;
+        inside.box(0.085, 0.016, 0.085, mqx, y + 0.140, mzz + 0.135, '#585d62');
+        inside.box(0.085, 0.016, 0.085, mqx, y + 0.140, mzz - 0.135, '#585d62');
       }
+      for (var pv = 0; pv < 4; pv++) {
+        detail.box(0.016, 0.255, 0.016, mxx - CUT_BAY * 0.25 + pv * (CUT_BAY * 0.167), y, mzz + 0.245, PAL.frame);
+      }
+      detail.slab(CUT_BAY * 0.52, 0.018, 0.018, mxx, y + 0.255, mzz + 0.245, PAL.frame);
     }
+    // two plants a floor: dark foliage, one pot
+    inside.box(0.075, 0.075, 0.075, cxCut + 0.17, y, czCut + 0.15, '#8a8072');
+    inside.box(0.100, 0.115, 0.100, cxCut + 0.17, y + 0.075, czCut + 0.15, '#383c33');
+    inside.box(0.075, 0.075, 0.075, cx + w / 2 - 0.22, y, cz + d / 2 - 0.66, '#8a8072');
+    inside.box(0.100, 0.115, 0.100, cx + w / 2 - 0.22, y + 0.075, cz + d / 2 - 0.66, '#4c544c');
+
+    // ---- the stair: a switchback in the open corner, two runs a floor with a
+    // landing at the half storey. It is the strongest rhythm on the building
+    // and it is the one thing that still reads at 8 px, so it is cut colour.
+    var stXa = cx + w / 2 - 0.24, stXb = cx + w / 2 - 0.52;
+    var stZ0 = cz + d / 2 - 0.18, stRun = 0.112, stN = 5, stW2 = 0.28;
+    for (var sk = 0; sk < stN; sk++) {
+      var t3 = (sk + 0.5) / stN;
+      inside.box(stW2, 0.030, stRun * 1.06, stXa, y + t3 * STOREY * 0.5, stZ0 - (sk + 0.5) * stRun, '#efece3');
+      inside.box(stW2, 0.030, stRun * 1.06, stXb, y + STOREY * 0.5 + t3 * STOREY * 0.5,
+        stZ0 - (stN - 0.5 - sk) * stRun, PAL.cut);
+    }
+    inside.slab(stW2 * 2.05, 0.030, 0.19, (stXa + stXb) / 2, y + STOREY * 0.5,
+      stZ0 - stN * stRun - 0.095, PAL.cut);
+    detail.slab(0.016, 0.050, stN * stRun, stXa + stW2 / 2 + 0.012, y + STOREY * 0.26,
+      stZ0 - stN * stRun / 2, PAL.woodDk);
+    detail.slab(0.016, 0.050, stN * stRun, stXb + stW2 / 2 + 0.012, y + STOREY * 0.76,
+      stZ0 - stN * stRun / 2, PAL.woodDk);
   }
 
   // ---- the curtain wall: a mullion every 1.5 m, a spandrel at every slab
   var bays = Math.max(5, Math.round(w / (1.5 * M)));
   for (var b = 0; b <= bays; b++) {
     var bx = cx - w / 2 + (b / bays) * w;
-    mull.pz.box(0.024, H - podH, 0.024, bx, podH, cz + d / 2, PAL.mullion);
+    if (bx < cx + w / 2 - CUT_BAY) mull.pz.box(0.024, H - podH, 0.024, bx, podH, cz + d / 2, PAL.mullion);
     mull.nz.box(0.024, H - podH, 0.024, bx, podH, cz - d / 2, PAL.mullion);
   }
   var baysD = Math.max(5, Math.round(d / (1.5 * M)));
   for (var b2 = 0; b2 <= baysD; b2++) {
     var bz = cz - d / 2 + (b2 / baysD) * d;
-    mull.px.box(0.024, H - podH, 0.024, cx + w / 2, podH, bz, PAL.mullion);
+    if (bz < cz + d / 2 - CUT_BAY) mull.px.box(0.024, H - podH, 0.024, cx + w / 2, podH, bz, PAL.mullion);
     mull.nx.box(0.024, H - podH, 0.024, cx - w / 2, podH, bz, PAL.mullion);
   }
+  mull.pz.box(0.045, H - podH, 0.045, cx + w / 2 - CUT_BAY, podH, cz + d / 2, PAL.mullion);
+  mull.px.box(0.045, H - podH, 0.045, cx + w / 2, podH, cz + d / 2 - CUT_BAY, PAL.mullion);
   for (var f2 = 0; f2 <= floors; f2++) {
     var sy = podH + f2 * STOREY;
-    mull.pz.slab(w, SLAB * 0.85, 0.035, cx, sy - SLAB / 2, cz + d / 2, PAL.spandrel);
+    mull.pz.slab(w - CUT_BAY, SLAB * 0.85, 0.035, cx - CUT_BAY / 2, sy - SLAB / 2, cz + d / 2, PAL.spandrel);
     mull.nz.slab(w, SLAB * 0.85, 0.035, cx, sy - SLAB / 2, cz - d / 2, PAL.spandrel);
-    mull.px.slab(0.035, SLAB * 0.85, d, cx + w / 2, sy - SLAB / 2, cz, PAL.spandrel);
+    mull.px.slab(0.035, SLAB * 0.85, d - CUT_BAY, cx + w / 2, sy - SLAB / 2, cz - CUT_BAY / 2, PAL.spandrel);
     mull.nx.slab(0.035, SLAB * 0.85, d, cx - w / 2, sy - SLAB / 2, cz, PAL.spandrel);
   }
 
   // ---- roof: plant room, lift overrun, railing, antenna
   var roofY = podH + floors * STOREY;
-  detail.slab(w * 1.03, SLAB, d * 1.03, cx, roofY - SLAB / 2, cz, PAL.concreteDark);
+  detail.slab(w * 1.03, SLAB, d * 1.03 - CUT_BAY, cx, roofY - SLAB / 2, cz - CUT_BAY / 2, PAL.concreteDark);
+  detail.slab(w * 1.03 - CUT_BAY, SLAB, CUT_BAY, cx - CUT_BAY / 2, roofY - SLAB / 2,
+    cz + d * 1.03 / 2 - CUT_BAY / 2, PAL.concreteDark);
   // plant equipment is never the brightest thing on a roof: weathered grey,
   // and each box sits in its own shadow so it does not float on the slab
   detail.slab(w * 0.44, 0.02, d * 0.32, cx - w * 0.20, roofY + 0.004, cz - d * 0.24, '#4a443a');
@@ -778,15 +871,60 @@ function buildTower(spec, MAT) {
   detail.slab(w * 0.20, 0.03, d * 0.18, cx + w * 0.26, roofY + 0.73, cz + d * 0.22, PAL.concreteDark);
   detail.box(w * 0.24, 0.10, d * 0.20, cx - w * 0.02, roofY + 0.50, cz + d * 0.02, PAL.steel);
   var railH = 0.15;
-  [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (sd) {
-    detail.slab(sd[0] ? 0.018 : w, railH, sd[1] ? 0.018 : d,
-      cx + sd[0] * w / 2, roofY + railH / 2, cz + sd[1] * d / 2, PAL.rail);
+  [[-1, 0], [0, -1], [0, 1]].forEach(function (sd) {
+    var rw2 = sd[1] === 1 ? w - CUT_BAY : w;
+    detail.slab(sd[0] ? 0.018 : rw2, railH, sd[1] ? 0.018 : d,
+      cx + sd[0] * w / 2 + (sd[1] === 1 ? -CUT_BAY / 2 : 0), roofY + railH / 2,
+      cz + sd[1] * d / 2, PAL.rail);
   });
   detail.cyl(0.010, 2.2, cx + w * 0.16, roofY + 0.5, cz - d * 0.16, PAL.steel, 6);
 
+  // ---- built, not extruded. Four moves, chosen because each one survives at
+  // district distance where a 0.03 reveal is a third of a pixel: things that
+  // change the silhouette, or put a light edge where the eye goes.
+  // 1) corner piers: a stone quoin up each arris, so a corner is an edge with a
+  //    face of its own rather than two identical faces meeting at a hairline
+  var qS = 0.09, qP = 0.024;
+  [[1, -1], [-1, 1], [-1, -1]].forEach(function (cq) {
+    detail.box(qS, roofY + 0.02, qS,
+      cx + cq[0] * (w / 2 - qS / 2 + qP), (roofY + 0.02) / 2, cz + cq[1] * (d / 2 - qS / 2 + qP),
+      PAL.cornice);
+  });
+  // 2) cornice: a proud light band under the roof, which is the one line on a
+  //    tower that catches the sky and makes the top edge read as a top edge
+  detail.slab(w * 1.03, 0.075, d * 1.03 - CUT_BAY, cx, roofY - 0.145, cz - CUT_BAY / 2, ACCENTS.head);
+  detail.slab(0.075, 0.075, d * 1.03 - CUT_BAY, cx - w * 0.515, roofY - 0.145, cz - CUT_BAY / 2, ACCENTS.head);
+  detail.slab(w * 1.07, 0.05, d * 1.07 - CUT_BAY, cx, roofY - 0.045, cz - CUT_BAY / 2, PAL.cornice);
+  detail.slab(w * 1.07 - CUT_BAY, 0.05, CUT_BAY, cx - CUT_BAY / 2, roofY - 0.045,
+    cz + d * 1.07 / 2 - CUT_BAY / 2, PAL.cornice);
+  // 3) parapet: a solid band round the roof instead of a hairline rail. At
+  //    distance the rail disappeared and the roof read as a bare slab
+  detail.box(w * 1.03, 0.13, 0.05, cx, roofY + 0.075, cz - d * 0.515, PAL.concrete);
+  detail.box(0.05, 0.13, d * 1.03, cx - w * 0.515, roofY + 0.075, cz, PAL.concrete);
+  detail.box(w * 1.03 - CUT_BAY, 0.13, 0.05, cx - CUT_BAY / 2, roofY + 0.075,
+    cz + d * 0.515, PAL.concrete);
+  detail.box(0.05, 0.13, d * 1.03 - CUT_BAY, cx + w * 0.515, roofY + 0.075,
+    cz - CUT_BAY / 2, PAL.concrete);
+  // the parapet across the cut faces is the section, so it is section colour
+  rim.box(CUT_BAY, 0.13, 0.05, cutL, roofY + 0.075, cz + d * 0.515, PAL.cut);
+  rim.box(0.05, 0.13, CUT_BAY, cx + w * 0.515, roofY + 0.075, cutM, PAL.cut);
+  // 4) the entrance: a recessed door, a canopy over it and two steps down to
+  //    the paving. This is the only place on the tower where a person's size is
+  //    the measure, so it is what makes the base read as a building people use
+  var ez = cz + pd / 2;
+  detail.box(0.46, 0.34, 0.06, cx, 0.29, ez - 0.015, PAL.glassDark);          // the door, set back
+  detail.box(0.05, 0.40, 0.07, cx - 0.25, 0.32, ez - 0.005, PAL.cornice);     // jambs
+  detail.box(0.05, 0.40, 0.07, cx + 0.25, 0.32, ez - 0.005, PAL.cornice);
+  detail.slab(0.74, 0.035, 0.30, cx, 0.52, ez + 0.14, PAL.cornice);           // canopy
+  detail.box(0.035, 0.20, 0.035, cx - 0.33, 0.42, ez + 0.27, PAL.steel);      // its two stays
+  detail.box(0.035, 0.20, 0.035, cx + 0.33, 0.42, ez + 0.27, PAL.steel);
+  detail.slab(0.70, 0.05, 0.13, cx, 0.085, ez + 0.09, PAL.concrete);          // steps
+  detail.slab(0.78, 0.05, 0.24, cx, 0.035, ez + 0.17, PAL.concrete);
+
   return {
     id: spec.id, cx: cx, cz: cz, w: w, d: d, top: roofY, floors: floors,
-    parts: { skin: skin, inside: inside, detail: detail, light: lightPart, wall: wall, mull: mull, glow: glow }
+    cut: { bay: CUT_BAY, sx: 1, sz: 1 },
+    parts: { skin: skin, inside: inside, detail: detail, light: lightPart, wall: wall, mull: mull, glow: glow, rim: rim }
   };
 }
 
@@ -953,14 +1091,17 @@ function buildTown(MAT, towerSpec, PLAN) {
   var RIVER_X0 = TOWN_W + 3.2 * U, RIVER_X1 = TOWN_W + 9.9 * U;
   var RIVER_W = RIVER_X1 - RIVER_X0;
   var RIVER_X = (RIVER_X0 + RIVER_X1) / 2;
-  var RIVER_LEN = TOWN_D + 36;
-  world.add(buildRiver({ x: RIVER_X, y: -0.05, z: 0, width: RIVER_W, length: RIVER_LEN, rot: 0 }, MAT));
+  var RIVER_LEN = TOWN_D + 8;
+  world.add(buildRiver({ x: RIVER_X, y: -0.05, z: TOWN_D / 2, width: RIVER_W, length: RIVER_LEN, rot: 0 }, MAT));
 
   // the streets, on the plots' own grid: one line at every plot boundary, and
   // two more rings past the ten so the district has blocks behind streets
   // instead of buildings standing on a lawn. The plots themselves do not move:
   // CITY_PLACE still addresses them at 0..2, 0..3.
-  var RING = 2;
+  // r8: the map is the district, one object on a page. The two rings of context
+  // blocks that used to sit outside the ten plots are gone with the outer city:
+  // anything that cannot stand on the base slab comes out.
+  var RING = 0;
   var SX = [], SZ = [], c, r;
   for (c = -RING; c <= PLAN.COLS + RING; c++) SX.push(X0 + c * PITCH - ROAD / 2);
   for (r = -RING; r <= PLAN.ROWS + RING; r++) SZ.push(Z0 + r * PITCH - ROAD / 2);
@@ -978,31 +1119,44 @@ function buildTown(MAT, towerSpec, PLAN) {
     piers: [RIVER_X - RIVER_W * 0.28, RIVER_X + RIVER_W * 0.28]
   }, MAT));
 
-  // ---- ground: grass, hazed into the sky with distance
-  var gGeo = new T.PlaneGeometry(440, 440, 80, 80);
-  gGeo.rotateX(-Math.PI / 2);
-  var guv = gGeo.attributes.uv;
-  for (var gq = 0; gq < guv.count; gq++) guv.setXY(gq, guv.getX(gq) * 240, guv.getY(gq) * 240);
-  var gp = gGeo.attributes.position;
-  var gcol = new Float32Array(gp.count * 3);
-  var nearC = new T.Color('#cfcaba'), farC = new T.Color('#fff6e2'), gcc = new T.Color();
-  for (var gi = 0; gi < gp.count; gi++) {
-    var gx = gp.getX(gi), gz = gp.getZ(gi);
-    var gd = Math.sqrt(gx * gx + gz * gz);
-    var gt = Math.min(1, Math.max(0, (gd - 18) / 55));
-    gt = gt * gt * (3 - 2 * gt);
-    gcc.copy(nearC).lerp(farC, gt * 0.92);
-    var mx = Math.sin(gx * 0.16) * Math.cos(gz * 0.13) + Math.sin(gx * 0.37 + gz * 0.21) * 0.5;
-    var mv = 1 + mx * 0.13;
-    gcol[gi * 3] = gcc.r * mv; gcol[gi * 3 + 1] = gcc.g * mv; gcol[gi * 3 + 2] = gcc.b * (mv * 0.97);
-  }
-  gGeo.setAttribute('color', new T.BufferAttribute(gcol, 3));
-  MAT.grass.vertexColors = true;
-  MAT.grass.needsUpdate = true;
-  var ground = new T.Mesh(gGeo, MAT.grass);
-  ground.position.set(0, -0.09, 0);
-  ground.receiveShadow = true;
-  world.add(ground);
+  // ---- THE BASE SLAB. The city is one object on a page, not a landscape: a
+  // board with a thin earth edge, a pale rim and one soft contact shadow under
+  // it, and nothing beyond it. The 440-unit ground plane and its baked haze are
+  // gone - that plane was the tan band across the top of the frame, and a
+  // horizon is the opposite of a diorama.
+  var SLAB_M = 4.0;
+  var SX0 = X0 - SLAB_M, SX1 = RIVER_X1 + SLAB_M;
+  var SZ0 = Z0 - SLAB_M, SZ1 = Z0 + TOWN_D + SLAB_M;
+  var SW = SX1 - SX0, SD = SZ1 - SZ0;
+  var SCX = (SX0 + SX1) / 2, SCZ = (SZ0 + SZ1) / 2;
+  var TOPY = -0.09;
+  var board = new T.Mesh(uvPlane(SW, SD, SW / 3.4, SD / 3.4), MAT.paving);
+  board.position.set(SCX, TOPY, SCZ);
+  board.receiveShadow = true;
+  world.add(board);
+  // the edge: 0.9 m of soil, then a 0.15 m pale rim right under the surface, so
+  // the board ends in a bright line instead of a dark slab of dirt
+  var boardEdge = new Part();
+  boardEdge.box(SW, 0.30, SD, SCX, TOPY - 0.30, SCZ, PAL.soil);
+  boardEdge.box(SW + 0.03, 0.05, SD + 0.03, SCX, TOPY - 0.05, SCZ, PAL.cut);
+  var boardMesh = new T.Mesh(boardEdge.build(), MAT.trim);
+  boardMesh.receiveShadow = true;
+  world.add(boardMesh);
+  // the contact shadow: one soft blob under the board, offset a little to the
+  // lower right. It is what makes the board sit on the page instead of float.
+  var shadowTex = canvasTex(256, function (g, sz) {
+    var rg = g.createRadialGradient(sz / 2, sz / 2, sz * 0.10, sz / 2, sz / 2, sz * 0.50);
+    rg.addColorStop(0, 'rgba(56,60,51,0.85)');
+    rg.addColorStop(0.55, 'rgba(56,60,51,0.45)');
+    rg.addColorStop(1, 'rgba(56,60,51,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, sz, sz);
+  });
+  var shadowPlane = new T.Mesh(new T.PlaneGeometry(SW * 1.42, SD * 1.42),
+    new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.26, depthWrite: false }));
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.set(SCX + SW * 0.015, TOPY - 0.34, SCZ + SD * 0.015);
+  shadowPlane.renderOrder = -1;
+  world.add(shadowPlane);
 
   // ---- the district floor is paving, not lawn: the reference has tight lots
   // and every gap between buildings is paving, kerb, road or a planted bed
@@ -1093,6 +1247,9 @@ function buildTown(MAT, towerSpec, PLAN) {
 
   // ---- the ten companies, one per plot
   var bodies = new Part(), lits = new Part(), roofs = new Part();
+  // the other two towers: a cut corner each, with floors, rim, warm band and a
+  // desk run, and no stair, no meeting room and no lobby (they are not the hero)
+  var cutIn = new Part(), rimT = new Part();
   bodies.vary = 0.045;
   var BUILDINGS = [];
   var rnd = 11;
@@ -1149,10 +1306,15 @@ function buildTown(MAT, towerSpec, PLAN) {
     var bx = sp.cx, bz = sp.cz, w = sp.w, d = sp.d, h = sp.h;
     var body = b.body || '#cfc7b8';
     var dd = Math.sqrt((bx - towerSpec.x) * (bx - towerSpec.x) + (bz - towerSpec.z) * (bz - towerSpec.z));
-    var bodyC = haze(body, dd, 45, 230);
-    var trimC = haze('#efe7d5', dd, 45, 230);
+    // the mass is stone, and the company colour is an accent only
+    var accent = ACCENTS[b.id] || '#a89a86';
+    var bodyC = haze('#cfc7b8', dd, 45, 230);
+    var trimC = haze('#e6e3da', dd, 45, 230);
     var roofC = haze('#a2967f', dd, 45, 230);
     var floors = Math.max(2, Math.round(h / STOREY));
+    // the two towers of the ten that get a cut corner, per the doc's mix
+    var isCut = (b.id === 'analysis' || b.id === 'infra');
+    var CBAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.36 * Math.min(w, d));
     var tiers = (b.tiers && b.tiers.length) ? b.tiers : [[0, 1]];
     var y = 0;
     // a darker plinth, so the building meets the pavement instead of floating
@@ -1160,7 +1322,12 @@ function buildTown(MAT, towerSpec, PLAN) {
     for (var t = 0; t < tiers.length; t++) {
       var th = h * tiers[t][1];
       var tw = w * (1 - 0.085 * t), td = d * (1 - 0.085 * t);
-      bodies.box(tw, th, td, bx, y, bz, bodyC);
+      if (isCut) {
+        bodies.box(tw, th, td - CBAY, bx, y, bz - CBAY / 2, bodyC);
+        bodies.box(tw - CBAY, th, CBAY, bx - CBAY / 2, y, bz + td / 2 - CBAY / 2, bodyC);
+      } else {
+        bodies.box(tw, th, td, bx, y, bz, bodyC);
+      }
       bodies.slab(tw * 1.045, 0.055, td * 1.045, bx, y + th, bz, trimC);
       // window bands, one per storey, with a lit one here and there
       var nf = Math.max(1, Math.round(th / STOREY));
@@ -1168,10 +1335,18 @@ function buildTown(MAT, towerSpec, PLAN) {
       for (var f = 0; f < nf; f++) {
         var wy = y + f * (th / nf) + (th / nf) * 0.26;
         var wh = (th / nf) * 0.44;
-        bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz + td / 2 + 0.008, '#5a636d');
-        bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz - td / 2 - 0.008, '#5a636d');
-        bodies.slab(0.03, wh, td * 0.86, bx + tw / 2 + 0.008, wy + wh / 2, bz, '#5a636d');
-        bodies.slab(0.03, wh, td * 0.86, bx - tw / 2 - 0.008, wy + wh / 2, bz, '#5a636d');
+        if (isCut) {
+          bodies.slab(tw * 0.9 - CBAY, wh, 0.03, bx - CBAY / 2, wy + wh / 2, bz + td / 2 + 0.008, '#82929a');
+        } else {
+          bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz + td / 2 + 0.008, '#82929a');
+        }
+        bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz - td / 2 - 0.008, '#82929a');
+        if (isCut) {
+          bodies.slab(0.03, wh, td * 0.86 - CBAY, bx + tw / 2 + 0.008, wy + wh / 2, bz - CBAY / 2, '#82929a');
+        } else {
+          bodies.slab(0.03, wh, td * 0.86, bx + tw / 2 + 0.008, wy + wh / 2, bz, '#82929a');
+        }
+        bodies.slab(0.03, wh, td * 0.86, bx - tw / 2 - 0.008, wy + wh / 2, bz, '#82929a');
         if (f === 0) {
           // pilasters: four fins a face, so a wall has edges and shadow instead
           // of reading as a stack of horizontal stripes at distance
@@ -1184,9 +1359,9 @@ function buildTown(MAT, towerSpec, PLAN) {
             bodies.box(0.07, th, 0.07, bx - tw / 2 - 0.02, y, bz + (pf2[pi3] - 0.5) * td, trimC);
           }
         }
-        if (rnd01() < 0.16) lits.slab(tw * 0.84, wh * 0.82, 0.02, bx, wy + wh / 2, bz + td / 2 + 0.02, '#ffdcaa');
-        if (rnd01() < 0.12) lits.slab(0.02, wh * 0.82, td * 0.8, bx - tw / 2 - 0.02, wy + wh / 2, bz, '#ffe0b0');
-        if (rnd01() < 0.12) lits.slab(tw * 0.84, wh * 0.82, 0.02, bx, wy + wh / 2, bz - td / 2 - 0.02, '#ffe0b0');
+        if (rnd01() < 0.16) lits.slab(tw * 0.84, wh * 0.82, 0.02, bx, wy + wh / 2, bz + td / 2 + 0.02, '#e6e3da');
+        if (rnd01() < 0.12) lits.slab(0.02, wh * 0.82, td * 0.8, bx - tw / 2 - 0.02, wy + wh / 2, bz, '#e6e3da');
+        if (rnd01() < 0.12) lits.slab(tw * 0.84, wh * 0.82, 0.02, bx, wy + wh / 2, bz - td / 2 - 0.02, '#e6e3da');
       }
       y += th;
     }
@@ -1196,8 +1371,46 @@ function buildTown(MAT, towerSpec, PLAN) {
       roofs.slab(sd[0] ? 0.05 : tw2, 0.14, sd[1] ? 0.05 : td2,
         bx + sd[0] * tw2 / 2, y + 0.07, bz + sd[1] * td2 / 2, roofC);
     });
+    if (isCut) {
+      // floors you can read, one plate at a time, inside the cut bay only
+      var nfc = Math.max(1, Math.round(h / STOREY));
+      var cHalf = CBAY / 2;
+      for (var fc = 1; fc <= nfc; fc++) {
+        var fy = fc * STOREY;
+        // the plate and its edge
+        cutIn.slab(CBAY, SLAB, CBAY, bx + w / 2 - cHalf, fy - SLAB / 2, bz + d / 2 - cHalf, '#c6c0b3');
+        cutIn.slab(CBAY, 0.016, CBAY, bx + w / 2 - cHalf, fy + 0.008, bz + d / 2 - cHalf, '#8c7f6d');
+        // back walls
+        cutIn.box(0.05, STOREY, CBAY, bx + w / 2 - CBAY, fy, bz + d / 2 - cHalf, PAL.iwall);
+        cutIn.box(CBAY, STOREY, 0.05, bx + w / 2 - cHalf, fy, bz + d / 2 - CBAY, PAL.iwall);
+        // the unlit section rim: slab edge, soffit line, two arrises
+        rimT.slab(CBAY + 0.05, 0.034, 0.05, bx + w / 2 - cHalf, fy + SLAB * 0.30, bz + d / 2, PAL.cut);
+        rimT.slab(0.05, 0.034, CBAY + 0.05, bx + w / 2, fy + SLAB * 0.30, bz + d / 2 - cHalf, PAL.cut);
+        rimT.slab(CBAY + 0.05, 0.024, 0.024, bx + w / 2 - cHalf, fy + STOREY - 0.03, bz + d / 2, PAL.cut);
+        rimT.slab(0.024, 0.024, CBAY + 0.05, bx + w / 2, fy + STOREY - 0.03, bz + d / 2 - cHalf, PAL.cut);
+        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - CBAY, fy, bz + d / 2 - 0.025, PAL.cut);
+        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - 0.025, fy, bz + d / 2 - CBAY, PAL.cut);
+        // the warm band across the whole bay
+        lits.slab(CBAY * 0.96, 0.008, CBAY * 0.96, bx + w / 2 - cHalf, fy + 0.030, bz + d / 2 - cHalf, '#ffcf9c');
+        // three desks against the back wall, cheap: top, monitor, chair
+        for (var dk2 = 0; dk2 < 3; dk2++) {
+          var dz3 = bz + d / 2 - CBAY + 0.32 + dk2 * ((CBAY - 0.64) / 2);
+          cutIn.box(0.22, 0.030, 0.42, bx + w / 2 - CBAY + 0.30, fy + 0.246, dz3, '#a08a6c');
+          cutIn.box(0.020, 0.095, 0.155, bx + w / 2 - CBAY + 0.33, fy + 0.283, dz3, '#15181b');
+          cutIn.box(0.135, 0.018, 0.135, bx + w / 2 - CBAY + 0.50, fy + 0.145, dz3, '#2b2f33');
+        }
+      }
+      // the roof edge across the open corner is section too
+      rimT.slab(CBAY + 0.05, 0.13, 0.05, bx + w / 2 - cHalf, y + 0.02, bz + d / 2, PAL.cut);
+      rimT.slab(0.05, 0.13, CBAY + 0.05, bx + w / 2, y + 0.02, bz + d / 2 - cHalf, PAL.cut);
+    }
+
     var topW = w * (1 - 0.085 * (tiers.length - 1));
     var topD = d * (1 - 0.085 * (tiers.length - 1));
+    // the accent, twice and only twice: a fascia band under the parapet and a
+    // lobby wall at the base. Everything between them is glass and stone.
+    bodies.slab(topW * 1.006, 0.075, topD * 1.006, bx, y - 0.085, bz, accent);
+    bodies.slab(w * 1.004, 0.115, d * 1.004, bx, 0.185, bz, accent);
     roofKit(b.roof, bx, y, bz, topW, topD, roofC);
     if (b.prop === 'dome') {
       roofs.add(prims().ico, bx, y + 0.10, bz, topW * 0.46, topW * 0.34, topW * 0.46, haze('#cfd6cd', dd, 45, 230));
@@ -1299,7 +1512,7 @@ function buildTown(MAT, towerSpec, PLAN) {
           var t3 = (c3 + 0.5) / cols - 0.5;
           var wy = 0.20 + r3 * STOREY + STOREY * 0.52;
           if (wy > b.h - 0.1) continue;
-          var col3 = rnd01() < 0.3 ? '#ffe0b0' : '#ffd08c';
+          var col3 = rnd01() < 0.3 ? '#e6e3da' : '#ffd08c';
           if (nrm[1] !== 0) {
             winParts.add(prims().plane, b.cx + t3 * b.w * 0.9, wy, b.cz + nrm[1] * (b.d / 2 + 0.012),
               0.30, 0.26, 1, col3, 0, nrm[1] > 0 ? 0 : Math.PI, 0);
@@ -1328,9 +1541,23 @@ function buildTown(MAT, towerSpec, PLAN) {
   world.add(bodyMesh);
   var litMesh = new T.Mesh(lits.build(), MAT.lit);
   world.add(litMesh);
-  var roofMesh = new T.Mesh(roofs.build(), MAT.trim);
-  roofMesh.castShadow = true; roofMesh.receiveShadow = true;
-  world.add(roofMesh);
+  var roofGeo2 = roofs.build();
+  if (roofGeo2) {
+    var roofMesh = new T.Mesh(roofGeo2, MAT.trim);
+    roofMesh.castShadow = true; roofMesh.receiveShadow = true;
+    world.add(roofMesh);
+  }
+  var cutInGeo = cutIn.build();
+  if (cutInGeo) {
+    var cutInMesh = new T.Mesh(cutInGeo, MAT.inside);
+    cutInMesh.castShadow = true; cutInMesh.receiveShadow = true;
+    world.add(cutInMesh);
+  }
+  var rimTGeo = rimT.build();
+  if (rimTGeo) {
+    var rimTMesh = new T.Mesh(rimTGeo, MAT.cut);
+    world.add(rimTMesh);
+  }
 
   // ---- the town edge: plain blocks outside the plot grid, so the ten
   // companies sit in a district rather than in a field. They are not
@@ -1385,12 +1612,20 @@ function buildTown(MAT, towerSpec, PLAN) {
   bedMesh.receiveShadow = true;
   world.add(bedMesh);
 
-  var ctxMesh = new T.Mesh(ctx.build(), MAT.facade);
-  ctxMesh.castShadow = true; ctxMesh.receiveShadow = true;
-  world.add(ctxMesh);
-  var ctxRoofMesh = new T.Mesh(ctxRoof.build(), MAT.trim);
-  ctxRoofMesh.castShadow = true;
-  world.add(ctxRoofMesh);
+  // an empty part builds to null: with no ring of context blocks there is
+  // nothing to add, and a Mesh needs a geometry
+  var ctxGeo = ctx.build();
+  if (ctxGeo) {
+    var ctxMesh = new T.Mesh(ctxGeo, MAT.facade);
+    ctxMesh.castShadow = true; ctxMesh.receiveShadow = true;
+    world.add(ctxMesh);
+  }
+  var ctxRoofGeo = ctxRoof.build();
+  if (ctxRoofGeo) {
+    var ctxRoofMesh = new T.Mesh(ctxRoofGeo, MAT.trim);
+    ctxRoofMesh.castShadow = true;
+    world.add(ctxRoofMesh);
+  }
 
   // ---- trees: along the plot margins, in the square, and in the far belt
   var trees = new Part();
@@ -1444,35 +1679,79 @@ function buildTown(MAT, towerSpec, PLAN) {
   });
 
   // the far bank: a green park along the water
-  for (var t3 = 0; t3 < 80; t3++) {
+  // r8: the two river-bank scatters are gone. A random sprinkle along 80 units
+  // of bank is not a park, it is confetti across open ground, and it was one of
+  // the two things he was pointing at. Street rows and plot corners stay: those
+  // are where a city has trees. The counts are left in place and set to zero so
+  // the record shows what was cut, not a line rewritten to look tidy.
+  for (var t3 = 0; t3 < 0; t3++) {
     tree(RIVER_X1 + 2.4 + rnd01() * 9.0, -RIVER_LEN / 2 + rnd01() * RIVER_LEN, 1.2 + rnd01() * 0.9);
   }
-  for (var t4 = 0; t4 < 30; t4++) {
+  for (var t4 = 0; t4 < 0; t4++) {
     tree(RIVER_X0 - 2.4 - rnd01() * 1.8, -RIVER_LEN / 2 + rnd01() * RIVER_LEN, 1.2 + rnd01() * 0.8);
   }
   // the far belt: trees and low sprawl hazed almost into the sky
   var TCX = X0 + TOWN_W / 2, TCZ = Z0 + TOWN_D / 2;
-  for (var fb = 0; fb < 700; fb++) {
-    var ang2 = rnd01() * 6.2832, rad2 = 26 + rnd01() * 66;
-    var fbx = TCX + Math.cos(ang2) * rad2;
-    if (inRiver(fbx)) continue;
-    tree(fbx, TCZ + Math.sin(ang2) * rad2, 1.4 + rnd01() * 2.0, true);
-  }
-  // a far treeline: without it the ground runs out to the horizon as an empty
-  // field, which is the "far bank is a bare field" note one ring further out
-  for (var tl = 0; tl < 380; tl++) {
-    var ang3 = rnd01() * 6.2832, rad3 = 88 + rnd01() * 52;
-    var tlx = TCX + Math.cos(ang3) * rad3;
-    if (inRiver(tlx)) continue;
-    tree(tlx, TCZ + Math.sin(ang3) * rad3, 2.4 + rnd01() * 2.2, true);
-  }
+  // The scattered trees that used to stand here are gone. A sprinkle of single
+  // trees across open ground is what made the surround read as a model on a
+  // table: trees belong along streets, in pits and in copses, and the outer
+  // city now provides the distance. Nothing is planted on open ground.
   // (the old scattered far blocks are gone: they stood on open grass with no
   // street near them, which is what the district grid was added for)
+  // ---- the outer city: beyond the district the town keeps going. Same
+  // vocabulary - blocks on a street grid with roads between them - at a coarser
+  // pitch and one box plus a roof each, so it costs triangles and no draw
+  // calls. It runs out to 150 module units (60 world units), which is past the
+  // fog's reach, so the plane never ends inside the frame.
+  var outer = new Part();
+  // r8: the outer ring is off. It stood on open ground past the district, and
+  // nothing stands past the slab any more. The loop bounds are left in place and
+  // set to zero so the record shows what was cut.
+  var OUTER_ON = false;
+  outer.vary = 0.06;
+  var OPITCH = 13.5;
+  // greyer and darker than the district: the outer city is the surround, and a
+  // surround lighter than the subject pulls the eye off it
+  var OUTER_C = ['#8f8880', '#9b948a', '#7f7a72', '#a49c8f', '#8a8478', '#96908a'];
+  for (var oi = -11; OUTER_ON && oi <= 11; oi++) {
+    for (var oj = -11; OUTER_ON && oj <= 11; oj++) {
+      var ocx = oi * OPITCH + OPITCH * 0.5, ocz = oj * OPITCH + OPITCH * 0.5;
+      var orad = Math.sqrt(ocx * ocx + ocz * ocz);
+      if (orad < 36 || orad > 152) continue;
+      // keep clear of the district itself and of the water
+      if (ocx > -14 && ocx < TOWN_W + 14 && ocz > -14 && ocz < TOWN_D + 14) continue;
+      if (ocx > RIVER_X0 - 9 && ocx < RIVER_X1 + 9) continue;
+      if (rnd01() < 0.22) continue;                       // gaps: yards, parks, car parks
+      var bw5 = OPITCH * (0.40 + rnd01() * 0.26);
+      var bd5 = OPITCH * (0.40 + rnd01() * 0.26);
+      // low-rise fabric, not a second skyline: taller than the district's
+      // blocks and the surround turns into a wall of cardboard
+      var bh5 = 1.2 + rnd01() * 3.0;
+      if (rnd01() < 0.06) bh5 = 5.0 + rnd01() * 2.6;     // the odd taller slab
+      var oc5 = OUTER_C[Math.floor(rnd01() * OUTER_C.length)];
+      // haze is baked, as everywhere else: the far city loses contrast first
+      var od = Math.sqrt(ocx * ocx + ocz * ocz);
+      outer.box(bw5, bh5, bd5, ocx, 0, ocz, haze(oc5, od, 90, 260, '#b9b3a6'));
+      outer.slab(bw5 * 1.05, 0.16, bd5 * 1.05, ocx, bh5, ocz, haze('#5b5750', od, 90, 260, '#a8a294'));
+      // a service box on some roofs, so the skyline is not all flat tops
+      if (rnd01() < 0.30) {
+        outer.box(bw5 * 0.26, 0.9, bd5 * 0.24, ocx + bw5 * 0.16, bh5 + 0.16, ocz - bd5 * 0.14,
+          haze('#7d776b', od, 90, 260, '#a8a294'));
+      }
+    }
+  }
+  var outerGeo = outer.build();
+  if (outerGeo) {
+    var outerMesh = new T.Mesh(outerGeo, MAT.trim);
+    world.add(outerMesh);
+  }
+
   // across the water: a low belt of blocks, so the city does not end at the
   // river and then become a field
   var bank = new Part();
   bank.vary = 0.06;
-  for (var bb = 0; bb < 16; bb++) {
+  // r8: the belt across the water is off as well - it stood past the slab edge
+  for (var bb = 0; bb < 0; bb++) {
     var bz4 = -RIVER_LEN / 2 + 6 + bb * (RIVER_LEN / 17);
     var bd4 = 3.0 + rnd01() * 3.4;
     var bx4 = RIVER_X1 + 5.5 + rnd01() * 7.0;
@@ -1482,9 +1761,12 @@ function buildTown(MAT, towerSpec, PLAN) {
     bank.box(bw4, bh4, bd4, bx4, 0, bz4, haze('#8d8578', dd4, 60, 240, '#c9c0ae'));
     bank.slab(bw4 * 1.06, 0.07, bd4 * 1.06, bx4, bh4, bz4, haze('#6f6a60', dd4, 60, 240, '#c9c0ae'));
   }
-  var bankMesh = new T.Mesh(bank.build(), MAT.trim);
-  bankMesh.castShadow = true; bankMesh.receiveShadow = true;
-  world.add(bankMesh);
+  var bankGeo = bank.build();
+  if (bankGeo) {
+    var bankMesh = new T.Mesh(bankGeo, MAT.trim);
+    bankMesh.castShadow = true; bankMesh.receiveShadow = true;
+    world.add(bankMesh);
+  }
 
   // ---- palms: along both quays and around the square
   var palms = new Part();
@@ -1628,7 +1910,7 @@ export function initCityReal(opts) {
   towerSpec.top = tower.top;
   towerSpec.floors = tower.floors || towerSpec.floors;
 
-  NIGHT_ENABLED = opts.night !== false;
+  NIGHT_ENABLED = opts.night === true;
   var world = buildTown(MAT, towerSpec, PLAN);
   group.add(world);
   var BUILT = (world.userData && world.userData.buildings) || [];
@@ -1649,13 +1931,18 @@ export function initCityReal(opts) {
   var tw = tower.parts;
   var skinGeo = tw.skin.build(), inGeo = tw.inside.build(), detGeo = tw.detail.build();
   var wallGeo = tw.wall.build(), lightGeo = tw.light.build();
-  [skinGeo, inGeo, detGeo, wallGeo].forEach(function (g) { if (g) bakeAO(g, 0.30, 0.55, 0.20); });
+  [skinGeo, detGeo, wallGeo].forEach(function (g) { if (g) bakeAO(g, 0.30, 0.55, 0.20); });
+  // the interior gets a light occlusion pass only: 12 per cent is the doc's
+  // number, and the heavy pass was crushing the section to a black cavity
+  if (inGeo) bakeAO(inGeo, 0.30, 0.16, 0.12);
   var meshes = {};
   if (skinGeo) { meshes.skin = new T.Mesh(skinGeo, MAT.trim); meshes.skin.castShadow = true; }
   if (inGeo) { meshes.inside = new T.Mesh(inGeo, MAT.inside); meshes.inside.castShadow = true; meshes.inside.receiveShadow = true; }
   if (detGeo) { meshes.detail = new T.Mesh(detGeo, MAT.trim); meshes.detail.castShadow = true; meshes.detail.receiveShadow = true; }
   if (wallGeo) { meshes.wall = new T.Mesh(wallGeo, MAT.concrete); meshes.wall.castShadow = true; meshes.wall.receiveShadow = true; }
   if (lightGeo) { meshes.light = new T.Mesh(lightGeo, MAT.lit); }
+  var rimGeo = tw.rim.build();
+  if (rimGeo) { meshes.rim = new T.Mesh(rimGeo, MAT.cut); }
   var glowGeo = tw.glow.build();
   if (glowGeo) { meshes.glow = new T.Mesh(glowGeo, MAT.glow); meshes.glow.renderOrder = 2; }
   Object.keys(meshes).forEach(function (k) { group.add(meshes[k]); });
@@ -1672,18 +1959,22 @@ export function initCityReal(opts) {
     group.add(m);
   });
 
-  // ---- the glass: four faces, the two facing the camera come away
+  // ---- the glass: four faces, and the +x/+z corner is built open, so those
+  // two faces stop one bay short of it. Nothing is hidden at run time: the cut
+  // is part of the model and it stays put through the whole orbit.
   var glassMeshes = [], glassSheen = [];
+  var CB = (tower.cut && tower.cut.bay) || 0;
   ['pz', 'nz', 'px', 'nx'].forEach(function (k) {
+    var shortX = (k === 'pz'), shortZ = (k === 'px');
     var g = new T.PlaneGeometry(
-      (k === 'pz' || k === 'nz') ? tower.w : tower.d,
+      (k === 'pz' || k === 'nz') ? tower.w - (shortX ? CB : 0) : tower.d - (shortZ ? CB : 0),
       tower.top - 2 * STOREY
     );
     var m = new T.Mesh(g, MAT.glass);
     var y = 2 * STOREY + (tower.top - 2 * STOREY) / 2;
-    if (k === 'pz') { m.position.set(tower.cx, y, tower.cz + tower.d / 2); }
+    if (k === 'pz') { m.position.set(tower.cx - CB / 2, y, tower.cz + tower.d / 2); }
     if (k === 'nz') { m.position.set(tower.cx, y, tower.cz - tower.d / 2); m.rotation.y = Math.PI; }
-    if (k === 'px') { m.position.set(tower.cx + tower.w / 2, y, tower.cz); m.rotation.y = Math.PI / 2; }
+    if (k === 'px') { m.position.set(tower.cx + tower.w / 2, y, tower.cz - CB / 2); m.rotation.y = Math.PI / 2; }
     if (k === 'nx') { m.position.set(tower.cx - tower.w / 2, y, tower.cz); m.rotation.y = -Math.PI / 2; }
     m.renderOrder = 3;
     m.userData.face = k;
@@ -1713,20 +2004,12 @@ export function initCityReal(opts) {
   }
   if (scene) scene.add(group);
 
-  // the cut: drop the two glass faces nearest the camera, so the eye goes in
+  // THE CUT IS IN THE MODEL, at the +x/+z corner, and nothing comes away as the
+  // camera moves. Re-cutting on orbit was the old behaviour: it closed at 90
+  // degrees and it read as a wall going missing rather than a building being
+  // sectioned. Kept as a function because the page calls it every frame.
   function cut(cam) {
-    var c = cam || camera;
-    if (!c) return;
-    var dx = c.position.x - tower.cx, dz = c.position.z - tower.cz;
-    // ONE face comes away, the wall the camera is most squarely in front of.
-    // Taking two leaves a corner open and the tower reads as a rack of trays;
-    // one cut reads as a solid building that has been sliced.
-    var cutFace = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'px' : 'nx')
-                                              : (dz > 0 ? 'pz' : 'nz');
-    var hide = function (f) { return f === cutFace; };
-    glassMeshes.forEach(function (m) { m.visible = !hide(m.userData.face); });
-    glassSheen.forEach(function (m) { m.visible = !hide(m.userData.face); });
-    mullMeshes.forEach(function (m) { m.visible = !hide(m.userData.face); });
+    if (!cam) return;
   }
   cut(camera);
 
