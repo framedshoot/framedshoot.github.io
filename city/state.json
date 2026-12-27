@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T19:08:50+05:45",
- "generated_at_utc": "2026-12-27T13:23:50+00:00",
+ "generated_at": "2026-12-27T19:25:35+05:45",
+ "generated_at_utc": "2026-12-27T13:40:35+00:00",
  "totals": {
   "workers": 26,
   "working": 19,
@@ -157,7 +157,7 @@
    "role": "Camera desk",
    "company": "production",
    "state": "working",
-   "wakes": 0,
+   "wakes": 1,
    "expires": "2026-12-27T15:01:01Z"
   },
   {
