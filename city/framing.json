@@ -1,0 +1,39 @@
+{
+ "note": "The city camera's framing numbers, recorded 2026-12-27 because the camera desk that owned them has closed. Nothing here was changed by this record; these are the live values.",
+ "fov_deg": 38,
+ "landscape": {
+  "target": {
+   "x": 9.4,
+   "y": 6.4,
+   "z": 10.8
+  },
+  "az": 1.04,
+  "pol": 1.2,
+  "dist_rule": "converged so the built volume fills 82% of frame height and 94% of width (86% below 620 px wide)",
+  "measured_dist_1440x757": 26.47
+ },
+ "portrait": {
+  "target": {
+   "x": 13.2,
+   "y": 6.6,
+   "z": 13.2
+  },
+  "az": 0.98,
+  "pol": 1.2,
+  "module_distance": 30,
+  "dist_rule": "the corner fit replaces the module distance",
+  "measured_dist_390x844": 37.64
+ },
+ "fit_iife": {
+  "K": 0.4,
+  "top_guard": "max(70, H*0.12)",
+  "bottom_guard": "H*0.03",
+  "side_guard": "W*0.045"
+ },
+ "owner_files": [
+  "index.html module host script (camera, TARGET, cam defaults)",
+  "index.html fit IIFE window.__fitDistrict (the fit that actually frames the district)",
+  "city-real.js initCityReal return, ~line 2407 (portrait target and distance)"
+ ],
+ "query_overrides": "?dist= &az= &pol= &tx= &ty= &tz= reproduce any still"
+}
