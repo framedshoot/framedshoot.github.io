@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-1830">
-<link rel="stylesheet" href="city.css?v20261227-1830">
-<link rel="stylesheet" href="panels.css?v20261227-1830">
-<link rel="stylesheet" href="design.css?v20261227-1830">
+<link rel="stylesheet" href="tokens.css?v20261227-1900">
+<link rel="stylesheet" href="city.css?v20261227-1900">
+<link rel="stylesheet" href="panels.css?v20261227-1900">
+<link rel="stylesheet" href="design.css?v20261227-1900">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -145,7 +145,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1830');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1900');
   } catch (e) {}
 })();
 </script>
@@ -285,7 +285,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-1830"></script>
+<script src="vendor/three.min.js?v20261227-1900"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -472,7 +472,12 @@
     var padX = (maxX - minX) * 0.01, padZ = (maxZ - minZ) * 0.01;
     minX -= padX; maxX += padX; minZ -= padZ; maxZ += padZ;
     var cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-    var W = window.innerWidth, H = window.innerHeight;
+    // the fit measures the STAGE, not the window: with a panel docked beside
+    // the city the window is wider than the canvas, and the guards were
+    // letting the district run under the panel
+    var stageBox = document.getElementById('stage');
+    var W = stageBox ? stageBox.clientWidth : window.innerWidth;
+    var H = stageBox ? stageBox.clientHeight : window.innerHeight;
     // the chrome sits on top; keep the district out from under it
     var topGuard = Math.max(70, H * 0.12), bottomGuard = H * 0.04, sideGuard = W * 0.03;
     // the visible mass is the buildings themselves: each roof and each base.
@@ -543,6 +548,7 @@
       window.__setCam({ dist: dist });
     }
     var ty0 = maxTop * s.x * 0.30;
+    var tx0 = cx * s.x;
     for (var pass4 = 0; pass4 < 10; pass4++) {
       measure();
       var bandTop = Math.max(topGuard, H * 0.145);
@@ -553,6 +559,15 @@
       var wpp = 2 * dist * Math.tan((window.__fov || 38) * Math.PI / 360) / H;
       ty0 -= (have - want) * wpp;
       window.__setCam({ ty: ty0 });
+    }
+    for (var pass5 = 0; pass5 < 10; pass5++) {
+      measure();
+      var wantX = W / 2;
+      var haveX = (boxL + boxR) / 2;
+      if (Math.abs(haveX - wantX) < 2) break;
+      var wppX = 2 * dist * Math.tan((window.__fov || 38) * Math.PI / 360) / H;
+      tx0 += (haveX - wantX) * wppX;
+      window.__setCam({ tx: tx0 });
     }
     window.__setCam({ dist: dist });
     var best = dist;
@@ -681,7 +696,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1830';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1900';
     }, true);
   }
   wire();
@@ -933,7 +948,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-1830').then((m) => {
+    import('./city-real.js?v20261227-1900').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -966,11 +981,11 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261227-1830').then(function (mod) {
+      import('./city-life.js?v20261227-1900').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
-            meetingsUrl: './meetings.json?v20261227-1830', buildsUrl: './builds.json?v20261227-1830'
+            meetingsUrl: './meetings.json?v20261227-1900', buildsUrl: './builds.json?v20261227-1900'
           });
           window.__life = life;
           // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,
@@ -1108,7 +1123,107 @@ booted();
     var r = h.querySelector('.hud-right');
     if (r) h.insertBefore(c, r); else h.appendChild(c);
   }
+  function sortWork() {
+    var body = document.getElementById('workBody');
+    if (!body || body.dataset.sorted === '1') return;
+    var rows = Array.prototype.slice.call(body.children);
+    if (rows.length < 2) return;
+    rows.sort(function (a, b) {
+      var na = parseInt((a.querySelector('.ct') || {}).textContent || '0', 10) || 0;
+      var nb = parseInt((b.querySelector('.ct') || {}).textContent || '0', 10) || 0;
+      return nb - na;
+    });
+    rows.forEach(function (r) { body.appendChild(r); });
+    body.dataset.sorted = '1';
+  }
   go();
+  setInterval(sortWork, 1200);
+})();
+</script>
+<style>
+@media (min-width: 900px) {
+  #content { display: grid !important; grid-template-columns: minmax(0,1fr) 336px; grid-template-rows: auto minmax(0,1fr); }
+  #hud { grid-column: 1 / -1 !important; grid-row: 1 !important; }
+  /* the city stays on screen on every view: the panel is a column beside it,
+     not a curtain over it */
+  #stage { grid-column: 1 !important; grid-row: 2 !important; display: block !important;
+    position: relative !important; inset: auto !important; width: auto !important; height: auto !important; }
+  #p-work, #p-money {
+    grid-column: 2 !important; grid-row: 2 !important;
+    position: static !important; inset: auto !important; transform: none !important;
+    width: auto !important; height: auto !important; max-height: none !important;
+    display: block !important; overflow: auto !important;
+    background: #fffdf7 !important; border-left: 1px solid rgba(36,29,20,.14) !important;
+    padding: 16px 16px 24px !important; box-shadow: none !important;
+  }
+  #p-work:not(.is-on), #p-money:not(.is-on) { display: none !important; }
+  /* the City view IS the city: no panel docks beside it. Work and Money dock
+     their own panel beside the city. */
+  html[data-view="city"] #p-work, html[data-view="city"] #p-money { display: none !important; }
+  html[data-view="city"] #stage { grid-column: 1 / -1 !important; }
+  #p-work .p-title, #p-money .p-title { color: #2b2418 !important; }
+  #p-work .p-note, #p-money .p-note { color: rgba(43,36,24,.62) !important; }
+  #workBody, #moneyBody { color: #2b2418 !important; }
+  #workBody .wk { border-top-color: rgba(36,29,20,.10) !important; }
+  #workBody .wk .ct { color: rgba(43,36,24,.62) !important; }
+  #railList { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(36,29,20,.14); }
+  #railList .rl-head { font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: rgba(43,36,24,.55); padding: 0 6px 6px; }
+  #railList .rl-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; }
+  #railList .rl-row i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+  #railList .rl-row .nm { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8.5px; letter-spacing: .02em; text-transform: uppercase; color: #2b2418; }
+  #railList .rl-row b { font-variant-numeric: tabular-nums; font-size: 10px; color: #2b2418; }
+}
+</style>
+<script>
+(function () {
+  var ACCENT = { head: '#b08a4e', research: '#6f8f88', learning: '#8f7f9c', production: '#a3705e', analysis: '#b6a488', publishing: '#74889e', testing: '#7f9179', community: '#a67f8c', sales: '#b09a5c', infra: '#7e8592' };
+  function relayout() {
+    [80, 400, 900].forEach(function (ms) {
+      setTimeout(function () {
+        window.dispatchEvent(new Event('resize'));
+        if (window.__fitDistrict) window.__fitDistrict();
+      }, ms);
+    });
+  }
+  function view(v) { document.documentElement.setAttribute('data-view', v); relayout(); }
+  view('city');
+  Array.prototype.forEach.call(document.querySelectorAll('#rail .rail-btn'), function (b) {
+    b.addEventListener('click', function () { view(b.getAttribute('data-section')); }, true);
+  });
+  var tries = 0;
+  function go() {
+    if (!window.__state || document.getElementById('railList')) { if (++tries < 300) setTimeout(go, 150); return; }
+    var rail = document.getElementById('rail');
+    if (!rail) return;
+    var box = document.createElement('div');
+    box.id = 'railList';
+    var h = document.createElement('div'); h.className = 'rl-head'; h.textContent = 'Companies'; box.appendChild(h);
+    (window.__state.companies || []).forEach(function (c) {
+      var row = document.createElement('div'); row.className = 'rl-row';
+      var d = document.createElement('i'); d.style.background = ACCENT[c.id] || '#b9b2a6';
+      var n = document.createElement('span'); n.className = 'nm';
+      n.textContent = (c.id === 'infra' ? 'Infrastructure' : (c.name || c.id));
+      var v = document.createElement('b'); v.textContent = (c.working == null ? '-' : c.working);
+      row.appendChild(d); row.appendChild(n); row.appendChild(v); box.appendChild(row);
+    });
+    rail.appendChild(box);
+    relayout();
+  }
+  function sortWork() {
+    var body = document.getElementById('workBody');
+    if (!body || body.dataset.sorted === '1') return;
+    var rows = Array.prototype.slice.call(body.children);
+    if (rows.length < 2) return;
+    rows.sort(function (a, b) {
+      var na = parseInt((a.querySelector('.ct') || {}).textContent || '0', 10) || 0;
+      var nb = parseInt((b.querySelector('.ct') || {}).textContent || '0', 10) || 0;
+      return nb - na;
+    });
+    rows.forEach(function (r) { body.appendChild(r); });
+    body.dataset.sorted = '1';
+  }
+  go();
+  setInterval(sortWork, 1200);
 })();
 </script>
 </body>
