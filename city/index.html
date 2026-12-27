@@ -291,7 +291,7 @@
     fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
       .then(function (j) {
-        state = j;
+        state = j; window.__state = j;
         stamp = j.generated_at ? new Date(j.generated_at) : new Date();
         if (isNaN(stamp.getTime())) stamp = new Date();
         paint(); tickAge();
@@ -459,6 +459,74 @@
     }, true);
   }
   wire();
+})();
+
+// ---- PEOPLE. The module draws a town and not one person, so the four counts
+// were true about the operation and decorative on the page. One figure per
+// worker the state says is working, standing near the building of the company
+// they belong to: two instanced meshes, so 21 or 27 people cost two draw calls.
+(function () {
+  'use strict';
+  var K = 0.4;                 // the module's world units per module unit
+  var groups = null, spots = [];
+  function build(real) {
+    var st = window.__state;
+    if (!st) { setTimeout(function () { build(real); }, 400); return; }
+    if (!window.THREE || !real || !real.group) return;
+    var THREE = window.THREE;
+    var bmap = {};
+    try { real.buildings().forEach(function (b) { bmap[b.id] = b; }); } catch (e) { return; }
+    spots = [];
+    (st.companies || []).forEach(function (c) {
+      var n = +c.working || 0;
+      if (!n) return;
+      var b = bmap[c.id];
+      if (!b) return;
+      var cx = b.cx / K, cz = b.cz / K;
+      for (var i = 0; i < n; i++) {
+        var a = (i / Math.max(1, n)) * Math.PI * 2 + (c.id.length * 0.3);
+        var r = 3.3 + (i % 3) * 0.55;
+        spots.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, ph: i * 0.9 + c.id.length });
+      }
+    });
+    if (!spots.length) return;
+    var bodyG = new THREE.CylinderGeometry(0.055, 0.075, 0.40, 5);
+    var headG = new THREE.SphereGeometry(0.062, 5, 4);
+    var mat = new THREE.MeshLambertMaterial({ color: 0x2f3440 });
+    var mat2 = new THREE.MeshLambertMaterial({ color: 0xc9a884 });
+    var bodies = new THREE.InstancedMesh(bodyG, mat, spots.length);
+    var heads = new THREE.InstancedMesh(headG, mat2, spots.length);
+    bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    bodies.frustumCulled = false; heads.frustumCulled = false;
+    real.group.add(bodies); real.group.add(heads);
+    groups = { bodies: bodies, heads: heads };
+    window.__people = spots.length;
+  }
+  var m = new (window.THREE ? window.THREE.Matrix4 : Object)();
+  function tick(t) {
+    requestAnimationFrame(tick);
+    if (!groups || !window.THREE) return;
+    var THREE = window.THREE, mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
+    var now = (t || performance.now()) / 1000;
+    for (var i = 0; i < spots.length; i++) {
+      var sp = spots[i];
+      var bob = Math.sin(now * 2.2 + sp.ph) * 0.012;
+      v.set(sp.x, 0.20 + bob, sp.z);
+      mtx.compose(v, q, sc);
+      groups.bodies.setMatrixAt(i, mtx);
+      v.set(sp.x, 0.46 + bob, sp.z);
+      mtx.compose(v, q, sc);
+      groups.heads.setMatrixAt(i, mtx);
+    }
+    groups.bodies.instanceMatrix.needsUpdate = true;
+    groups.heads.instanceMatrix.needsUpdate = true;
+  }
+  function wait() {
+    if (window.CITY_REAL) { build(window.CITY_REAL); requestAnimationFrame(tick); return; }
+    setTimeout(wait, 300);
+  }
+  wait();
 })();
 </script>
 <script type="module">
