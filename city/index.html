@@ -68,6 +68,40 @@
     #rail { border-right: 1px solid var(--chrome-hair); }
     #counts .pill + .pill { padding-left: 12px; }
   }
+
+  /* At night the design turns every rail label to paper - and the active pill
+     keeps its white surface, so the label went white on white. That white box
+     with no readable word in it is the blank panel he photographed. The pill
+     keeps its white surface; its label and icon keep the day colours. */
+  html[data-city-hour="late"] #rail .rail-btn.is-on,
+  html[data-city-hour="blue"] #rail .rail-btn.is-on,
+  #rail .rail-btn.is-on { color: #2f2418 !important; background: #fffdf7 !important; }
+  html[data-city-hour="late"] #rail .rail-btn.is-on span,
+  html[data-city-hour="blue"] #rail .rail-btn.is-on span,
+  #rail .rail-btn.is-on span { color: #2f2418 !important; opacity: 1 !important; }
+  html[data-city-hour="late"] #rail .rail-btn.is-on svg,
+  html[data-city-hour="blue"] #rail .rail-btn.is-on svg { stroke: #b4562a !important; }
+
+  /* the active rail pill had its own label clipped by the pill's edge. Give the
+     pill room for its label and never clip it. */
+  #rail .rail-btn { min-height: 58px; height: auto; padding: 8px 2px 9px; gap: 5px; overflow: visible; }
+  #rail .rail-btn span { display: block; line-height: 1.15; }
+  #rail .rail-btn svg { flex: 0 0 auto; }
+
+  /* four figures, four labels: the secondaries had no label weight and read as
+     stray digits on hairlines. Same size, same dot, same label, one row. */
+  #counts { align-items: stretch; }
+  #counts .pill, #counts .pill:first-child {
+    flex-direction: column; align-items: flex-start; gap: 0;
+    padding: 5px 16px 7px 0;
+  }
+  #counts .pill b, #counts .pill:first-child b {
+    font-size: 26px; line-height: 1; font-weight: 600; letter-spacing: -.02em; margin-top: 2px;
+  }
+  #counts .pill span, #counts .pill:first-child span {
+    font-size: 9.5px; letter-spacing: .12em; margin-top: 6px; font-weight: 600;
+  }
+  #counts .pill i, #counts .pill:first-child i { width: 6px; height: 6px; margin-bottom: 0; animation: none; }
   #hudDbg { display: none !important; }
   #counts .pill b:empty::after { content: '–'; }
   #workBody .wk { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 7px 0; border-top: 1px solid rgba(25,21,16,.10); font-size: 13px; }
@@ -117,7 +151,6 @@
       </div>
       <div class="hud-right">
         <div class="clock" id="hudClock">--:--</div>
-        <div class="daypart" id="hudDay">&nbsp;</div>
         <div class="age" id="hudAge">loading</div>
       </div>
     </header>
@@ -538,21 +571,16 @@ function start() {
       real.setHour(startHour);
       window.CITY_REAL = real;
       if (window.__labelsInit) window.__labelsInit(real);
-      // the hour comes from the clock, the same rule the old page used, so the
-      // sky, the light and the word under the clock can never disagree
-      import('./daypart.js').then(function (dp) {
-        function hourFor(m) { return m === 'blue' ? 21.5 : (m === 'late' ? 18.5 : 13); }
-        function hourTick() {
-          var m = dp.dayMode(), h = hourFor(m);
-          try { real.setHour(h); } catch (e) {}
-          if (window.__paintSky) window.__paintSky(h);
-          document.documentElement.setAttribute('data-city-hour', m);
-          var el = document.getElementById('hudDay');
-          if (el) el.textContent = dp.dayWord(m);
-          setTimeout(hourTick, 60000);
-        }
-        hourTick();
-      }).catch(function () {});
+      // DAYLIGHT, ALWAYS. He asked for the hour rule to come out of this page
+      // (2026-12-27: "No night time remove it"), so the sky, the light, the fog
+      // and the chrome are pinned to the day setting. daypart.js is untouched
+      // and still serves the pages that want it; it just does not drive this
+      // one. data-city-hour stays "day" so the cream chrome he approved is the
+      // only chrome this page has.
+      var DAY_HOUR = 13;
+      try { real.setHour(DAY_HOUR); } catch (e) {}
+      if (window.__paintSky) window.__paintSky(DAY_HOUR);
+      document.documentElement.setAttribute('data-city-hour', 'day');
       // a tall frame uses the module's portrait framing, at the azimuth the desk
       // shot it at: its numbers, its angle, nothing of mine
       if (window.innerHeight > window.innerWidth && real.portrait && real.portrait.target) {
