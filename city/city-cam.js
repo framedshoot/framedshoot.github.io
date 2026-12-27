@@ -47,6 +47,25 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
    contain - the fitter turns that into a distance and a target for whatever
    aspect it is given, so the same preset frames the same things on a 1280 desk
    and a 360 phone. */
+// The module that builds the city is the only thing that knows where the water is,
+// so on a tall frame it gets to say where the opening shot looks. Nothing is
+// hardcoded here: if the module is absent or says nothing, the fit below stands.
+function realPortrait() {
+  const m = (typeof globalThis !== 'undefined') ? globalThis.CITY_REAL : null;
+  if (!m || !m.portrait) return null;
+  try {
+    const p = (typeof m.portrait === 'function') ? m.portrait() : m.portrait;
+    if (!p || p.distance == null || !p.target) return null;
+    const t = p.target;
+    return {
+      x: (t.x != null ? t.x : t[0]),
+      y: (t.y != null ? t.y : t[1]),
+      z: (t.z != null ? t.z : t[2]),
+      distance: p.distance
+    };
+  } catch (e) { return null; }
+}
+
 const PRESETS = [
   { id: 'home',    label: 'Home',    az: -0.50, pol: 1.07, fov: 42, look: 'district+bridge', fill: 0.88, lift: 0.4 },
   { id: 'skyline', label: 'Skyline', az: -0.42, pol: 1.29, fov: 36, look: 'district+bridge', fill: 0.92, lift: 0.6 },
@@ -381,6 +400,16 @@ export function createCityCamera(opts = {}) {
     camera.fov = fovSave;
     camera.aspect = aspectSave;
     camera.updateProjectionMatrix();
+    // a tall frame opens on the module's framing rather than on the fitted one: the
+    // fit cannot see the river, and on a phone that is the difference between a coast
+    // and a strip of water at the edge
+    if (p && p.id === 'home') {
+      const rp = realPortrait();
+      if (rp) {
+        return { target: { x: rp.x, y: (rp.y != null ? rp.y : t.y), z: rp.z },
+                 dist: Math.max(2.5, rp.distance) };
+      }
+    }
     return { target: t, dist: dist };
   }
 

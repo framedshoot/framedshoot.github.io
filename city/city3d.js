@@ -736,6 +736,18 @@
   // buildings near them at a size their labels can still be read at
   var fitPtsNear = [], activePts = null;
   (window.__cityFarFit || []).forEach(function (p2) { fitPts.push(new THREE.Vector3(p2[0], p2[1], p2[2])); });
+  // city-real, when it is installed, is the one source of truth for heights and fog:
+  // ask it rather than keeping a second copy of the numbers in this file
+  function realModule() { return window.CITY_REAL || null; }
+  function realBuildings() {
+    var m = realModule();
+    if (!m || !m.buildings) return null;
+    try {
+      var b = (typeof m.buildings === 'function') ? m.buildings() : m.buildings;
+      return (b && b.length) ? b : null;
+    } catch (e) { return null; }
+  }
+
   function buildFitBox() {
     // sample the plate's edge and the top of every building: we measure what is
     // actually on screen, so the block fills the frame instead of floating in it
@@ -747,10 +759,20 @@
       fitPts.push(new THREE.Vector3(x0, 0, z0 + (z1 - z0) * t));
       fitPts.push(new THREE.Vector3(x1, 0, z0 + (z1 - z0) * t));
     }
-    (window.CITY_BUILDINGS || []).forEach(function (b) {
-      var p0 = place(b);
-      fitPts.push(new THREE.Vector3(p0.x + b.w / 2, px(b.h), p0.y + b.d / 2));
-    });
+    var rb = realBuildings();
+    if (rb) {
+      // real tops from the module, in world units: a spec's h/60 is not what is on screen
+      rb.forEach(function (b) {
+        var cx = (b.cx != null ? b.cx : b.x) || 0;
+        var cz = (b.cz != null ? b.cz : b.z) || 0;
+        fitPts.push(new THREE.Vector3(cx, b.top != null ? b.top : 0, cz));
+      });
+    } else {
+      (window.CITY_BUILDINGS || []).forEach(function (b) {
+        var p0 = place(b);
+        fitPts.push(new THREE.Vector3(p0.x + b.w / 2, px(b.h), p0.y + b.d / 2));
+      });
+    }
     // the river side only: the water, the bridge, the hamlet, and the two or three
     // rows of buildings that sit nearest the water. Any wider and the fill rule
     // crops the bridge straight back out again.
@@ -925,7 +947,9 @@
     // haze belongs at the far edge of the map, not in the middle of it: pin it to
     // the camera distance plus the map's own depth, so the streets stay clear
     // right up to the horizon instead of dissolving into cream
-    scene.fog.near = r + 30; scene.fog.far = r + 46;
+    var rf = realModule() && realModule().fog;
+    if (rf && rf.near != null && rf.far != null) { scene.fog.near = rf.near; scene.fog.far = rf.far; }
+    else { scene.fog.near = r + 30; scene.fog.far = r + 46; }
     camera.position.set(
       tx + r * Math.sin(pol) * Math.cos(az),
       ty + r * Math.cos(pol),
