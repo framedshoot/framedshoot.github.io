@@ -1,10 +1,11 @@
-
 // The first-person view of the same room description. You stand in it at eye
 // height, your hands are in front of you, and the HUD names who is at which desk.
 (function () {
   var renderer = null, scene = null, camera = null, raf = 0, running = false;
   var yaw = 0, pitch = 0, keys = {}, host = null, roomRef = null;
   var eye = 1.62, walk = 3.1;
+  var hands = null, bob = 0, bobAmt = 0;
+  var sitting = false, standFrom = null, standYaw = 0, standPitch = 0;
 
   function mat(col, rough) {
     return new THREE.MeshLambertMaterial({ color: new THREE.Color(col) });
@@ -375,7 +376,28 @@
 
     // walls, ceiling
     var back = solid(bx(room.w, room.h, 0.12, '#2a2f4a')); back.position.set(room.w / 2, room.h / 2, 0); scene.add(back);
-    var left = solid(bx(0.12, room.h, room.d, '#343a5e')); left.position.set(0, room.h / 2, room.d / 2); scene.add(left);
+    // the camera stands against this wall, so at a grazing angle it was the
+    // darkest third of the frame: a lighter surface, two wall lights, and two
+    // framed panels give it something to be
+    var left = solid(bx(0.12, room.h, room.d, '#4a537f')); left.position.set(0, room.h / 2, room.d / 2); scene.add(left);
+    [0.14, 0.46, 0.78].forEach(function (fz) {
+      var wl = new THREE.PointLight(0xffe0b0, 0.95, 5.0, 2);
+      wl.position.set(0.55, 2.05, room.d * fz);
+      scene.add(wl);
+      var sconce = glow(0.20, 0.10, '#ffe6b8');
+      sconce.rotation.y = Math.PI / 2;
+      sconce.position.set(0.075, 2.05, room.d * fz);
+      scene.add(sconce);
+    });
+    [0.42, 0.60].forEach(function (fz, fi) {
+      var frame = solid(bx(0.05, 0.62, 0.46, '#2b3049'));
+      frame.position.set(0.055, 1.62, room.d * fz);
+      scene.add(frame);
+      var art = glow(0.40, 0.54, fi ? '#7f8fae' : '#b08a63');
+      art.rotation.y = Math.PI / 2;
+      art.position.set(0.085, 1.62, room.d * fz);
+      scene.add(art);
+    });
     var right = solid(bx(0.12, room.h, room.d, '#343a5e')); right.position.set(room.w, room.h / 2, room.d / 2); scene.add(right);
     // the underside of the ceiling faces down, so a lit material would go black
     // up there. It is a plain lit surface on purpose, with the fittings below it.
@@ -558,11 +580,8 @@
 
   function stepCall(dt) {
     if (!liftRef || !pathPts || !seatPt || !roomRef || !roomRef.people.length) return;
-    if (!act.on) {
-      act.idle += dt;
-      if (act.idle > (act.next ? 6.0 : 1.4)) { act.idle = 0; startCall(act.next % roomRef.people.length); act.next++; }
-      return;
-    }
+    // nobody is summoned by a timer: a call happens when the page asks for one
+    if (!act.on) return;
     var p = roomRef.people[act.who], speed = 1.5;
     // the doors track the state of the call, not the clock
     var want = (act.phase === 'open' || act.phase === 'out') ? 1 : (act.phase === 'close' || act.phase === 'in') ? 0 : 1;
@@ -606,8 +625,10 @@
       return;
     }
     if (act.phase === 'seated') {
+      // a meeting ends when it is dismissed, not on a timer
       act.t += dt;
-      if (act.t > 7.5) {
+      if (act.leave) {
+        act.leave = false;
         scene.remove(act.seated); act.seated = null;
         act.fig = figureGroup(p.shirtCol || '#c05a44', '#e8b48c', p.hairCol || '#2b2118');
         act.fig.position.set(seatPt.x, 0, seatPt.z);
@@ -632,6 +653,60 @@
       if (act.i >= act.bwd.length) { act.phase = 'in'; }
       else { act.target = pt(act.bwd[act.i]); }
     }
+  }
+
+  // Your hands: the backs of two hands and the top of the forearms, built in a
+  // local frame where +z runs toward the fingertips, then placed low and tipped
+  // into the room. They are only on screen while he is walking - a hand that is
+  // wrong draws the eye every frame it is there, a hand that appears when you
+  // move reads as intentional.
+  function handsGroup() {
+    var g = new THREE.Group();
+    var SKIN = '#e8b48c', DARK = '#cf9c74', SLEEVE = '#22263a', CUFF = '#2b2f42';
+    function skinMat(c) {
+      var m = new THREE.MeshLambertMaterial({ color: new THREE.Color(c || SKIN) });
+      m.emissive = new THREE.Color('#2e2118');
+      return m;
+    }
+    function box(w, h, d, m) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); }
+
+    [-1, 1].forEach(function (sgn) {
+      var hand = new THREE.Group();
+      var forearm = box(0.094, 0.094, 0.26, mat(SLEEVE)); forearm.position.set(0, 0, -0.17);
+      var cuff = box(0.086, 0.086, 0.045, mat(CUFF)); cuff.position.set(0, 0, -0.035);
+      var wrist = box(0.068, 0.056, 0.062, skinMat()); wrist.position.set(0, 0.002, 0.020);
+      var palm = box(0.080, 0.040, 0.100, skinMat()); palm.position.set(0, 0, 0.100);
+      var knuck = box(0.078, 0.044, 0.020, skinMat()); knuck.position.set(0, 0.001, 0.158);
+      hand.add(forearm, cuff, wrist, palm, knuck);
+      var fx = [-0.0268, -0.0090, 0.0090, 0.0268];
+      var fl = [0.040, 0.047, 0.044, 0.034];
+      for (var i = 0; i < 4; i++) {
+        var f = box(0.0176, 0.030, fl[i], skinMat(DARK));
+        f.position.set(fx[i], 0.001, 0.170 + fl[i] / 2);
+        f.rotation.x = -0.16;
+        f.rotation.y = (i - 1.5) * -0.055;
+        hand.add(f);
+      }
+      var thumb = box(0.027, 0.030, 0.070, skinMat());
+      thumb.position.set(-sgn * 0.058, -0.004, 0.108);
+      thumb.rotation.y = -sgn * 0.62;
+      thumb.rotation.x = -0.16;
+      hand.add(thumb);
+      var shade = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.20),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color('#120c08'), transparent: true, opacity: 0.32 }));
+      shade.rotation.x = -Math.PI / 2;
+      shade.position.set(0, -0.028, 0.115);
+      hand.add(shade);
+      hand.position.set(sgn * 0.232, -0.318, -0.34);
+      hand.rotation.y = Math.PI + sgn * 0.30;
+      hand.rotation.x = -0.17;
+      hand.rotation.z = sgn * -0.06;
+      if (sgn > 0) hand.position.y = -0.326;
+      hand.traverse(function (o) { o.castShadow = false; o.receiveShadow = false; });
+      g.add(hand);
+    });
+    g.scale.set(0.88, 0.88, 0.88);
+    return g;
   }
 
   function makeTag(role, state) {
@@ -696,7 +771,7 @@
       var portrait = (host.clientHeight || 1) > (host.clientWidth || 1) * 1.15;
       // stand in the back-left corner, pulled back, and look across the desks to
       // the board so the lift and the stairs along the right wall are in frame
-      var cx = portrait ? 0.85 : 0.60, cz = room.d - 0.50;
+      var cx = portrait ? 1.15 : 1.15, cz = room.d - 0.50;
       var ax = room.w * (portrait ? 0.62 : 0.56), az = 1.2;
       yaw = Math.atan2(-(ax - cx), -(az - cz));
       pitch = portrait ? -0.13 : -0.035;
@@ -708,6 +783,11 @@
       call: function (i) { startCall(typeof i === 'number' ? i : 0); },
       step: function (n) { for (var k = 0; k < (n || 1); k++) stepCall(0.05); }
     };
+    if (!hands) {
+      hands = handsGroup();
+      hands.frustumCulled = false;
+      scene.add(hands);
+    }
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
     host.appendChild(hudFor(room));
@@ -733,21 +813,27 @@
     if (!running) return;
     raf = requestAnimationFrame(loop);
     var nowT = performance.now();
-    // the call runs on real elapsed time, not on frames: on a slow machine the
-    // old 0.05 s clamp stretched a ten second call into a minute and a half.
-    var real = lastT ? Math.min(0.25, (nowT - lastT) / 1000) : 0.016;
+    // the room's clock is real time, not frames. A clamped dt still ran the scene
+    // slow below 20 fps, so the call advances in fixed 1/60 steps and catches up
+    // to however much real time has actually passed since the last frame.
+    var dt = lastT ? Math.min(0.25, (nowT - lastT) / 1000) : 0.016;
     lastT = nowT;
-    accT += real;
+    accT += dt;
     var guard = 0;
     while (accT >= FIXED && guard++ < 16) { stepCall(FIXED); accT -= FIXED; }
     var sp = walk * 0.016;
     var fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    var wantsMove = keys.w || keys.s || keys.a || keys.d ||
+                    keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
+    if (sitting && wantsMove) stand();
+    if (!sitting) {
     if (keys.w || keys.ArrowUp) camera.position.addScaledVector(fwd, sp);
     if (keys.s || keys.ArrowDown) camera.position.addScaledVector(fwd, -sp);
     if (keys.a || keys.ArrowLeft) camera.position.addScaledVector(right, -sp);
     if (keys.d || keys.ArrowRight) camera.position.addScaledVector(right, sp);
-    if (roomRef) {
+    }
+    if (!sitting && roomRef) {
       camera.position.x = Math.min(roomRef.w - 0.35, Math.max(0.35, camera.position.x));
       camera.position.z = Math.min(roomRef.d - 0.35, Math.max(0.35, camera.position.z));
     }
@@ -757,15 +843,51 @@
     // a nameplate a metre from the eye filled half the frame and read as a
     // billboard on the floor. It fades out as it gets close and shrinks a little,
     // so a label never beats the object it names.
-    if (roomRef && roomRef.people) roomRef.people.forEach(function (p) {
-      if (!p.tag) return;
-      var d = camera.position.distanceTo(p.tag.position);
-      var fade = Math.min(1, Math.max(0, (d - 1.6) / 0.8));
-      p.tag.visible = fade > 0.02;
-      if (p.tag.material) p.tag.material.opacity = fade;
-      var sc2 = Math.min(1, d / 2.6), sc3 = Math.max(sc2, 0.3);
-      p.tag.scale.set(0.98 * sc3, 0.25 * sc3, 1);
-    });
+    // one name at a time, for the person you are actually looking at. Nine
+    // floating plates at once is a spreadsheet, not a place; the tag you keep is
+    // the one nearest the middle of the view, and the guest you called wins the
+    // tie while they are walking.
+    if (roomRef && roomRef.people) {
+      var shown = null, bestScore = -1;
+      roomRef.people.forEach(function (p, pi) {
+        if (!p.tag) return;
+        p.tag.visible = false;
+        // judge "looked at" by the head, not by the plate: the plate sits at
+        // desk height and is hidden behind the desk the moment you look down at
+        // someone, so a plate-centred test never fires
+        var head = new THREE.Vector3(p.tag.position.x, 1.42, p.tag.position.z);
+        var d = camera.position.distanceTo(head);
+        if (d < 1.2 || d > 8.5) return;
+        var v = head.project(camera);
+        if (v.z > 1 || v.z < -1) return;
+        if (Math.abs(v.x) > 0.42 || v.y > 0.34 || v.y < -0.62) return;
+        var off = Math.sqrt(v.x * v.x + v.y * v.y);
+        var score = (1 - off / 0.7) + ((act.on && act.who === pi) ? 0.9 : 0);
+        if (score > bestScore) { bestScore = score; shown = p; }
+      });
+      if (shown) {
+        var sd = camera.position.distanceTo(shown.tag.position);
+        var sc3 = Math.max(0.3, Math.min(1, sd / 2.6));
+        shown.tag.visible = true;
+        shown.tag.scale.set(0.98 * sc3, 0.25 * sc3, 1);
+        if (shown.tag.material) shown.tag.material.opacity = Math.min(1, Math.max(0.45, (7.5 - sd) / 2.5));
+      }
+    }
+    if (hands) {
+      var moving = keys.w || keys.s || keys.a || keys.d ||
+                   keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
+      bob += dt * (moving ? 8.2 : 1.5);
+      bobAmt += ((moving ? 1 : 0) - bobAmt) * Math.min(1, dt * 6);
+      hands.visible = !sitting && bobAmt > 0.06;
+      hands.position.copy(camera.position);
+      hands.quaternion.copy(camera.quaternion);
+      var stepY = Math.sin(bob) * (0.004 + 0.016 * bobAmt);
+      var swayX = Math.sin(bob * 0.5) * (0.002 + 0.010 * bobAmt);
+      hands.translateX(swayX);
+      hands.translateY(stepY);
+      hands.rotateZ(Math.sin(bob * 0.5) * (0.004 + 0.016 * bobAmt));
+      hands.rotateX(Math.cos(bob) * 0.010 * bobAmt);
+    }
     renderer.render(scene, camera);
   }
 
@@ -785,5 +907,41 @@
   });
   document.addEventListener('pointerup', function () { dragging = false; });
 
-  window.ROOM_3D = { start: start, stop: stop };
+  // --- sitting in the meeting: the camera goes to the far side of the table,
+  // down to a seated eye height, looking back across it into the room
+  function seatSpot() {
+    var table = (roomRef && roomRef.props || []).filter(function (pr) { return pr.kind === 'meeting'; })[0];
+    if (!table) return null;
+    return { x: table.x, z: table.z + 0.74, tx: table.x, tz: table.z - 1.2 };
+  }
+  function sit() {
+    if (sitting || !camera) return false;
+    var st = seatSpot();
+    if (!st) return false;
+    standFrom = camera.position.clone();
+    standYaw = yaw; standPitch = pitch;
+    sitting = true;
+    camera.position.set(st.x, 1.26, st.z);
+    yaw = Math.atan2(-(st.tx - st.x), -(st.tz - st.z));
+    pitch = -0.06;
+    if (hands) hands.visible = false;
+    return true;
+  }
+  function stand() {
+    if (!sitting) return false;
+    sitting = false;
+    if (standFrom) camera.position.copy(standFrom);
+    yaw = standYaw; pitch = standPitch;
+    return true;
+  }
+
+  window.ROOM_3D = {
+    start: start, stop: stop,
+    call: function (i) { startCall(typeof i === 'number' ? i : 0); },
+    sit: sit, stand: stand,
+    isSitting: function () { return sitting; },
+    dismiss: function () { if (act && act.phase === 'seated') { act.leave = true; return true; } return false; },
+    inMeeting: function () { return !!(act && act.on); },
+    guestSeated: function () { return !!(act && act.phase === 'seated'); }
+  };
 })();

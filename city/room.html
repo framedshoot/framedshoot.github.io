@@ -67,6 +67,27 @@
     background: #f4ecd8; color: #1a1c2e; border: 1px solid #f4ecd8; }
   .ocopy:active { transform: translateY(1px); }
   .ofoot { flex: 1 1 100%; font-size: 11px; color: #a9a08a; }
+  #meeting { position: absolute; left: 10px; bottom: 118px; width: 330px; z-index: 40;
+    background: rgba(12,14,24,.94); border: 1px solid rgba(244,236,216,.22); border-radius: 10px;
+    padding: 10px 12px 11px; box-shadow: 0 18px 44px rgba(0,0,0,.55); }
+  #meeting[hidden] { display: none; }
+  .mhead { display: flex; align-items: center; gap: 8px; }
+  .mlabel { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #d9cfae; }
+  .mclose { margin-left: auto; background: none; border: 0; color: #c9c0ac; font: 16px/1 inherit; cursor: pointer; padding: 0 2px; }
+  .mnote { font-size: 11px; color: #c9c0ac; margin: 6px 0 8px; line-height: 1.4; }
+  .mlist { display: flex; flex-direction: column; gap: 6px; }
+  .mrow { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px;
+    background: rgba(244,236,216,.06); border: 1px solid rgba(244,236,216,.16); }
+  .mrow .nm { flex: 1; font-size: 12px; color: #f4ecd8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mrow .nm em { font-style: normal; color: #9aa3c0; font-size: 10.5px; letter-spacing: .04em; margin-left: 6px; }
+  .mrow .why { font-size: 10px; color: #d99a1f; }
+  .mrow button { font: inherit; font-size: 11px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    background: #f4ecd8; color: #1a1c2e; border: 0; }
+  .mrow button:disabled { opacity: .45; cursor: default; }
+  .mfoot { display: flex; align-items: center; gap: 9px; margin-top: 9px; }
+  .mbtn { font: inherit; font-size: 11.5px; padding: 6px 11px; border-radius: 7px; cursor: pointer; white-space: nowrap;
+    background: rgba(244,236,216,.1); color: #f4ecd8; border: 1px solid rgba(244,236,216,.3); }
+  .mhint { font-size: 10px; color: #a9a08a; line-height: 1.35; margin-top: 7px; }
 </style>
 <style id="fsgCss">html.fsg-locked{overflow:hidden} #fsGate{display:none} html.fsg-locked #fsGate{display:flex} html.fsg-locked body>*:not(#fsGate){visibility:hidden!important} #fsGate{position:fixed;inset:0;z-index:2147483000;align-items:center; justify-content:center;padding:24px;background:#f7efe1; background-image:radial-gradient(120% 80% at 50% 0%,#fffdf7 0%,#f7efe1 55%,#f0e5d2 100%); color:#2f2418;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%} #fsGate .fsg-card{width:100%;max-width:340px;background:#fffdf7;border:1px solid rgba(122,92,58,.22); border-radius:16px;padding:22px 20px 18px;box-shadow:0 18px 44px -20px rgba(70,48,20,.45)} #fsGate .fsg-mark{width:34px;height:34px;border-radius:9px;background:#0e0e11;display:flex; align-items:center;justify-content:center;margin-bottom:12px} #fsGate .fsg-mark svg{width:20px;height:20px;display:block} #fsGate h1{margin:0 0 4px;font-size:16px;font-weight:650;letter-spacing:-.01em} #fsGate p{margin:0 0 14px;font-size:12.5px;line-height:1.5;color:#7c6448} #fsGate label{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase; color:#9a8264;font-weight:650;margin:0 0 6px} #fsGate input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px; border:1px solid rgba(122,92,58,.30);background:#fffef9;color:#2f2418;font:inherit;font-size:15px} #fsGate input:focus{outline:none;border-color:#e8c36b;box-shadow:0 0 0 3px rgba(232,195,107,.28)} #fsGate button{width:100%;box-sizing:border-box;margin-top:10px;padding:11px 12px;border-radius:10px; border:0;background:#0e0e11;color:#f7efe1;font:inherit;font-weight:600;font-size:13.5px;cursor:pointer} #fsGate button:disabled{opacity:.5;cursor:default} #fsGate button.ghost{background:transparent;color:#2f2418;border:1px solid rgba(122,92,58,.28);margin-top:8px} #fsGate .fsg-err{min-height:16px;margin-top:9px;font-size:12px;color:#c2503f} #fsGate .fsg-fine{margin:14px 0 0;font-size:11px;line-height:1.45;color:#9a8264} #fsGate .fsg-keep{margin:11px 0 0;font-size:11.5px;color:#7c6448}</style>
 <script>try{if(localStorage.getItem('framegate.token.v2')){document.documentElement.classList.remove('fsg-locked')}}catch(e){}</script>
@@ -97,6 +118,7 @@
     <div class="tabs">
       <button class="tab is-on" id="tabIso" type="button">Isometric</button>
       <button class="tab" id="tabFp" type="button">First person</button>
+      <button class="tab" id="tabMeet" type="button">Meeting</button>
       <span id="fpNote" hidden style="font-size:11px;color:#a9a08a;align-self:center">first person needs a larger screen</span>
     </div>
   </header>
@@ -104,6 +126,19 @@
     <div id="iso"></div>
     <div id="fp"></div>
     <div id="hint" hidden>Drag to look · W A S D or arrows to walk</div>
+  </div>
+  <div id="meeting" hidden>
+    <div class="mhead">
+      <span class="mlabel">Meeting room</span>
+      <button class="mclose" id="mClose" type="button" aria-label="Close">&#215;</button>
+    </div>
+    <div class="mnote" id="mNote"></div>
+    <div class="mlist" id="mList"></div>
+    <div class="mfoot">
+      <button class="mbtn" id="mSit" type="button">Sit at the table</button>
+      <button class="mbtn" id="mDismiss" type="button" hidden>Dismiss the guest</button>
+    </div>
+    <div class="mhint">Only the people who matter are called. Everyone else stays at their desk.</div>
   </div>
   <div id="orders">
     <div class="ohead">
@@ -209,6 +244,85 @@
     });
   }
 
+  // ---- the meeting room. Only the people who matter are called: blocked, then
+  // waiting, then due. If none of those, the busiest desks are offered under a
+  // heading that says plainly they are the busiest, not the important ones.
+  // Each row carries the worker's own stable id, because two desks on a floor
+  // can both be called "Desk" and a list of two identical names is unreadable.
+  function shortCode(id) {
+    var t = String(id || '').replace(/[^a-z0-9]/gi, '');
+    return t.slice(-4).toUpperCase() || '\u2014';
+  }
+
+  function fmtWhen(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+    } catch (e) { return String(iso).slice(0, 16).replace('T', ' '); }
+  }
+
+  function peopleHere(rm) {
+    var ws = (window.CITY_STATE && window.CITY_STATE.workers) || [];
+    var used = {};
+    return rm.people.map(function (p, i) {
+      var match = ws.filter(function (x) {
+        return x.company === rm.company.id && (x.role || 'Desk') === p.role && !used[x.id];
+      })[0];
+      if (match) used[match.id] = 1;
+      var w = match || {};
+      var why = '', rank = 9;
+      if (p.state === 'blocked') { why = 'blocked'; rank = 0; }
+      else if (p.state === 'waiting') { why = 'waiting on something'; rank = 1; }
+      else if (w.expires) { why = 'due ' + fmtWhen(w.expires); rank = 2; }
+      else if (p.state === 'working') { why = 'busiest desk here'; rank = 8; }
+      return { i: i, role: p.role, state: p.state, why: why, rank: rank, code: shortCode(w.id || (rm.company.id + i)) };
+    }).filter(function (r) { return r.rank < 9; });
+  }
+
+  function addRow(list, r, important) {
+    var el = document.createElement('div');
+    el.className = 'mrow';
+    el.innerHTML = '<span class="nm">' + r.role + '<em>' + r.code + '</em></span>' +
+      '<span class="why"' + (important ? '' : ' style="color:#a9a08a"') + '>' + r.why + '</span>' +
+      '<button type="button">Call</button>';
+    var b = el.querySelector('button');
+    b.addEventListener('click', function () {
+      b.disabled = true; b.textContent = 'Called';
+      callPerson(r.i);
+    });
+    list.appendChild(el);
+  }
+
+  function paintMeeting(rm) {
+    var list = document.getElementById('mList');
+    var note = document.getElementById('mNote');
+    var all = peopleHere(rm);
+    var important = all.filter(function (r) { return r.rank < 8; });
+    var busy = all.filter(function (r) { return r.rank === 8; });
+    list.innerHTML = '';
+    important.sort(function (a, b) { return a.rank - b.rank; });
+    if (important.length) {
+      note.textContent = important.length + ' of ' + rm.people.length + ' on this floor are worth calling.';
+      important.slice(0, 3).forEach(function (r) { addRow(list, r, true); });
+      return;
+    }
+    if (busy.length) {
+      note.textContent = 'Nobody here is blocked, waiting or due. These are the busiest desks, not the important ones.';
+      busy.slice(0, 2).forEach(function (r) { addRow(list, r, false); });
+      return;
+    }
+    note.textContent = 'Nobody on this floor is blocked, waiting, due or at work.';
+  }
+
+  function callPerson(i) {
+    var go = function () {
+      if (window.ROOM_3D && window.ROOM_3D.call) window.ROOM_3D.call(i);
+    };
+    if (window.ROOM_3D) { show('fp'); go(); return; }
+    window.CITY_LOAD_3D(function () { tabFp.textContent = 'First person'; show('fp'); go(); });
+  }
+
   function show(which) {
     var isIso = which === 'iso';
     iso.style.display = isIso ? 'grid' : 'none';
@@ -245,6 +359,35 @@
       // the tablet reads the same state object this page just read
       window.CITY_STATE = st;
       if (window.CITY_TABLET) window.CITY_TABLET.refresh();
+
+      // meeting controls
+      document.getElementById('tabMeet').addEventListener('click', function () {
+        var el = document.getElementById('meeting');
+        el.hidden = !el.hidden;
+        if (!el.hidden) paintMeeting(room);
+      });
+      document.getElementById('mClose').addEventListener('click', function () {
+        document.getElementById('meeting').hidden = true;
+      });
+      var dismiss = document.getElementById('mDismiss');
+      setInterval(function () {
+        dismiss.hidden = !(window.ROOM_3D && window.ROOM_3D.guestSeated && window.ROOM_3D.guestSeated());
+      }, 500);
+      dismiss.addEventListener('click', function () {
+        if (window.ROOM_3D && window.ROOM_3D.dismiss) window.ROOM_3D.dismiss();
+        dismiss.hidden = true;
+      });
+      document.getElementById('mSit').addEventListener('click', function () {
+        var b2 = this;
+        var doSit = function () {
+          if (!window.ROOM_3D) return;
+          if (window.ROOM_3D.isSitting && window.ROOM_3D.isSitting()) { window.ROOM_3D.stand(); b2.textContent = 'Sit at the table'; }
+          else { window.ROOM_3D.sit(); b2.textContent = 'Stand up'; }
+        };
+        if (!window.ROOM_3D) { window.CITY_LOAD_3D(function () { tabFp.textContent = 'First person'; show('fp'); doSit(); }); return; }
+        if (!fp.classList.contains('is-on')) show('fp');
+        doSit();
+      });
     })
     .catch(function () {
       document.getElementById('roomSub').textContent = 'no reading — the room cannot be drawn without live state';
