@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T20:39:17+05:45",
- "generated_at_utc": "2026-12-27T14:54:17+00:00",
+ "generated_at": "2026-12-27T20:54:23+05:45",
+ "generated_at_utc": "2026-12-27T15:09:23+00:00",
  "totals": {
-  "workers": 24,
-  "working": 16,
+  "workers": 18,
+  "working": 11,
   "waiting": 0,
-  "idle": 8,
+  "idle": 7,
   "blocked": 0
  },
  "companies": [
@@ -34,8 +34,8 @@
    "id": "production",
    "name": "Production",
    "purpose": "Makes the films",
-   "workers": 9,
-   "working": 9,
+   "workers": 5,
+   "working": 5,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
-   "working": 3,
+   "workers": 3,
+   "working": 2,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -94,10 +94,10 @@
    "id": "sales",
    "name": "Sales",
    "purpose": "Outreach and revenue",
-   "workers": 2,
+   "workers": 1,
    "working": 1,
    "waiting": 0,
-   "idle": 1,
+   "idle": 0,
    "blocked": 0
   },
   {
@@ -153,22 +153,6 @@
    "expires": null
   },
   {
-   "id": "w392cd6",
-   "role": "Camera desk",
-   "company": "production",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:01:01Z"
-  },
-  {
-   "id": "w3a09f3",
-   "role": "Lighting",
-   "company": "production",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:00:11Z"
-  },
-  {
    "id": "w4512a6",
    "role": "Docs daily film",
    "company": "production",
@@ -177,28 +161,12 @@
    "expires": null
   },
   {
-   "id": "w5bb7a0",
-   "role": "Architecture",
-   "company": "production",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:00:10Z"
-  },
-  {
    "id": "wa3c6b8",
    "role": "Shorts daily",
    "company": "production",
    "state": "working",
    "wakes": 1,
    "expires": null
-  },
-  {
-   "id": "wb95c07",
-   "role": "Design desk",
-   "company": "production",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-27T15:04:53Z"
   },
   {
    "id": "wde8306",
@@ -233,14 +201,6 @@
    "expires": null
   },
   {
-   "id": "w4ef21d",
-   "role": "Access review",
-   "company": "infra",
-   "state": "working",
-   "wakes": 1,
-   "expires": "2026-12-27T15:04:59Z"
-  },
-  {
    "id": "w4fd3ef",
    "role": "Infra desk",
    "company": "infra",
@@ -263,14 +223,6 @@
    "state": "working",
    "wakes": 0,
    "expires": null
-  },
-  {
-   "id": "w69109e",
-   "role": "Product test",
-   "company": "sales",
-   "state": "idle",
-   "wakes": 0,
-   "expires": "2026-12-27T15:04:58Z"
   },
   {
    "id": "w823887",
