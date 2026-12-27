@@ -108,6 +108,19 @@
       }
     }
 
+    // the floor ramp: the corner furthest from the sun sits a value down, so the
+    // plate has depth instead of reading as one flat tan field
+    (function () {
+      var fa = iso(g, room.w, 0, ox, oy), fb = iso(g, room.w, room.d, ox, oy);
+      var fc = iso(g, 0, room.d, ox, oy), fd = iso(g, 0, 0, ox, oy);
+      var lg = g.createLinearGradient(fd.x, fd.y, fb.x, fb.y);
+      lg.addColorStop(0, 'rgba(24,18,12,0.02)');
+      lg.addColorStop(0.55, 'rgba(24,18,12,0.10)');
+      lg.addColorStop(1, 'rgba(24,18,12,0.26)');
+      g.fillStyle = lg;
+      g.beginPath(); g.moveTo(fa.x, fa.y); g.lineTo(fb.x, fb.y); g.lineTo(fc.x, fc.y); g.lineTo(fd.x, fd.y); g.closePath(); g.fill();
+    })()
+
     // a rug in the middle of the floor, so the room is not a bare plane
     room.props.filter(function (p) { return p.kind === 'rug'; }).forEach(function (rg) {
       var r1 = iso(g, rg.x - rg.w / 2, rg.z - rg.d / 2, ox, oy), r2 = iso(g, rg.x + rg.w / 2, rg.z - rg.d / 2, ox, oy);
@@ -206,6 +219,20 @@
 
     g.fillStyle = C.wallTop;
     g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w2.x, w2.y); g.lineTo(w2.x, w2.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath(); g.fill();
+    // the wall ramp: the left wall faces the sun and stays light at the top and
+    // falls away toward the floor and the far corner, so the two wall planes
+    // separate instead of reading as one flat value
+    (function () {
+      var lg = g.createLinearGradient(w0.x, w0.y - wallH, w0.x, w0.y);
+      lg.addColorStop(0, 'rgba(18,14,10,0.02)');
+      lg.addColorStop(0.55, 'rgba(18,14,10,0.10)');
+      lg.addColorStop(1, 'rgba(18,14,10,0.30)');
+      g.save();
+      g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w2.x, w2.y); g.lineTo(w2.x, w2.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath();
+      g.fillStyle = lg; g.fill();
+      g.restore();
+    })()
+
     // skirting line so the walls meet the floor
     g.strokeStyle = C.skirting; g.lineWidth = 2;
     g.beginPath(); g.moveTo(w0.x, w0.y - 2); g.lineTo(w1.x, w1.y - 2); g.stroke();
@@ -285,7 +312,7 @@
     });
     room.props.filter(function (p) { return p.kind === 'cabinet'; }).forEach(function (cb) {
       items.push({ z: cb.z + cb.d / 2, draw: function () {
-        shadow(g, cb.x - cb.w / 2, cb.z - cb.d / 2, cb.w, cb.d, ox, oy, 0.24);
+        shadow(g, cb.x - cb.w / 2, cb.z - cb.d / 2, cb.w, cb.d, ox, oy, 0.28, 1.0);
         box(g, cb.x - cb.w / 2, cb.z - cb.d / 2, cb.w, cb.d, 16, '#8a5326', '#5d3717', '#7d4a22', ox, oy);
         for (var dr = 0; dr < 3; dr++) {
           var t = iso(g, cb.x - cb.w / 2, cb.z - cb.d / 2 + 0.25 + dr * 0.5, ox, oy);
@@ -302,7 +329,7 @@
     // first person view puts them
     room.props.filter(function (p) { return p.kind === 'lift'; }).forEach(function (lf) {
       items.push({ z: lf.z + lf.d / 2, draw: function () {
-        shadow(g, lf.x - lf.w / 2, lf.z - lf.d / 2, lf.w, lf.d, ox, oy, 0.3);
+        shadow(g, lf.x - lf.w / 2, lf.z - lf.d / 2, lf.w, lf.d, ox, oy, 0.3, 2.4);
         box(g, lf.x - lf.w / 2, lf.z - lf.d / 2, lf.w, lf.d, 36, '#8e97a3', '#4d5666', '#6f7885', ox, oy);
         var d0 = iso(g, lf.x - lf.w / 2, lf.z, ox, oy);
         rect(g, d0.x, d0.y - 34, 3, 32, '#3c4453');
@@ -327,7 +354,7 @@
           var cx = mt.x + c2[0] * (mt.w / 2 + 0.30), cz = mt.z + c2[1] * (mt.d / 2 + 0.30);
           box(g, cx - 0.22, cz - 0.22, 0.44, 0.44, 11, '#3a3f55', '#22263a', '#2f3448', ox, oy);
         });
-        shadow(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, ox, oy, 0.28);
+        shadow(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, ox, oy, 0.30, 0.78);
         box(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, 11, '#a8683a', '#6b3f1c', '#8a5326', ox, oy);
       } });
     });
@@ -346,17 +373,48 @@
     return out;
   }
 
-  // a soft shadow thrown on the floor, so nothing floats
-  function shadow(g, x, z, w, d, ox, oy, alpha) {
-    var a = iso(g, x + 0.35, z + 0.3, ox, oy), b = iso(g, x + w + 0.35, z + 0.3, ox, oy);
-    var c = iso(g, x + w + 0.35, z + d + 0.3, ox, oy), e = iso(g, x + 0.35, z + d + 0.3, ox, oy);
-    g.fillStyle = 'rgba(40,22,10,' + (alpha || 0.22) + ')';
+  // Cast shadows along the same sun as the first-person room: it stands low on
+  // the -x side, so a shadow runs out to +x and its far edge is sheared by the
+  // height of the thing casting it. The footprint slid sideways reads as a
+  // second piece of furniture; the footprint extended along the ray does not.
+  var SUN = 0.42;   // room units of shadow per unit of height
+  // Half the opacity and a feathered edge: the shadow is here to stop the
+  // furniture floating, not to be a second drawing of it. At full strength it
+  // arrived as a crisp block a third darker than the floor, which is a different
+  // register from the soft, warm, flat-shaded room around it.
+  var SHADOW_GAIN = 0.5;
+  var SHADOW_BLUR = 1.3;   // art pixels
+  function shadow(g, x, z, w, d, ox, oy, alpha, h) {
+    if (window.__noShadow) return;
+    var len = (h === undefined ? 0.8 : h) * SUN;
+    var a = iso(g, x, z, ox, oy), b = iso(g, x + w + len, z, ox, oy);
+    var c = iso(g, x + w + len, z + d, ox, oy), e = iso(g, x, z + d, ox, oy);
+    g.save();
+    try { g.filter = 'blur(' + SHADOW_BLUR + 'px)'; } catch (err) {}
+    g.fillStyle = 'rgba(34,22,12,' + (alpha || 0.22) * SHADOW_GAIN + ')';
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(e.x, e.y); g.closePath(); g.fill();
+    g.restore();
+  }
+
+  // a person's shadow: their own narrow footprint, long, with the head end
+  // rounded, so it reads as a person and not as a small box
+  function personShadow(g, p, ox, oy) {
+    if (window.__noShadow) return;
+    var len = 1.62 * SUN;
+    var a = iso(g, p.x - 0.17, p.z - 0.17, ox, oy), b = iso(g, p.x + 0.17 + len, p.z - 0.17, ox, oy);
+    var c = iso(g, p.x + 0.17 + len, p.z + 0.17, ox, oy), e = iso(g, p.x - 0.17, p.z + 0.17, ox, oy);
+    var hd = iso(g, p.x + len, p.z, ox, oy);
+    g.save();
+    try { g.filter = 'blur(' + SHADOW_BLUR + 'px)'; } catch (err) {}
+    g.fillStyle = 'rgba(34,22,12,' + 0.30 * SHADOW_GAIN + ')';
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(e.x, e.y); g.closePath(); g.fill();
+    g.beginPath(); g.ellipse(hd.x, hd.y, 7, 4, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
   }
 
   function desk(g, d, ox, oy) {
     var h = 11;
-    shadow(g, d.x - d.w / 2, d.z - d.d / 2, d.w, d.d, ox, oy, 0.26);
+    shadow(g, d.x - d.w / 2, d.z - d.d / 2, d.w, d.d, ox, oy, 0.30, 0.78);
     // legs
     var l1 = iso(g, d.x - d.w / 2 + 0.1, d.z + d.d / 2 - 0.1, ox, oy);
     var l2 = iso(g, d.x + d.w / 2 - 0.1, d.z + d.d / 2 - 0.1, ox, oy);
@@ -397,7 +455,7 @@
     var col = C.shirt[(p.role.length + p.role.charCodeAt(0)) % C.shirt.length];
     var skin = C.skin[p.role.charCodeAt(0) % C.skin.length];
     var hair = ['#2b2118', '#5a3a22', '#8a6a3a', '#1b1e33'][p.role.charCodeAt(1) % 4];
-    shadow(g, p.x - 0.25, p.z - 0.2, 0.5, 0.5, ox, oy, 0.2);
+    shadow(g, p.x - 0.22, p.z - 0.22, 0.44, 0.44, ox, oy, 0.34, 1.55);
     // chair: five-star base, seat, back
     rect(g, b.x - 6, b.y - 2, 13, 2, '#20243a');
     rect(g, b.x - 1, b.y - 3, 2, 3, '#3a3f55');
