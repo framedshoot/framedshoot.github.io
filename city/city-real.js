@@ -2322,6 +2322,50 @@ export function initCityReal(opts) {
   // the props desk reads this global, so the swap keeps it alive
   if (typeof window !== 'undefined' && opts.place !== false) window.CITY_PLACE = CITY_PLACE;
 
+
+  // ---- one draw call per material
+  // Every mesh here is a direct child of the city group and its geometry is
+  // already in world space (Part.build applies each primitive's transform), so a
+  // merge is a concatenation, not a matrix job. The tap target is screen-space -
+  // the page walks into a room by projecting buildingPoint(id), never by
+  // raycasting a mesh - so merging cannot break it.
+  // What must not merge: anything the hour switches by reference (the night
+  // props), the tower envelope the reflection capture hides, and glass, which
+  // keeps its own transparent pass.
+  (function mergeByMaterial() {
+    var keep = {};
+    if (NIGHT) ['lampPts', 'poolPts', 'beaconPts', 'winMesh'].forEach(function (k) {
+      if (NIGHT[k]) keep[NIGHT[k].id] = 1;
+    });
+    towerSkin.forEach(function (o) { if (o) keep[o.id] = 1; });
+    var groups = {}, order = [];
+    world.children.forEach(function (m) {
+      if (!m.isMesh || m.isInstancedMesh || keep[m.id]) return;
+      var mat = Array.isArray(m.material) ? m.material[0] : m.material;
+      var g = m.geometry;
+      if (!mat || !g || mat.transparent) return;
+      if (!g.attributes.position || !g.attributes.normal || !g.attributes.color) return;
+      var key = mat.uuid + '|' + (m.castShadow ? 1 : 0);
+      if (!groups[key]) { groups[key] = { mat: mat, items: [], cast: m.castShadow, recv: m.receiveShadow }; order.push(key); }
+      groups[key].items.push(m);
+    });
+    var saved = 0;
+    order.forEach(function (k) {
+      var grp = groups[k];
+      if (grp.items.length < 2) return;
+      var merged = mergeGeos(grp.items.map(function (m) { return m.geometry.clone(); }));
+      merged.userData.tris = grp.items.reduce(function (a, m) { return a + (m.geometry.userData.tris || 0); }, 0);
+      var mesh = new T.Mesh(merged, grp.mat);
+      mesh.castShadow = grp.cast;
+      mesh.receiveShadow = grp.recv;
+      mesh.frustumCulled = true;
+      grp.items.forEach(function (m) { world.remove(m); });
+      world.add(mesh);
+      saved += grp.items.length - 1;
+    });
+    world.userData.mergedCalls = saved;
+  })();
+
   var api;
   var shadowsOn = true;
   return {

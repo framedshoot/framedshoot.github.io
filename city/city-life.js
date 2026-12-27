@@ -607,8 +607,14 @@ function installTap() {
 }
 
 // ---------------------------------------------------------------- wiring
+function bust(url) {
+  // a URL that already carries a query string gets '&t=', not a second '?'.
+  // The old '?' after '?v=...' made one long value for the first parameter, so
+  // the buster was inert and the file was re-downloaded on every load.
+  return url + (url.indexOf('?') >= 0 ? '&t=' : '?t=') + Date.now();
+}
 function load(url, fallback) {
-  return fetch(url + '?t=' + Date.now(), { cache: 'no-store' })
+  return fetch(bust(url), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
     .catch(function () { return fallback; });
 }
@@ -659,7 +665,15 @@ export function initCityLife(opts) {
   var meetingsUrl = opts.meetingsUrl || 'meetings.json';
   var buildsUrl = opts.buildsUrl || 'builds.json';
 
-  var ready = Promise.all([load(stateUrl, null), load(meetingsUrl, null), load(buildsUrl, null)])
+  // The page has already asked for state.json by the time it builds the city.
+  // When it hands that promise over we use it and do not ask again: same data,
+  // one round trip, and the promise is what orders the two.
+  var stateReq = opts.statePromise
+    ? Promise.resolve(opts.statePromise)
+        .then(function (j) { return j || load(stateUrl, null); })
+        .catch(function () { return load(stateUrl, null); })
+    : load(stateUrl, null);
+  var ready = Promise.all([stateReq, load(meetingsUrl, null), load(buildsUrl, null)])
     .then(function (r) {
       state = r[0];
       meetings = (r[1] && r[1].meetings) || [];

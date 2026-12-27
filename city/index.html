@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-2315">
-<link rel="stylesheet" href="city.css?v20261227-2315">
-<link rel="stylesheet" href="panels.css?v20261227-2315">
-<link rel="stylesheet" href="design.css?v20261227-2315">
+<link rel="stylesheet" href="tokens.css?v20261228-0020">
+<link rel="stylesheet" href="city.css?v20261228-0020">
+<link rel="stylesheet" href="panels.css?v20261228-0020">
+<link rel="stylesheet" href="design.css?v20261228-0020">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-2315');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261228-0020');
   } catch (e) {}
 })();
 </script>
@@ -305,7 +305,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-2315"></script>
+<script src="vendor/three.min.js?v20261228-0020"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -542,7 +542,7 @@
       });
     }
     // aim at the middle of the district, at a little below the roofline
-    var az = 0.98, pol = 1.20;
+    var az = 1.04, pol = 1.20;
     window.__setCam({ tx: cx * s.x, ty: maxTop * s.x * 0.30, tz: cz * s.x, az: az, pol: pol, dist: 30 });
     function fits(dist) {
       window.__setCam({ dist: dist });
@@ -777,7 +777,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-2315';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261228-0020';
     }, true);
   }
   wire();
@@ -1030,7 +1030,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-2315').then((m) => {
+    import('./city-real.js?v20261228-0020').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1063,7 +1063,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261227-2315').then(function (mod) {
+      import('./city-life.js?v20261228-0020').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
@@ -1109,7 +1109,7 @@ function start() {
   // this page is usually driven by a headless screenshot run on a software
   // rasteriser: its frame rate says nothing about a phone, so the HUD says so
   const HEADLESS = /headless|swiftshader/i.test(navigator.userAgent || '') || !!(navigator.webdriver);
-  let last = performance.now(), frames = 0, acc = 0, fps = 0, frameMs = 0, lowFor = 0;
+  let last = performance.now(), frames = 0, acc = 0, fps = 0, frameMs = 0, lowFor = 0, highFor = 0;
   let stats = { triangles: 0, drawCalls: 0, drawnTriangles: 0, drawnDrawCalls: 0 };
 
   let loopErr = '';
@@ -1148,13 +1148,30 @@ function start() {
       frameMs = (acc / frames) * 1000;
       frames = 0; acc = 0;
       if (real) stats = real.stats();
-      if (fps < 24 && shadowsOn) { lowFor += 0.5; } else { lowFor = 0; }
-      if (lowFor >= 1.5) {
-        shadowsOn = false;
-        if (real) real.setShadows(false);
-        droppedFor = 'frame rate ' + fps.toFixed(1) + '/s';
-        badge.style.display = 'block';
-        badge.textContent = 'shadows off automatically - ' + droppedFor;
+      // the drop is a phone safety valve, not a capture setting. A headless run
+      // has no GPU, so its frame rate says nothing about a device and must never
+      // turn shadows off - that is why every still taken of this page tonight
+      // was a flat, shadowless city.
+      if (!HEADLESS) {
+        if (fps < 24 && shadowsOn) { lowFor += 0.5; } else if (fps >= 24) { lowFor = 0; }
+        if (shadowsOn && lowFor >= 1.5) {
+          shadowsOn = false;
+          if (real) real.setShadows(false);
+          droppedFor = 'frame rate ' + fps.toFixed(1) + '/s';
+          badge.style.display = 'block';
+          badge.textContent = 'shadows off automatically - ' + droppedFor;
+          highFor = 0;
+        } else if (!shadowsOn) {
+          // and it is recoverable: one bad second must not cost the session
+          if (fps >= 40) { highFor += 0.5; } else { highFor = 0; }
+          if (highFor >= 4) {
+            shadowsOn = true;
+            if (real) real.setShadows(true);
+            droppedFor = null;
+            badge.style.display = 'none';
+            highFor = 0;
+          }
+        }
       }
     }
     // the readout is written every frame so it is never stale, including on
