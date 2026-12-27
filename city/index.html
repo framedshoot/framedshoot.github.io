@@ -363,6 +363,103 @@
   }
 })();
 
+
+// ---- A. frame the district, do not crop it. The camera is computed from the
+// bounds of the ten plots, so a wider window shows more city at the same scale
+// instead of the same city with more empty ground around it.
+(function () {
+  'use strict';
+  window.__fitLoaded = true;
+  var K = 0.4;
+  var fitting = false;
+  function fitDistrict() {
+    if (!window.CITY_REAL || !window.__setCam || !window.__project) return;
+    var real = window.CITY_REAL;
+    var bs = null;
+    try { bs = real.buildings(); } catch (e) { return; }
+    if (!bs || !bs.length) { window.__fitWhy = 'no buildings'; return; }
+    var s = real.group.scale;
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9, maxTop = 0;
+    bs.forEach(function (b) {
+      var x = b.cx / K, z = b.cz / K, top = b.top / K;
+      minX = Math.min(minX, x - 3.4); maxX = Math.max(maxX, x + 3.4);
+      minZ = Math.min(minZ, z - 3.4); maxZ = Math.max(maxZ, z + 3.4);
+      maxTop = Math.max(maxTop, top);
+    });
+    var padX = (maxX - minX) * 0.01, padZ = (maxZ - minZ) * 0.01;
+    minX -= padX; maxX += padX; minZ -= padZ; maxZ += padZ;
+    var cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    var W = window.innerWidth, H = window.innerHeight;
+    // the chrome sits on top; keep the district out from under it
+    var topGuard = Math.max(70, H * 0.12), bottomGuard = H * 0.04, sideGuard = W * 0.03;
+    // the visible mass is the buildings themselves: each roof and each base.
+    // Fitting the ground rectangle instead backs the camera off for empty
+    // ground nobody is looking at, which is exactly the complaint.
+    var corners = [];
+    bs.forEach(function (b) {
+      var x = b.cx / K, z = b.cz / K, top = b.top / K;
+      corners.push(new THREE.Vector3(x, 0, z).multiply(s));
+      corners.push(new THREE.Vector3(x, top, z).multiply(s));
+      corners.push(new THREE.Vector3(x - 2.6, 0, z - 2.6).multiply(s));
+      corners.push(new THREE.Vector3(x + 2.6, 0, z + 2.6).multiply(s));
+    });
+    // aim at the middle of the district, at a little below the roofline
+    var az = 0.98, pol = 1.20;
+    window.__setCam({ tx: cx * s.x, ty: maxTop * s.x * 0.30, tz: cz * s.x, az: az, pol: pol, dist: 30 });
+    function fits(dist) {
+      window.__setCam({ dist: dist });
+      for (var i = 0; i < corners.length; i++) {
+        var p = window.__project(corners[i].x, corners[i].y, corners[i].z);
+        if (p.x < sideGuard || p.x > W - sideGuard) return false;
+        if (p.y < topGuard || p.y > H - bottomGuard) return false;
+      }
+      return true;
+    }
+    // converge on the distance by measuring the projected span and scaling it
+    // to the frame, a few times: monotonic in distance, so this lands fast
+    var dist = 30;
+    var stage = document.getElementById('stage');
+    var SW = stage ? stage.clientWidth : W, SH = stage ? stage.clientHeight : H;
+    for (var pass = 0; pass < 8; pass++) {
+      window.__setCam({ dist: dist });
+      var minPx = 1e9, maxPx = -1e9, minPy = 1e9, maxPy = -1e9;
+      for (var i = 0; i < corners.length; i++) {
+        var q = window.__project(corners[i].x, corners[i].y, corners[i].z);
+        if (q.x < minPx) minPx = q.x; if (q.x > maxPx) maxPx = q.x;
+        if (q.y < minPy) minPy = q.y; if (q.y > maxPy) maxPy = q.y;
+      }
+      var spanX = Math.max(1, maxPx - minPx), spanY = Math.max(1, maxPy - minPy);
+      var availX = SW - 2 * (SW * 0.04), availY = SH - topGuard - bottomGuard;
+      var f = Math.min(availX / spanX, availY / spanY);
+      dist = Math.max(14, Math.min(120, dist / f));
+    }
+    window.__setCam({ dist: dist });
+    var best = dist;
+    window.__fitDist = +best.toFixed(2);
+  }
+  window.__fitDistrict = function () { try { fitDistrict(); } catch (e) { window.__fitErr = String(e && e.message || e); } };
+  function run() {
+    if (fitting) return;
+    fitting = true;
+    fitDistrict();
+    fitting = false;
+  }
+  var tries = 0;
+  (function wait() {
+    if (window.CITY_REAL && window.__setCam && window.__project) { setTimeout(run, 60); return; }
+    if (++tries < 100) setTimeout(wait, 200);
+  })();
+  var t = null;
+  addEventListener('resize', function () { clearTimeout(t); t = setTimeout(run, 250); });
+  // belt and braces: the module and this script load in either order, so keep
+  // asking until the district has actually been fitted once
+  var asked = 0;
+  var iv = setInterval(function () {
+    if (window.__fitDist != null || ++asked > 60) { clearInterval(iv); return; }
+    if (window.CITY_REAL && window.__setCam && window.__project) run();
+  }, 250);
+})();
+
 // ---- A/B/C appended: de-collision, and a click that walks into the room ----
 (function () {
   'use strict';
@@ -694,6 +791,23 @@ function start() {
     camera.lookAt(TARGET);
   }
   place();
+  // the page fits the district from its own bounds, so it needs to move the
+  // camera and to project a world point without owning either
+  window.__setCam = function (o) {
+    if (o.tx !== undefined) TARGET.x = o.tx;
+    if (o.ty !== undefined) TARGET.y = o.ty;
+    if (o.tz !== undefined) TARGET.z = o.tz;
+    if (o.dist) cam.dist = o.dist;
+    if (o.az !== undefined) cam.az = o.az;
+    if (o.pol !== undefined) cam.pol = o.pol;
+    place();
+  };
+  window.__project = function (x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return { x: (v.x * 0.5 + 0.5) * stageEl.clientWidth, y: (-v.y * 0.5 + 0.5) * stageEl.clientHeight };
+  };
+  window.__fov = camera.fov;
+  setTimeout(function () { if (window.__fitDistrict) window.__fitDistrict(); }, 0);
 
   // ---- ctrl + left-drag pans, plain drag turns. The old page's camera could
   // do both and he asked for the pan on his laptop; the arithmetic is the same
