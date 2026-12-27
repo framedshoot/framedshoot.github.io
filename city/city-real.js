@@ -1399,7 +1399,12 @@ function buildTown(MAT, towerSpec, PLAN) {
       } else {
         bodies.box(tw, th, td, bx, y, bz, bodyC);
       }
-      bodies.slab(tw * 1.045, 0.055, td * 1.045, bx, y + th, bz, trimC);
+      // the tier plate is INSET flush with the body, not proud of it: at 1.045
+      // it stood 0.30 m out of every facade, and at 390 that edge is ~3 px of
+      // anti-aliased trim, so each building read as a ladder of bright rungs
+      // across the ground. 0.995 keeps it a hair inside the wall plane so the
+      // two faces never land coplanar and z-fight.
+      bodies.slab(tw * 0.995, 0.055, td * 0.995, bx, y + th, bz, trimC);
       // window bands, one per storey, with a lit one here and there
       var nf = Math.max(1, Math.round(th / STOREY));
       var cols = Math.max(2, Math.round(tw / 0.78));
@@ -2468,3 +2473,5 @@ export function initCityReal(opts) {
     }
   };
 }
+
+// deployed as city-real.js?v20261228-2110 on 2026-12-27: tier floor plates inset flush.
