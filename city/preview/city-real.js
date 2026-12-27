@@ -1363,6 +1363,7 @@ export function initCityReal(opts) {
 
   var env = skyCube(opts.envSize || 128);
   var MAT = makeMaterials(env);
+  var drawn = { triangles: 0, calls: 0 };
   var group = new T.Group();
   group.name = 'city-real';
 
@@ -1592,7 +1593,15 @@ export function initCityReal(opts) {
     cut: cut,
     update: updateCity,
     frame: function (now) { updateCity(0.016, camera); return hourNow; },
-    render: function () { if (renderer && scene && camera) renderer.render(scene, camera); },
+    // the renderer knows what actually reached the GPU (after frustum culling,
+    // and after the night meshes switch themselves off by hour); keep that
+    // beside the scene total so the page can quote the drawn number honestly
+    render: function () {
+      if (!renderer || !scene || !camera) return;
+      renderer.render(scene, camera);
+      var inf = renderer.info && renderer.info.render;
+      if (inf) { drawn.triangles = inf.triangles; drawn.calls = inf.calls; }
+    },
     // the auto-quality ladder turns shadows off first on a slow phone
     shadows: true,
     setShadows: function (on) {
@@ -1603,15 +1612,30 @@ export function initCityReal(opts) {
     },
     fog: { near: 30, far: 160 },
     night: NIGHT_ENABLED,
+    // triangles / drawCalls are what the scene holds with the night meshes at
+    // their current visibility; drawnTriangles / drawnDrawCalls are what the
+    // last render actually submitted. They differ by frustum culling and by
+    // the hour, so quote whichever you mean - the page shows both.
     stats: function () {
       var t2 = 0, d2 = 0;
       group.traverse(function (o) {
-        if (!o.isMesh || !o.visible) return;
-        var g = o.geometry;
-        t2 += g.userData.tris || (g.index ? g.index.count / 3 : 0);
-        d2++;
+        // point clouds and sprites are draw calls too; counting only meshes
+        // made the city total look smaller than the frame the GPU drew
+        if (!o.visible) return;
+        if (o.isMesh) {
+          var g = o.geometry;
+          t2 += g.userData.tris || (g.index ? g.index.count / 3 : 0);
+          d2++;
+        } else if (o.isPoints || o.isSprite) {
+          d2++;
+        }
       });
-      return { triangles: Math.round(t2), drawCalls: d2 };
+      var ts = Math.round(t2);
+      return {
+        triangles: ts, drawCalls: d2,
+        drawnTriangles: drawn.triangles || ts,
+        drawnDrawCalls: drawn.calls || d2
+      };
     },
     dispose: function () {
       if (scene) scene.remove(group);

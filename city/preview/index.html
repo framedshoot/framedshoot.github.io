@@ -238,8 +238,8 @@ function start() {
   });
 
   // ---- the loop: frame(now) then render(), the same order city3d uses
-  let last = performance.now(), frames = 0, acc = 0, fps = 0, lowFor = 0;
-  let stats = { triangles: 0, drawCalls: 0 };
+  let last = performance.now(), frames = 0, acc = 0, fps = 0, frameMs = 0, lowFor = 0;
+  let stats = { triangles: 0, drawCalls: 0, drawnTriangles: 0, drawnDrawCalls: 0 };
 
   let loopErr = '';
   function loop() {
@@ -256,7 +256,11 @@ function start() {
 
   function drawFrame() {
     const now = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // the real interval, unclamped: the HUD has to be able to say 0.4 fps as
+    // well as 60, because a phone that reads 10 when it means 3 is a lie the
+    // user will act on. Only the simulation step is clamped, for stability.
+    const raw = Math.max(0.0005, (now - last) / 1000);
+    const dt = Math.min(0.1, raw);
     last = now;
 
     if (real) {
@@ -266,26 +270,37 @@ function start() {
       renderer.render(scene, camera);
     }
 
-    frames++; acc += dt;
+    frames++; acc += raw;
     if (acc >= 0.5) {
-      fps = Math.round(frames / acc);
+      fps = frames / acc;
+      frameMs = (acc / frames) * 1000;
       frames = 0; acc = 0;
       if (real) stats = real.stats();
       if (fps < 24 && shadowsOn) { lowFor += 0.5; } else { lowFor = 0; }
       if (lowFor >= 1.5) {
         shadowsOn = false;
         if (real) real.setShadows(false);
-        droppedFor = 'frame rate ' + fps + '/s';
+        droppedFor = 'frame rate ' + fps.toFixed(1) + '/s';
         badge.style.display = 'block';
         badge.textContent = 'shadows off automatically - ' + droppedFor;
       }
     }
     // the readout is written every frame so it is never stale, including on
     // the very first frame - it is a handful of string concatenations
+    const dTris = stats.drawnTriangles || stats.triangles;
+    const dDraws = stats.drawnDrawCalls || stats.drawCalls;
+    const fpsTxt = fps ? (fps < 10 ? fps.toFixed(1) : String(Math.round(fps))) : '…';
     hud.textContent =
-      'tris  ' + stats.triangles.toLocaleString() + '\n' +
-      'draws ' + stats.drawCalls + '\n' +
-      'fps   ' + (fps ? fps : '…') + (shadowsOn ? '' : '  (no shadows)') + '\n' +
+      // "drawn" is every triangle and draw call the GPU was handed this frame,
+      // this page's own sky included - that is the number to compare against a
+      // budget. "city" is the module's inventory, which is smaller because
+      // seven transparent double-sided materials are drawn in two passes and
+      // because the sky is not the module's.
+      'tris  ' + dTris.toLocaleString() + ' drawn' +
+        (stats.triangles && stats.triangles !== dTris ? '  (' + stats.triangles.toLocaleString() + ' city)' : '') + '\n' +
+      'draws ' + dDraws + ' drawn' +
+        (stats.drawCalls && stats.drawCalls !== dDraws ? '  (' + stats.drawCalls + ' city objects)' : '') + '\n' +
+      'fps   ' + fpsTxt + (fps ? '  (' + Math.round(frameMs) + ' ms/frame)' : '') + (shadowsOn ? '' : '  no shadows') + '\n' +
       'hour  ' + startHour + '   night ' + (wantNight ? 'on' : 'off') + '\n' +
       'build ' + buildMs + ' ms';
   }
