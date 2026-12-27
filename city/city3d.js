@@ -557,6 +557,14 @@
       L.dot.setAttribute('cx', Math.round(l.ax)); L.dot.setAttribute('cy', Math.round(l.ay));
       L.g.style.display = '';
     });
+    // the layout is settled: city-real owns the label boxes once it is installed,
+    // so hand it the measured size of every name that is actually on screen
+    if (window.CITY_REAL && window.CITY_REAL.setLabelSize) {
+      labels.forEach(function (l) {
+        if (!l.box || l.ax == null || l.el.style.visibility === 'hidden') return;
+        window.CITY_REAL.setLabelSize(l.id, l.w, l.h);
+      });
+    }
   }
 
   // trees out on the open ground around the block
