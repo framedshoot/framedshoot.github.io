@@ -47,6 +47,7 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);
 .hud-right{text-align:right;line-height:1.25}
 .clock{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
 .age{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.daypart{font-size:10.5px;color:var(--dim);letter-spacing:.03em}
 
 /* ---------- stage ---------- */
 #stage{position:absolute;inset:0;overflow:hidden}
@@ -125,6 +126,7 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);
   .sub{font-size:12px}
   .clock{font-size:17px}
   .age{font-size:11.5px}
+  .daypart{font-size:11.5px}
   #legend{left:0;right:auto;top:104px;width:310px;bottom:auto;flex-direction:column;align-items:flex-start;
     overflow:visible;padding:0 22px;gap:5px}
   .lg{font-size:11.5px;padding:5px 10px}

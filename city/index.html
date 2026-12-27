@@ -85,6 +85,7 @@
       </div>
       <div class="hud-right">
         <div class="clock" id="hudClock">--:--</div>
+        <div class="daypart" id="hudDay">&nbsp;</div>
         <div class="age" id="hudAge">loading</div>
       </div>
     </header>
@@ -188,7 +189,13 @@
     // clock picks it once at load. Day until 17:00, late until 20:00, blue after.
     (function hourFromClock() {
       var h = new Date().getHours();
-      light.setMode(h >= 20 || h < 6 ? 'blue' : (h >= 17 ? 'late' : 'day'));
+      var mode = h >= 20 || h < 6 ? 'blue' : (h >= 17 ? 'late' : 'day');
+      light.setMode(mode);
+      // the same rule said in words, so a city in daylight reads as the time of
+      // day rather than as something that has gone wrong
+      var el = document.getElementById('hudDay');
+      if (el) el.textContent = mode === 'blue' ? 'night' : (mode === 'late' ? 'sunset' : 'daylight');
+      setTimeout(hourFromClock, 60000);
     })();
   } catch (e) { console.warn('city-light: not installed', e); }
 </script>
