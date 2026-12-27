@@ -418,7 +418,11 @@
 
   // a click on a building walks into its room
   function pickAt(cx, cy) {
-    var real = window.CITY_REAL, ids = window.__ids || [];
+    var real = window.CITY_REAL;
+    var ids = window.__ids || [];
+    if (!ids.length) {
+      ids = Array.prototype.map.call(document.querySelectorAll('#labels .blabel'), function (el) { return el.getAttribute('data-id'); });
+    }
     if (!real || !real.buildingPoint || !stage) return null;
     var r = stage.getBoundingClientRect();
     var x = cx - r.left, y = cy - r.top;
