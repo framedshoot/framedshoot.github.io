@@ -174,7 +174,7 @@
   window.CITY_LOAD_3D = function (done) {
     if (window.ROOM_3D) return done();
     var a = document.createElement('script');
-    a.src = 'vendor/three-full.js?v=1';
+    a.src = 'vendor/three.min.js?v=3';
     a.onload = function () {
       var b = document.createElement('script');
       b.src = 'room-3d.js';

@@ -4,7 +4,21 @@ The three.js build the 3D pages load. It is **not** the published `build/three.m
 that bundle is the deprecated UMD build, it says so in its own first line, and it was
 removed in r160.
 
-## What this file is
+## Status: this file is the FULL published bundle again, on purpose
+
+A tree-shaken build was tried and reverted the same morning. Its symbol list was
+generated from the city files but missed `city-light.js` and `room-3d.js`, so
+`SpotLight`, `ShaderMaterial`, `Points`, `PointsMaterial`, `Frustum`,
+`AdditiveBlending` and `UnsignedByteType` were tree-shaken out. The room threw
+outright; the city's light module failed quietly inside a try/catch, which is worse,
+because the sky and the whole day cycle stopped working with no error on the page.
+
+The slim build is kept as `three-slim.js` and is **not loaded by any page**. Do not
+switch to it until `three-slim-entry.js` covers every `THREE.*` reference in every
+live file, and until a smoke test has opened every page that loads the library and
+asserted that page's own globals exist.
+
+## What the slim build is, when it is ready
 
 A tree-shaken build of the same library, cut to the symbols the live files actually
 use, built with esbuild from `three-slim-entry.js` in this folder.
