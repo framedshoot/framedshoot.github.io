@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-2150">
-<link rel="stylesheet" href="city.css?v20261227-2150">
-<link rel="stylesheet" href="panels.css?v20261227-2150">
-<link rel="stylesheet" href="design.css?v20261227-2150">
+<link rel="stylesheet" href="tokens.css?v20261227-2210">
+<link rel="stylesheet" href="city.css?v20261227-2210">
+<link rel="stylesheet" href="panels.css?v20261227-2210">
+<link rel="stylesheet" href="design.css?v20261227-2210">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-2150');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-2210');
   } catch (e) {}
 })();
 </script>
@@ -288,7 +288,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-2150"></script>
+<script src="vendor/three.min.js?v20261227-2210"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -366,8 +366,13 @@
   }
 
   function load() {
-    fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
+    // the page and city-life each fetched state.json with their own buster, so
+    // every visit paid for it twice. The promise is shared from here on.
+    var p0 = fetch('state.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); });
+    // city-life wants the parsed object, not the response
+    if (!window.__statePromise) window.__statePromise = p0;
+    p0
       .then(function (j) {
         state = j; window.__state = j;
         stamp = j.generated_at ? new Date(j.generated_at) : new Date();
@@ -380,7 +385,7 @@
       });
   }
   load();
-  setInterval(load, 60000);
+  setInterval(function () { if (!document.hidden) load(); }, 60000);
 
   // ---- name tags on the buildings: the page owns the words, the module owns
   // where the roof is. Sizes go back to the module so its label boxes match.
@@ -422,7 +427,7 @@
       var H = stageEl2 ? stageEl2.clientHeight : 0;
       if (!p || p.x < -30 || p.x > W + 30 || p.y < 0 || p.y > H + 20) { el.style.visibility = 'hidden'; continue; }
       el.style.visibility = 'visible';
-      var half = (el.offsetWidth || 96) / 2 + 8;
+      var half = (el.offsetWidth || 96) / 2 + 12;
       var x = Math.max(half, Math.min(W - half, p.x));
       el.style.left = x.toFixed(1) + 'px';
       el.style.top = (p.y - 3).toFixed(1) + 'px';
@@ -665,6 +670,13 @@
     var real = window.CITY_REAL;
     if (!real || !real.buildingPoint) return;
     var W = window.__usableW ? window.__usableW().w : (stage ? stage.clientWidth : 0), H = stage ? stage.clientHeight : 0;
+    if (W < 480) {
+      for (var k = 0; k < els.length; k++) {
+        var e2 = els[k];
+        if (e2.getAttribute('data-short') === '1') continue;
+        if (/^Security/.test(e2.textContent || '')) { e2.textContent = 'Security'; e2.setAttribute('data-short', '1'); }
+      }
+    }
     var list = [];
     var els = tagsEls();
     for (var i = 0; i < els.length; i++) {
@@ -748,7 +760,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-2150';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-2210';
     }, true);
   }
   wire();
@@ -789,7 +801,7 @@ function booted() {
   setTimeout(booted, 60);
 }
 
-function stageSize() { var st = document.getElementById('stage'); return { w: (st && st.clientWidth) || window.innerWidth, h: (st && st.clientHeight) || window.innerHeight }; }
+function stageSize() { var st = document.getElementById('stage'); var w = (st && st.clientWidth) || 0, h = (st && st.clientHeight) || 0; return { w: w || window.innerWidth, h: h || window.innerHeight }; }
 function start() {
   let THREE;
   try { THREE = window.THREE; } catch (e) { return fail('three.js missing'); }
@@ -1001,7 +1013,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-2150').then((m) => {
+    import('./city-real.js?v20261227-2210').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1034,11 +1046,12 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261227-2150').then(function (mod) {
+      import('./city-life.js?v20261227-2210').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
-            meetingsUrl: './meetings.json?v20261227-2150', buildsUrl: './builds.json?v20261227-2150'
+            meetingsUrl: './meetings.json', buildsUrl: './builds.json',
+            statePromise: window.__statePromise
           });
           window.__life = life;
           // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,
