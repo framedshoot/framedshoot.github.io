@@ -174,6 +174,7 @@
   // the same wall. The table sits on the open floor in front of them, and the
   // path from the doors to the chair is what the called figure walks.
   var liftRef = null, doors = [], lampMat = null, pathPts = null, seatPt = null;
+  var seatChair = null, seatChairHome = null, seatChairTuck = null, chairSlide = 0;
   var act = { on: false, phase: 'off', t: 0, i: 0, door: 0, idle: 0, next: 0, who: -1,
               fig: null, seated: null, tag: null, pos: null, target: null };
 
@@ -266,6 +267,14 @@
     spots.forEach(function (s2, i) {
       var ch = chairGroup(0, i === 0 ? '#3b4157' : '#2b2f42');
       ch.position.set(s2.x, 0, s2.z); ch.rotation.y = s2.ry; g.add(ch);
+      if (i === 0) {
+        // the guest's chair: tucked under the table when nobody is there, slid
+        // out to meet him when he is called, and put back when he leaves
+        seatChair = ch;
+        seatChairHome = new THREE.Vector3(s2.x, 0, s2.z);
+        seatChairTuck = new THREE.Vector3(mt.x - s2.x, 0, mt.z - s2.z).normalize().multiplyScalar(0.34);
+        ch.position.copy(seatChairHome).add(seatChairTuck);
+      }
     });
     var pad = new THREE.Mesh(new THREE.PlaneGeometry(mt.w + 1.5, mt.d + 1.5), mat('#6d3a2c'));
     pad.rotation.x = -Math.PI / 2; pad.position.set(mt.x, 0.005, mt.z); g.add(pad);
@@ -531,6 +540,7 @@
     doors = []; liftRef = null; pathPts = room.liftPath || null; seatPt = null;
     act.on = false; act.phase = 'off'; act.idle = 0; act.next = 0; act.who = -1;
     act.fig = null; act.seated = null; act.tag = null; act.door = 0;
+    seatChair = null; seatChairHome = null; seatChairTuck = null; chairSlide = 0;
     room.props.filter(function (p) { return p.kind === 'lift'; }).forEach(function (lf) {
       liftRef = lf; scene.add(liftGroup(lf));
     });
@@ -578,7 +588,17 @@
     if (lampMat) lampMat.color.set('#6a5330');
   }
 
+  // the chair moves on its own clock, so it still goes back after the call has
+  // ended and act.on is false again
+  function stepChair(dt) {
+    if (!seatChair || !seatChairTuck) return;
+    var want = (act.on && act.phase !== 'close') ? 1 : 0;
+    chairSlide += Math.max(-dt / 0.7, Math.min(dt / 0.7, want - chairSlide));
+    seatChair.position.copy(seatChairHome).addScaledVector(seatChairTuck, 1 - chairSlide);
+  }
+
   function stepCall(dt) {
+    stepChair(dt);
     if (!liftRef || !pathPts || !seatPt || !roomRef || !roomRef.people.length) return;
     // nobody is summoned by a timer: a call happens when the page asks for one
     if (!act.on) return;
