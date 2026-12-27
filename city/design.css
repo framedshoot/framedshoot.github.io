@@ -197,7 +197,10 @@ html[data-city-hour="blue"] #app.on-city .hire-btn{
   box-shadow:var(--sh-1);
 }
 @media (max-width:520px){
-  .lab3d{font-size:8.5px;padding:2px 6px;letter-spacing:.05em;border-radius:5px}
+  /* 8.5px was decoration, not information: two of us read ANALYSIS as ANALYIS at
+     that size. 11px is legible on a phone, and the four placed labels were checked
+     against each other and against the frame at 360 before this went in. */
+  .lab3d{font-size:11px;padding:3px 7px;letter-spacing:.02em;border-radius:6px}
 }
 .banner{
   background:var(--blocked-soft);border:1px solid rgba(178,58,42,.3);
