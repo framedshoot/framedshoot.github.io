@@ -78,8 +78,10 @@
     var lift = { kind: 'lift', x: room.w - 0.45, z: liftZ, w: 0.90, d: 1.25 };
     room.props.push(lift);
     room.props.push({ kind: 'stairs', x: room.w - 0.46, z: room.d - 1.75, w: 0.92, d: 1.9 });
-    var mtX = Math.min(5.9, room.w - 3.4);
-    var mtZ = room.d - 1.35;
+    // the table sits up by the glazing, not in front of the camera: the
+    // first-person view opens on the room, not on a tabletop
+    var mtX = Math.min(5.2, room.w - 3.6);
+    var mtZ = 1.95;
     room.props.push({ kind: 'meeting', x: mtX, z: mtZ, w: 1.7, d: 0.95 });
     // where the figure sits: the near side of the table, facing the room
     room.props.push({ kind: 'meetingseat', x: mtX, z: mtZ - 0.95, facing: 1 });

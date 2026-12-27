@@ -30,9 +30,9 @@
   }
 
   var C = {
-    floorA: '#8d5c2c', floorB: '#9a6632', floorC: '#7d5026',
-    wall: '#262a44', wallTop: '#31365a', skirting: '#1b1e33',
-    wood: '#8a5326', woodDark: '#6b3f1c', woodTop: '#a8683a',
+    floorA: '#a2907a', floorB: '#ad9c85', floorC: '#94826d',
+    wall: '#7f8494', wallTop: '#8c919f', skirting: '#5f6470',
+    wood: '#8a6c4c', woodDark: '#6f5a41', woodTop: '#ab8a63',
     metal: '#3a3f55', crt: '#c9c6b4', screen: '#2f7d6a', screenGlow: '#6fe0c0',
     lamp: '#ffcf6b', plant: '#3f6b3a', pot: '#8a4b2a',
     skin: ['#e8b48c', '#c98d63', '#a86b45', '#8a5a3a'],
@@ -80,6 +80,22 @@
     ox = room.d * TILE + PAD;
     oy = PAD + 40;
 
+    // a soft shadow under the plate, so the room sits on the board instead of
+    // floating on it
+    (function () {
+      var a = iso(g, 0, 0, ox, oy), b = iso(g, room.w, 0, ox, oy);
+      var c = iso(g, room.w, room.d, ox, oy), e = iso(g, 0, room.d, ox, oy);
+      var dx3 = 10, dy3 = 7;
+      g.save();
+      try { g.filter = 'blur(9px)'; } catch (err) {}
+      g.fillStyle = 'rgba(120,106,84,0.45)';
+      g.beginPath();
+      g.moveTo(a.x + dx3, a.y + dy3); g.lineTo(b.x + dx3, b.y + dy3);
+      g.lineTo(c.x + dx3, c.y + dy3); g.lineTo(e.x + dx3, e.y + dy3);
+      g.closePath(); g.fill();
+      g.restore();
+    })()
+
     // floor tiles
     for (var x = 0; x < Math.ceil(room.w); x++) {
       for (var z = 0; z < Math.ceil(room.d); z++) {
@@ -96,9 +112,9 @@
     room.props.filter(function (p) { return p.kind === 'rug'; }).forEach(function (rg) {
       var r1 = iso(g, rg.x - rg.w / 2, rg.z - rg.d / 2, ox, oy), r2 = iso(g, rg.x + rg.w / 2, rg.z - rg.d / 2, ox, oy);
       var r3 = iso(g, rg.x + rg.w / 2, rg.z + rg.d / 2, ox, oy), r4 = iso(g, rg.x - rg.w / 2, rg.z + rg.d / 2, ox, oy);
-      g.fillStyle = '#7a4433';
+      g.fillStyle = '#7e6252';
       g.beginPath(); g.moveTo(r1.x, r1.y); g.lineTo(r2.x, r2.y); g.lineTo(r3.x, r3.y); g.lineTo(r4.x, r4.y); g.closePath(); g.fill();
-      g.fillStyle = '#8a4a36';
+      g.fillStyle = '#8f7462';
       g.beginPath(); g.moveTo(r1.x + 4, r1.y + 2); g.lineTo(r2.x - 2, r2.y + 4); g.lineTo(r3.x - 4, r3.y - 2); g.lineTo(r4.x + 2, r4.y - 4); g.closePath(); g.fill();
     });
 
@@ -119,15 +135,75 @@
         g.fill();
       }
     }
+    // a round rug under each desk, as in the isometric reference: it separates
+    // the desk from the walkway and gives the floor something to be
+    function rug(g, cx, cz, r, col, col2) {
+      // a crisp edge, so it reads as a rug on the floor rather than a smudge
+      g.beginPath();
+      for (var k0 = 0; k0 <= 20; k0++) {
+        var ang0 = (k0 / 20) * Math.PI * 2;
+        var pt0 = iso(g, cx + Math.cos(ang0) * r, cz + Math.sin(ang0) * r, ox, oy);
+        if (k0 === 0) g.moveTo(pt0.x, pt0.y); else g.lineTo(pt0.x, pt0.y);
+      }
+      g.closePath(); g.fillStyle = col; g.fill();
+      g.strokeStyle = 'rgba(40,26,18,0.35)'; g.lineWidth = 1; g.stroke();
+      [[1, col], [0.82, col2]].forEach(function (ring) {
+        g.beginPath();
+        for (var k = 0; k <= 18; k++) {
+          var ang = (k / 18) * Math.PI * 2;
+          var pt = iso(g, cx + Math.cos(ang) * r * ring[0], cz + Math.sin(ang) * r * ring[0], ox, oy);
+          if (k === 0) g.moveTo(pt.x, pt.y); else g.lineTo(pt.x, pt.y);
+        }
+        g.closePath(); g.fillStyle = ring[1]; g.fill();
+      });
+    }
+    // (per-desk rugs were here: at this scale they read as stains on the floor,
+    // so the room keeps its one big rug and the warm pools instead)
     room.desks.forEach(function (d) {
-      pool(g, d.x, d.z + (d.side ? -0.5 : 0.5), 1.5, 0.62);
+      pool(g, d.x, d.z + (d.side ? -0.5 : 0.5), 1.2, 0.16);
     });
 
     // back and left walls, drawn as the two planes of the cutaway
     var wallH = room.h * TILE * 0.62;
     var w0 = iso(g, 0, 0, ox, oy), w1 = iso(g, room.w, 0, ox, oy), w2 = iso(g, 0, room.d, ox, oy);
-    g.fillStyle = C.wall;
-    g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w1.x, w1.y); g.lineTo(w1.x, w1.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath(); g.fill();
+    // The far wall is full-height glazing with the city beyond it: the same
+    // move the first-person room makes, so both views show the same place.
+    var wx0 = Math.min(w0.x, w1.x), wx1 = Math.max(w0.x, w1.x);
+    var wyTop = Math.min(w0.y, w1.y) - wallH, wyBot = Math.max(w0.y, w1.y);
+    g.save();
+    g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w1.x, w1.y); g.lineTo(w1.x, w1.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath();
+    g.clip();
+    var sky = g.createLinearGradient(0, wyTop, 0, wyBot);
+    sky.addColorStop(0, '#6f9ec6'); sky.addColorStop(0.42, '#a8c3d8');
+    sky.addColorStop(0.74, '#d6dbd6'); sky.addColorStop(1, '#e8d6b8');
+    g.fillStyle = sky; g.fillRect(wx0 - 10, wyTop - 10, (wx1 - wx0) + 20, (wyBot - wyTop) + 20);
+    // towers on the horizon, hazed back, with lit windows
+    var cols = 22, span = wx1 - wx0;
+    for (var ti = 0; ti < cols; ti++) {
+      var tx = wx0 + span * (ti / cols) + 3;
+      var tw = span / cols - 5;
+      var th = wallH * (0.30 + ((ti * 37) % 11) / 11 * 0.42);
+      g.fillStyle = 'rgba(96,118,148,0.55)';
+      g.fillRect(tx, wyBot - th, tw, th);
+      for (var wy2 = wyBot - th + 5; wy2 < wyBot - 3; wy2 += 6) {
+        for (var wx2 = tx + 3; wx2 < tx + tw - 3; wx2 += 5) {
+          if (((wx2 * 7 + wy2 * 13) | 0) % 9 < 3) { g.fillStyle = 'rgba(250,242,214,0.55)'; g.fillRect(wx2, wy2, 2, 2); }
+        }
+      }
+    }
+    // mullions and a head rail
+    g.strokeStyle = '#1b2133'; g.lineWidth = 3;
+    for (var mi2 = 0; mi2 <= 6; mi2++) {
+      var mf2 = iso(g, room.w * mi2 / 6, 0, ox, oy);
+      g.beginPath(); g.moveTo(mf2.x, mf2.y); g.lineTo(mf2.x, mf2.y - wallH); g.stroke();
+    }
+    g.strokeStyle = '#1b2133'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(w0.x, w0.y - wallH + 2); g.lineTo(w1.x, w1.y - wallH + 2); g.stroke();
+    g.restore();
+    // skirting where the glass meets the floor
+    g.strokeStyle = '#232a3e'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(w0.x, w0.y - 2); g.lineTo(w1.x, w1.y - 2); g.stroke();
+
     g.fillStyle = C.wallTop;
     g.beginPath(); g.moveTo(w0.x, w0.y); g.lineTo(w2.x, w2.y); g.lineTo(w2.x, w2.y - wallH); g.lineTo(w0.x, w0.y - wallH); g.closePath(); g.fill();
     // skirting line so the walls meet the floor
@@ -164,10 +240,10 @@
     room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (bd) {
       var a = iso(g, bd.x - bd.w / 2, bd.z, ox, oy), b = iso(g, bd.x + bd.w / 2, bd.z, ox, oy);
       var topY = wallH * 0.05, botY = wallH * 0.99;
-      g.fillStyle = '#e9e2cf';
+      g.fillStyle = '#10151f';
       g.beginPath(); g.moveTo(a.x, a.y - topY); g.lineTo(b.x, b.y - topY);
       g.lineTo(b.x, b.y - botY); g.lineTo(a.x, a.y - botY); g.closePath(); g.fill();
-      g.strokeStyle = '#b9b09a'; g.lineWidth = 1;
+      g.strokeStyle = '#3d4a60'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(a.x, a.y - botY); g.lineTo(b.x, b.y - botY); g.stroke();
       if (room.board) {
         // The isometric board is ~90px tall, so it carries the title and the one
@@ -176,18 +252,18 @@
         var head = (room.board.rows && room.board.rows[0]) || { value: '', label: 'at work', tone: '#4f8a52' };
         g.save();
         g.transform((b.x - a.x) / (bw + 22), (b.y - a.y) / (bw + 22), 0, 1, a.x + 11, a.y - botY + 7);
-        g.fillStyle = '#2a2118';
+        g.fillStyle = '#e8eef6';
         g.font = 'bold 6px ui-monospace, monospace';
         g.fillText(room.board.title, 0, 0);
-        g.fillStyle = '#c05a44';
+        g.fillStyle = '#6fd0c0';
         g.fillRect(0, 3, Math.min(bw * 0.6, 60), 1);
-        g.fillStyle = '#241c12';
+        g.fillStyle = '#ffffff';
         g.font = 'bold 11px ui-monospace, monospace';
         g.fillText(head.value, 0, 17);
-        g.fillStyle = head.tone || '#4a3d2a';
+        g.fillStyle = head.tone || '#6fd0c0';
         g.fillRect(0, 21, 3, 3);
         g.font = '5px ui-monospace, monospace';
-        g.fillStyle = '#4a3d2a';
+        g.fillStyle = '#c8d4e2';
         g.fillText(head.label, 6, 24);
         g.restore();
       }
@@ -306,6 +382,10 @@
     // papers and a mug
     rect(g, m.x + 6, m.y - h, 4, 2, '#e8e0c8');
     rect(g, m.x - 9, m.y - h - 1, 3, 2, '#c05a44');
+    // the second screen: a small open laptop to the side of the CRT
+    rect(g, m.x - 11, m.y - h - 5, 6, 4, '#b8b2a0');
+    rect(g, m.x - 11, m.y - h - 9, 6, 4, '#cfc9b6');
+    rect(g, m.x - 10, m.y - h - 8, 4, 3, C.screen);
     // desk lamp: arm and shade
     rect(g, m.x + 8, m.y - h - 10, 1, 10, C.metal);
     rect(g, m.x + 6, m.y - h - 13, 6, 3, C.lamp);

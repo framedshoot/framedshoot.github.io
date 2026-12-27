@@ -11,35 +11,120 @@
     return new THREE.MeshLambertMaterial({ color: new THREE.Color(col) });
   }
 
+  // The wall screen. In the reference interiors the wall display is a dark,
+  // glassy dashboard with a header bar and rows, not a whiteboard, and it hangs
+  // in front of the glazing. Same live numbers, that look.
   function boardTexture(board) {
     var c = document.createElement('canvas');
     c.width = 512; c.height = 320;
     var g = c.getContext('2d');
-    g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, 512, 320);
-    g.fillStyle = '#c9c1ab'; g.fillRect(0, 300, 512, 20);
+    var grd = g.createLinearGradient(0, 0, 0, 320);
+    grd.addColorStop(0, '#171d29'); grd.addColorStop(1, '#0d1118');
+    g.fillStyle = grd; g.fillRect(0, 0, 512, 320);
+    // faint scan grid so it reads as a screen, not a painted panel
+    g.strokeStyle = 'rgba(120,160,200,0.07)'; g.lineWidth = 1;
+    for (var gx = 0; gx < 512; gx += 32) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, 320); g.stroke(); }
+    for (var gy = 0; gy < 320; gy += 32) { g.beginPath(); g.moveTo(0, gy); g.lineTo(512, gy); g.stroke(); }
     if (board) {
-      g.fillStyle = '#2a2118';
-      g.font = 'bold 34px ui-monospace, monospace';
-      g.fillText(board.title, 30, 56);
-      g.fillStyle = '#c05a44'; g.fillRect(30, 70, 190, 3);
+      // header bar
+      g.fillStyle = '#1f2836'; g.fillRect(0, 0, 512, 56);
+      g.fillStyle = '#6fd0c0'; g.fillRect(22, 22, 12, 12);
+      g.fillStyle = '#e8eef6';
+      g.font = 'bold 26px ui-monospace, monospace';
+      g.fillText(board.title, 46, 40);
+      g.fillStyle = 'rgba(120,160,200,0.5)';
+      g.font = '17px ui-monospace, monospace';
+      g.textAlign = 'right'; g.fillText('TODAY', 490, 38); g.textAlign = 'left';
+      g.fillStyle = '#6fd0c0'; g.fillRect(0, 56, 512, 2);
       var rows = board.rows || [];
       for (var i = 0; i < rows.length; i++) {
-        var y = 128 + i * 46;
-        g.fillStyle = rows[i].tone || '#3a3122';
-        g.fillRect(30, y - 16, 14, 14);
-        g.fillStyle = '#3a3122';
-        g.font = '30px ui-monospace, monospace';
-        g.fillText(rows[i].label, 58, y);
-        g.font = 'bold 34px ui-monospace, monospace';
-        g.fillStyle = '#1f1810';
+        var y = 104 + i * 52;
+        if (i) { g.fillStyle = 'rgba(120,160,200,0.12)'; g.fillRect(22, y - 40, 468, 1); }
+        g.fillStyle = rows[i].tone || '#6fd0c0';
+        g.fillRect(26, y - 17, 12, 12);
+        g.fillStyle = '#c8d4e2';
+        g.font = '26px ui-monospace, monospace';
+        g.fillText(rows[i].label, 52, y);
+        g.font = 'bold 32px ui-monospace, monospace';
+        g.fillStyle = '#ffffff';
         g.textAlign = 'right';
-        g.fillText(rows[i].value, 482, y);
+        g.fillText(rows[i].value, 486, y);
         g.textAlign = 'left';
       }
     }
     var t = new THREE.CanvasTexture(c);
     t.anisotropy = 4;
     return t;
+  }
+
+  // The view out. A dusk skyline behind the glass: gradient sky, water haze,
+  // two bands of towers with lit windows. Nothing in it is data; it is there so
+  // the room sits in the city instead of in a sealed box.
+  function skylineTexture() {
+    var c = document.createElement('canvas');
+    c.width = 1024; c.height = 512;
+    var g = c.getContext('2d');
+    // daylight, to match the city outside: pale blue high, warm haze at the
+    // horizon, no lit windows
+    var sky = g.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0.00, '#7fb2da');
+    sky.addColorStop(0.34, '#a9cbe4');
+    sky.addColorStop(0.58, '#cfe0ea');
+    sky.addColorStop(0.74, '#e8e2d2');
+    sky.addColorStop(1.00, '#efe4cf');
+    g.fillStyle = sky; g.fillRect(0, 0, 1024, 512);
+    // far towers: pale haze
+    var far = [[10,300],[70,268],[130,318],[196,286],[258,330],[318,300],[380,340],[446,306],[510,332],[572,296],[640,336],[706,310],[770,344],[840,302],[900,330],[960,296]];
+    for (var i = 0; i < far.length; i++) {
+      var x = far[i][0], top = far[i][1], w = 56 + (i % 3) * 10;
+      g.fillStyle = 'rgba(178,196,214,0.75)';
+      g.fillRect(x, top, w, 512 - top);
+    }
+    // near towers: daylight masses with glazing bands catching the sun
+    var near = [[0,236,74],[92,206,62],[168,258,70],[252,190,58],[324,246,80],[418,214,64],[496,262,72],[582,200,60],[656,250,78],[748,222,66],[828,268,74],[916,208,64]];
+    for (var j = 0; j < near.length; j++) {
+      var nx = near[j][0], nt = near[j][1], nw = near[j][2];
+      g.fillStyle = '#9aabbd';
+      g.fillRect(nx, nt, nw, 512 - nt);
+      g.fillStyle = 'rgba(120,140,162,0.85)';
+      g.fillRect(nx, nt, 8, 512 - nt);
+      for (var wy = nt + 12; wy < 470; wy += 18) {
+        g.fillStyle = 'rgba(236,244,250,0.55)';
+        g.fillRect(nx + 10, wy, nw - 16, 7);
+      }
+      // sunlit edge
+      g.fillStyle = 'rgba(255,246,225,0.5)';
+      g.fillRect(nx + nw - 4, nt, 4, 512 - nt);
+    }
+    // haze where the city meets the water
+    var hz = g.createLinearGradient(0, 400, 0, 512);
+    hz.addColorStop(0, 'rgba(238,232,214,0.0)'); hz.addColorStop(1, 'rgba(226,216,196,0.95)');
+    g.fillStyle = hz; g.fillRect(0, 400, 1024, 112);
+    var t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    return t;
+  }
+
+  // a soft contact shadow: a radial fade on a plane, so a person or a chair
+  // touches the floor instead of hovering over it
+  var contactTex = null;
+  function contactShadow(x, z, r) {
+    if (!contactTex) {
+      var cc = document.createElement('canvas'); cc.width = cc.height = 64;
+      var cg = cc.getContext('2d');
+      var rg = cg.createRadialGradient(32, 32, 2, 32, 32, 31);
+      rg.addColorStop(0, 'rgba(0,0,0,0.55)');
+      rg.addColorStop(0.55, 'rgba(0,0,0,0.22)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      cg.fillStyle = rg; cg.fillRect(0, 0, 64, 64);
+      contactTex = new THREE.CanvasTexture(cc);
+    }
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2),
+      new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.012, z);
+    scene.add(m);
+    return m;
   }
 
   function bx(w, h, d, col) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col)); }
@@ -52,16 +137,16 @@
   // one desk: top, trim, four legs, a modesty panel
   function deskGroup(d) {
     var g = new THREE.Group();
-    var top = solid(bx(d.w, 0.055, d.d, '#b0723f')); top.position.y = 0.745; g.add(top);
-    var trim = solid(bx(d.w + 0.02, 0.02, d.d + 0.02, '#8a5326')); trim.position.y = 0.705; g.add(trim);
+    var top = solid(bx(d.w, 0.055, d.d, '#ab8a63')); top.position.y = 0.745; g.add(top);
+    var trim = solid(bx(d.w + 0.02, 0.02, d.d + 0.02, '#8a6c4c')); trim.position.y = 0.705; g.add(trim);
     [-1, 1].forEach(function (sx) {
       [-1, 1].forEach(function (sz) {
-        var leg = solid(bx(0.055, 0.72, 0.055, '#6b3f1c'));
+        var leg = solid(bx(0.055, 0.72, 0.055, '#6f5a41'));
         leg.position.set(sx * (d.w / 2 - 0.07), 0.36, sz * (d.d / 2 - 0.07));
         g.add(leg);
       });
     });
-    var panel = solid(bx(d.w - 0.2, 0.32, 0.025, '#7d4a22'));
+    var panel = solid(bx(d.w - 0.2, 0.32, 0.025, '#7d6449'));
     panel.position.set(0, 0.5, d.side ? -d.d / 2 + 0.12 : d.d / 2 - 0.12);
     g.add(panel);
     g.position.set(d.x, 0, d.z);
@@ -182,7 +267,7 @@
 
   function liftGroup(lf) {
     var g = new THREE.Group();
-    var H = 2.44, dw = lf.d / 2 - 0.035, frameCol = '#7d5a2e';
+    var H = 2.44, dw = lf.d / 2 - 0.035, frameCol = '#6f5a41';
     var shaft = solid(bx(0.10, H, lf.d + 0.04, '#171a2a'));
     shaft.position.set(lf.x + lf.w / 2 + 0.02, H / 2, lf.z); g.add(shaft);
     var inner = new THREE.Mesh(new THREE.PlaneGeometry(lf.d - 0.1, H - 0.2),
@@ -225,10 +310,10 @@
     var n = 9, rise = 0.158, run = st.d / n;
     for (var i = 0; i < n; i++) {
       var h = (i + 1) * rise;
-      var step = solid(bx(st.w, h, run, i % 2 ? '#8a5326' : '#96602f'));
+      var step = solid(bx(st.w, h, run, i % 2 ? '#8a6c4c' : '#94765a'));
       step.position.set(st.x, h / 2, st.z + st.d / 2 - run / 2 - i * run);
       g.add(step);
-      var nose = solid(bx(st.w + 0.02, 0.03, 0.04, '#c08a4e'));
+      var nose = solid(bx(st.w + 0.02, 0.03, 0.04, '#a58a6a'));
       nose.position.set(st.x, h - 0.015, st.z + st.d / 2 - run - i * run + 0.02);
       g.add(nose);
     }
@@ -278,7 +363,7 @@
         ch.position.copy(seatChairHome).add(seatChairTuck);
       }
     });
-    var pad = new THREE.Mesh(new THREE.PlaneGeometry(mt.w + 1.5, mt.d + 1.5), mat('#6d3a2c'));
+    var pad = new THREE.Mesh(new THREE.PlaneGeometry(mt.w + 1.5, mt.d + 1.5), mat('#7e6252'));
     pad.rotation.x = -Math.PI / 2; pad.position.set(mt.x, 0.005, mt.z); g.add(pad);
     return g;
   }
@@ -328,13 +413,13 @@
 
   function build(room) {
     scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0b0e18');
+    scene.background = new THREE.Color('#a8c8e2');
     scene.fog = new THREE.Fog(new THREE.Color('#0b0e18'), 11, 30);
 
     // light: a dim base so nothing is black, then real sources
-    scene.add(new THREE.HemisphereLight(0x9fb4dd, 0x3a2a1a, 0.34));
-    scene.add(new THREE.AmbientLight(0xffe9cc, 0.07));
-    var win = new THREE.DirectionalLight(0xffd8a0, 1.85);
+    scene.add(new THREE.HemisphereLight(0xdcecf8, 0x8d8578, 0.85));
+    scene.add(new THREE.AmbientLight(0xfff3e2, 0.44));
+    var win = new THREE.DirectionalLight(0xfffdf6, 1.95);
     win.position.set(-2.5, 3.4, room.d * 0.55);
     win.target.position.set(room.w * 0.55, 0, room.d * 0.55);
     win.castShadow = true;
@@ -360,7 +445,7 @@
     }
 
     // floor: planks, shadow receiving
-    var floor = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#8d5c2c'));
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d), mat('#9a8164'));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(room.w / 2, 0, room.d / 2);
     floor.receiveShadow = true;
@@ -373,13 +458,38 @@
     }
 
     // walls, ceiling
-    var back = solid(bx(room.w, room.h, 0.12, '#2a2f4a')); back.position.set(room.w / 2, room.h / 2, 0); scene.add(back);
+    // The far wall is full-height glazing, as in every reference interior: a
+    // low sill, glass, mullions, and the city beyond it. The wall screen hangs
+    // just inside the glass.
+    var sill = solid(bx(room.w, 0.34, 0.14, '#232a3e')); sill.position.set(room.w / 2, 0.17, 0.06); scene.add(sill);
+    var head = solid(bx(room.w, 0.16, 0.14, '#232a3e')); head.position.set(room.w / 2, room.h - 0.08, 0.06); scene.add(head);
+    var glass = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.h - 0.42),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#9dc3e0'), transparent: true, opacity: 0.10, side: THREE.DoubleSide }));
+    glass.position.set(room.w / 2, 0.34 + (room.h - 0.42) / 2, 0.10);
+    scene.add(glass);
+    var mull = Math.max(3, Math.round(room.w / 1.15));
+    for (var mi = 0; mi <= mull; mi++) {
+      var mf = solid(bx(0.07, room.h - 0.34, 0.09, '#1b2133'));
+      mf.position.set(room.w * mi / mull, 0.34 + (room.h - 0.34) / 2, 0.07);
+      scene.add(mf);
+    }
+    var sky = new THREE.Mesh(new THREE.PlaneGeometry(room.w * 1.9, room.h * 1.35),
+      new THREE.MeshBasicMaterial({ map: skylineTexture() }));
+    sky.position.set(room.w / 2, room.h * 0.62, -3.2);
+    scene.add(sky);
+    // a strip of outside light spilling in along the glass line
+    var spill = new THREE.PointLight(0xfff0d4, 0.75, 6.0, 2);
+    spill.position.set(room.w / 2, 1.9, 0.9);
+    scene.add(spill);
     // the camera stands against this wall, so at a grazing angle it was the
     // darkest third of the frame: a lighter surface, two wall lights, and two
     // framed panels give it something to be
-    var left = solid(bx(0.12, room.h, room.d, '#4a537f')); left.position.set(0, room.h / 2, room.d / 2); scene.add(left);
+    var left = solid(bx(0.12, room.h, room.d, '#a3a8b6'));
+    // a wall seen edge-on from a metre away gets almost no light and reads as a
+    // black void; a small self-lit floor under its own colour keeps it a wall
+    left.material.emissive = new THREE.Color('#4a4f5c'); left.material.emissiveIntensity = 1; left.position.set(0, room.h / 2, room.d / 2); scene.add(left);
     [0.14, 0.46, 0.78].forEach(function (fz) {
-      var wl = new THREE.PointLight(0xffe0b0, 0.95, 5.0, 2);
+      var wl = new THREE.PointLight(0xfff4e4, 0.85, 5.0, 2);
       wl.position.set(0.55, 2.05, room.d * fz);
       scene.add(wl);
       var sconce = glow(0.20, 0.10, '#ffe6b8');
@@ -388,7 +498,7 @@
       scene.add(sconce);
     });
     [0.42, 0.60].forEach(function (fz, fi) {
-      var frame = solid(bx(0.05, 0.62, 0.46, '#2b3049'));
+      var frame = solid(bx(0.05, 0.62, 0.46, '#6f7787'));
       frame.position.set(0.055, 1.62, room.d * fz);
       scene.add(frame);
       var art = glow(0.40, 0.54, fi ? '#7f8fae' : '#b08a63');
@@ -396,14 +506,29 @@
       art.position.set(0.085, 1.62, room.d * fz);
       scene.add(art);
     });
-    var right = solid(bx(0.12, room.h, room.d, '#343a5e')); right.position.set(room.w, room.h / 2, room.d / 2); scene.add(right);
+    var right = solid(bx(0.12, room.h, room.d, '#8b909e'));
+    right.material.emissive = new THREE.Color('#3b404c'); right.material.emissiveIntensity = 1; right.position.set(room.w, room.h / 2, room.d / 2); scene.add(right);
     // the underside of the ceiling faces down, so a lit material would go black
     // up there. It is a plain lit surface on purpose, with the fittings below it.
     var ceil = new THREE.Mesh(new THREE.PlaneGeometry(room.w, room.d),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color('#a9a08c') }));
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#cdc6b8') }));
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set(room.w / 2, room.h, room.d / 2);
     scene.add(ceil);
+    // slat / trellis ceiling over the whole room, warm timber, with the light
+    // strips set between the slats (references 2 and 4 both do exactly this)
+    for (var sz = 0.30; sz < room.d - 0.1; sz += 0.34) {
+      var slat = solid(bx(room.w, 0.10, 0.15, '#7a7268'));
+      slat.position.set(room.w / 2, room.h - 0.07, sz);
+      scene.add(slat);
+    }
+    // the ceiling light strips run the length of the room between the slats
+    for (var ls = 0; ls < 2; ls++) {
+      var strip2 = glow(room.w * 0.86, 0.05, '#ffeccd');
+      strip2.rotation.x = Math.PI / 2;
+      strip2.position.set(room.w / 2, room.h - 0.13, room.d * (0.3 + ls * 0.4));
+      scene.add(strip2);
+    }
 
     [0.3, 0.7].forEach(function (f) {
       var up = new THREE.PointLight(0xbfd0ff, 0.45, 6, 2);
@@ -421,21 +546,42 @@
 
     // window openings on the left wall, with light behind them
     room.props.filter(function (p) { return p.kind === 'window'; }).forEach(function (w) {
-      var pane = glow(0.02, 1.5, '#ffe6b0');
-      pane.position.set(0.08, 1.55, w.z + w.w / 2);
+      // the frame is a box 0.06 thick; the lit pane has to sit in front of it or
+      // the box swallows the glass and the "window" reads as a black slab
+      var pane = glow(0.02, 1.44, '#cbdcea');
+      pane.position.set(0.125, 1.55, w.z + w.w / 2);
       pane.rotation.y = Math.PI / 2;
       pane.scale.x = 1;
       scene.add(pane);
-      var frame = solid(bx(0.06, 1.62, w.w + 0.12, '#1b1e33'));
+      var frame = solid(bx(0.06, 1.62, w.w + 0.12, '#7c8492'));
       frame.position.set(0.07, 1.55, w.z + w.w / 2);
       scene.add(frame);
     });
 
+    // carpet zone under the desk cluster (reference 1: the desks sit on a rug
+    // field, the walkways are hard floor)
+    if (room.desks && room.desks.length) {
+      var cx0 = Infinity, cx1 = -Infinity, cz0 = Infinity, cz1 = -Infinity;
+      room.desks.forEach(function (d) {
+        cx0 = Math.min(cx0, d.x - d.w / 2); cx1 = Math.max(cx1, d.x + d.w / 2);
+        cz0 = Math.min(cz0, d.z - d.d / 2); cz1 = Math.max(cz1, d.z + d.d / 2);
+      });
+      var cw = Math.min(room.w - 0.4, cx1 - cx0 + 1.1), cd = Math.min(room.d - 0.6, cz1 - cz0 + 1.1);
+      var carp = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd), mat('#7d6d6b'));
+      carp.rotation.x = -Math.PI / 2;
+      carp.position.set((cx0 + cx1) / 2, 0.0045, (cz0 + cz1) / 2);
+      carp.receiveShadow = true; scene.add(carp);
+      var carpIn = new THREE.Mesh(new THREE.PlaneGeometry(cw * 0.94, cd * 0.92), mat('#8d7d7a'));
+      carpIn.rotation.x = -Math.PI / 2;
+      carpIn.position.set((cx0 + cx1) / 2, 0.0055, (cz0 + cz1) / 2);
+      carpIn.receiveShadow = true; scene.add(carpIn);
+    }
+
     room.props.filter(function (p) { return p.kind === 'rug'; }).forEach(function (pr) {
-      var rug = new THREE.Mesh(new THREE.PlaneGeometry(pr.w, pr.d), mat('#6d3a2c'));
+      var rug = new THREE.Mesh(new THREE.PlaneGeometry(pr.w, pr.d), mat('#7e6252'));
       rug.rotation.x = -Math.PI / 2; rug.position.set(pr.x, 0.006, pr.z);
       rug.receiveShadow = true; scene.add(rug);
-      var inner = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.88, pr.d * 0.86), mat('#8a4a36'));
+      var inner = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.88, pr.d * 0.86), mat('#8f7462'));
       inner.rotation.x = -Math.PI / 2; inner.position.set(pr.x, 0.008, pr.z);
       inner.receiveShadow = true; scene.add(inner);
     });
@@ -453,11 +599,29 @@
       var kb = keyboardGroup(d);
       kb.position.set(d.x, 0, d.z);
       scene.add(kb);
+      // the second screen, the mug and the papers: a desk in use, not a show
+      // desk. The references are all cluttered desks.
+      var lid = solid(bx(0.34, 0.024, 0.24, '#c8c2af'));
+      lid.position.set(d.x + d.w * 0.29, 0.79, d.z + (d.side ? -0.06 : 0.06));
+      lid.rotation.y = d.side ? 0.42 : -0.42;
+      scene.add(lid);
+      var lapScreen = glow(0.30, 0.20, screenCols[(i + 1) % 3]);
+      lapScreen.position.set(d.x + d.w * 0.29, 0.90, d.z + (d.side ? -0.14 : 0.14));
+      lapScreen.rotation.set(-0.30, d.side ? 0.42 : -0.42, 0);
+      scene.add(lapScreen);
+      var mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.09, 10), mat('#e6e1d2'));
+      mug.position.set(d.x - d.w * 0.33, 0.83, d.z + (d.side ? -0.16 : 0.16));
+      mug.castShadow = true;
+      scene.add(mug);
+      var papers = solid(bx(0.22, 0.012, 0.30, '#efe9d8'));
+      papers.position.set(d.x - d.w * 0.16, 0.777, d.z + (d.side ? -0.18 : 0.18));
+      papers.rotation.y = 0.18;
+      scene.add(papers);
       var ch = chairGroup(d.side, i % 2 ? '#33384f' : '#2b2f42');
       ch.position.set(d.x, 0, d.z + (d.side ? -0.78 : 0.78));
       ch.rotation.y = d.side ? Math.PI : 0;
       scene.add(ch);
-      var deskFill = new THREE.PointLight(0xffe3bb, 0.9, 3.4, 2);
+      var deskFill = new THREE.PointLight(0xfff9ef, 0.5, 3.4, 2);
       deskFill.position.set(d.x, 1.85, d.z);
       scene.add(deskFill);
       var glowLight = new THREE.PointLight(0x6fe0c0, 0.45, 2.4, 2);
@@ -478,6 +642,7 @@
         hair.scale.set(1, 0.72, 1);
         hair.position.set(d.x, 1.47, cz - (d.side ? 0.02 : -0.02));
         scene.add(torso, head, hair);
+        contactShadow(d.x, cz, 0.42);
         var tag = makeTag(p.role, p.state);
         tag.position.set(d.x, 0.99, cz + (d.side ? -0.16 : 0.16));
         scene.add(tag);
@@ -518,12 +683,17 @@
     }
 
     room.props.filter(function (p) { return p.kind === 'board'; }).forEach(function (pr) {
-      var bd = solid(bx(pr.w, 1.62, 0.05, '#8a7f6a'));
-      bd.position.set(pr.x, 1.95, pr.z); bd.rotation.y = Math.PI; scene.add(bd);
-      var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.95, 1.52),
+      // dark glass screen in a slim bezel, hung off the glazing line
+      var bd = solid(bx(pr.w + 0.08, 1.70, 0.06, '#10151f'));
+      bd.position.set(pr.x, 1.95, pr.z + 0.06); bd.rotation.y = Math.PI; scene.add(bd);
+      var face = new THREE.Mesh(new THREE.PlaneGeometry(pr.w * 0.96, 1.56),
         new THREE.MeshBasicMaterial({ map: boardTexture(room.board) }));
-      face.position.set(pr.x, 1.95, pr.z + 0.035);
+      face.position.set(pr.x, 1.95, pr.z + 0.095);
       scene.add(face);
+      // the screen's own glow so it lights the desks under it
+      var bglow = new THREE.PointLight(0x9fd8ff, 0.35, 3.4, 2);
+      bglow.position.set(pr.x, 1.95, pr.z + 0.6);
+      scene.add(bglow);
     });
 
     doors = []; liftRef = null; pathPts = room.liftPath || null; seatPt = null;
@@ -795,7 +965,7 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.4;
+      renderer.toneMappingExposure = 1.25;
     }
     if (!scene || scene.userData.room !== room) {
       build(room);
@@ -811,7 +981,9 @@
       yaw = Math.atan2(-(ax - cx), -(az - cz));
       pitch = portrait ? -0.13 : -0.035;
       camera = new THREE.PerspectiveCamera(portrait ? 62 : 76, 1, 0.05, 60);
-      camera.position.set(cx, eye, cz);
+      // stand tall enough to see over the nearest monitor instead of into it:
+      // at desk height the closest screen filled the bottom third of the frame
+      camera.position.set(cx, portrait ? eye : 1.92, cz);
     }
     window.__act = act;
     window.__room3d = {
