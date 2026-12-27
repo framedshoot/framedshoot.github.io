@@ -1202,9 +1202,15 @@ function buildTown(MAT, towerSpec, PLAN) {
   // and every gap between buildings is paving, kerb, road or a planted bed
   // (computed from the plan, not from X_A/X_B: those are declared with the
   // street geometry further down, and reading them here gave NaN positions)
-  var PX0 = X0 - RING * PITCH - 2 * ROAD, PX1 = RIVER_X0 - 1.2;
-  var PZ0 = Z0 - RING * PITCH - 2 * ROAD;
-  var PZ1 = Z0 + TOWN_D + (RING - 1) * PITCH + 2 * ROAD;
+  // the paving runs to the board's own edge on every side. It used to stop a
+  // pitch short of the south edge and two roads past the north one, and the
+  // bare board showing past the last block is the pale wedge that crosses the
+  // frame: the board is the page, not the ground, so nothing of it may be left
+  // showing between the paving and the rim. East it stops at the quay and the
+  // far bank gets its own strip.
+  var PX0 = SX0, PX1 = RIVER_X0 - 1.2;
+  var PZ0 = SZ0;
+  var PZ1 = SZ1;
   var PAVE = { x0: PX0, x1: PX1, z0: PZ0, z1: PZ1 };
 
   // ---- paving: the open plot is the town square, and the HQ gets a forecourt
@@ -1237,6 +1243,20 @@ function buildTown(MAT, towerSpec, PLAN) {
         var tone = TONES[(i * 3 + j * 5 + (i * j) % 3) % TONES.length];
         floor.slab(sw + 0.02, 0.05, sd + 0.02,
           PAVE.x0 + sw * (i + 0.5), -0.055, PAVE.z0 + sd * (j + 0.5), tone);
+      }
+    }
+    // the far bank: the same paving between the water and the board's east
+    // edge, so the bridge lands on paving and the board's east rim is not a
+    // pale strip either
+    var bankW = SX1 - (RIVER_X1 + 0.35);
+    if (bankW > 0.4) {
+      var bn = 2, bsw = bankW / bn, bsd = (SZ1 - SZ0) / nz;
+      for (var bi = 0; bi < bn; bi++) {
+        for (var bj = 0; bj < nz; bj++) {
+          var btone = TONES[(bi * 3 + bj * 5 + (bi * bj) % 3) % TONES.length];
+          floor.slab(bsw + 0.02, 0.05, bsd + 0.02,
+            RIVER_X1 + 0.35 + bsw * (bi + 0.5), -0.055, SZ0 + bsd * (bj + 0.5), btone);
+        }
       }
     }
     // its own mesh, on the vertex-coloured trim material: the occlusion bake
