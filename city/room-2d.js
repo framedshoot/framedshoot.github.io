@@ -297,6 +297,9 @@
     });
 
     // everything else in depth order
+    var podRef = room.props.filter(function (p) { return p.kind === 'pod'; })[0];
+    if (podRef) podFloor(g, podRef, ox, oy);
+
     var items = [];
     room.desks.forEach(function (d, i) { items.push({ z: d.z + d.d, draw: function () { desk(g, d, ox, oy); } }); });
     room.people.forEach(function (p, pi) { items.push({ z: p.z + 0.2, draw: function () { person(g, p, room, ox, oy, wallH, pi); } }); });
@@ -350,14 +353,21 @@
     });
     room.props.filter(function (p) { return p.kind === 'meeting'; }).forEach(function (mt) {
       items.push({ z: mt.z + mt.d / 2, draw: function () {
+        var st2 = room.props.filter(function (q) { return q.kind === 'meetingseat'; })[0];
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c2) {
-          var cx = mt.x + c2[0] * (mt.w / 2 + 0.30), cz = mt.z + c2[1] * (mt.d / 2 + 0.30);
-          box(g, cx - 0.22, cz - 0.22, 0.44, 0.44, 11, '#3a3f55', '#22263a', '#2f3448', ox, oy);
+          var cx = mt.x + c2[0] * (mt.w / 2 + 0.34), cz = mt.z + c2[1] * (mt.d / 2 + 0.34);
+          // the guest's own chair is drawn with the guest, so leave that corner
+          if (st2 && Math.abs(cx - st2.x) < 0.45 && Math.abs(cz - st2.z) < 0.45) return;
+          meetingChair(g, cx, cz, ox, oy);
         });
         shadow(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, ox, oy, 0.30, 0.78);
         box(g, mt.x - mt.w / 2, mt.z - mt.d / 2, mt.w, mt.d, 11, '#a8683a', '#6b3f1c', '#8a5326', ox, oy);
       } });
     });
+    if (podRef) {
+      items.push({ z: podRef.z - podRef.d / 2 - 0.01, draw: function () { podFar(g, podRef, ox, oy); } });
+      items.push({ z: podRef.z + podRef.d / 2 + 0.01, draw: function () { podNear(g, podRef, ox, oy); } });
+    }
     items.sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { it.draw(); });
     labels(g, W);
 
@@ -371,6 +381,87 @@
     og.imageSmoothingEnabled = false;
     og.drawImage(c, trim.x, trim.y, trim.w, trim.h, 0, 0, trim.w, trim.h);
     return out;
+  }
+
+
+  // --- the glass meeting pod -------------------------------------------------
+  // A glass box only reads as glass if the panes facing the camera are drawn
+  // after what stands inside them. So the two walls facing away from the camera
+  // go down before the table and the people, and the two facing the camera go
+  // down last, tinted, so the table shows through them.
+  var POD_PX = TILE * 0.62;   // pixels per metre of height, the room's own scale
+  function podPane(g, ax, az, bx, bz, y0, y1, fill, ox, oy) {
+    var a = iso(g, ax, az, ox, oy), b = iso(g, bx, bz, ox, oy, ox, oy);
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(a.x, a.y - y0 * POD_PX); g.lineTo(b.x, b.y - y0 * POD_PX);
+    g.lineTo(b.x, b.y - y1 * POD_PX); g.lineTo(a.x, a.y - y1 * POD_PX);
+    g.closePath(); g.fill();
+  }
+  function podPost(g, x, z, y0, y1, col, ox, oy, wide) {
+    var p = iso(g, x, z, ox, oy), w = wide || 3;
+    rect(g, p.x - w / 2, p.y - y1 * POD_PX, w, (y1 - y0) * POD_PX, col);
+  }
+  // a wall of glass: the pane, one vertical reflection, and the top rail
+  function podGlassWall(g, ax, az, bx, bz, ox, oy, tint, rail) {
+    podPane(g, ax, az, bx, bz, 0.10, 2.15, tint, ox, oy);
+    // reflection: a narrow band a third of the way along the wall
+    var f0 = 0.30, f1 = 0.42;
+    podPane(g, ax + (bx - ax) * f0, az + (bz - az) * f0, ax + (bx - ax) * f1, az + (bz - az) * f1,
+            0.10, 2.15, 'rgba(255,255,255,0.13)', ox, oy);
+    // bottom and top rails
+    podPane(g, ax, az, bx, bz, 0.02, 0.12, rail, ox, oy);
+    podPane(g, ax, az, bx, bz, 2.12, 2.22, rail, ox, oy);
+  }
+  function podFloor(g, pd, ox, oy) {
+    var x0 = pd.x - pd.w / 2, x1 = pd.x + pd.w / 2;
+    var z0 = pd.z - pd.d / 2, z1 = pd.z + pd.d / 2;
+    // no cast shadow: it is a glass box, and a dark patch under it would read as
+    // a solid one. The pale floor inside does the grounding instead.
+    // the floor inside the pod, a shade paler than the carpet around it
+    var f0 = iso(g, x0 + 0.06, z0 + 0.06, ox, oy), f1 = iso(g, x1 - 0.06, z0 + 0.06, ox, oy);
+    var f2 = iso(g, x1 - 0.06, z1 - 0.06, ox, oy), f3 = iso(g, x0 + 0.06, z1 - 0.06, ox, oy);
+    g.fillStyle = 'rgba(228,228,224,0.20)';
+    g.beginPath(); g.moveTo(f0.x, f0.y); g.lineTo(f1.x, f1.y); g.lineTo(f2.x, f2.y); g.lineTo(f3.x, f3.y); g.closePath(); g.fill();
+  }
+  // the two walls facing away from the camera, drawn in the depth order with the
+  // furniture so a desk behind the pod goes down before them, not over them
+  // a wall running along x at a fixed z, with the door left out of it if the
+  // door is on that wall
+  function podWallX(g, x0, x1, z, pd, rail, ox, oy, tint) {
+    var d = pd.door || {};
+    var onThisWall = d.wall && Math.abs(z - (d.wall === 'north' ? pd.z - pd.d / 2 : pd.z + pd.d / 2)) < 0.001;
+    if (!onThisWall) { podGlassWall(g, x0, z, x1, z, ox, oy, tint, rail); return; }
+    podGlassWall(g, x0, z, d.x0, z, ox, oy, tint, rail);
+    podGlassWall(g, d.x1, z, x1, z, ox, oy, tint, rail);
+    // the door: a head rail over the opening, a stile either side, and the
+    // threshold line on the floor so the way in is legible
+    podPane(g, d.x0, z, d.x1, z, 1.98, 2.12, rail, ox, oy);
+    podPost(g, d.x0, z, 0.10, 2.15, '#3f4756', ox, oy, 2);
+    podPost(g, d.x1, z, 0.10, 2.15, '#3f4756', ox, oy, 2);
+    var t0 = iso(g, d.x0, z, ox, oy), t1 = iso(g, d.x1, z, ox, oy);
+    g.strokeStyle = 'rgba(60,68,82,0.55)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(t0.x, t0.y); g.lineTo(t1.x, t1.y); g.stroke();
+  }
+  // the two walls facing away from the camera, drawn in the depth order with the
+  // furniture so a desk behind the pod goes down before them, not over them
+  function podFar(g, pd, ox, oy) {
+    var x0 = pd.x - pd.w / 2, x1 = pd.x + pd.w / 2;
+    var z0 = pd.z - pd.d / 2, z1 = pd.z + pd.d / 2;
+    var rail = '#525b69';
+    podWallX(g, x0, x1, z0, pd, rail, ox, oy, 'rgba(196,222,236,0.17)');
+    podGlassWall(g, x0, z0, x0, z1, ox, oy, 'rgba(196,222,236,0.17)', rail);
+    podPost(g, x0, z0, 0.02, 2.24, '#3f4756', ox, oy);
+    podPost(g, x1, z0, 0.02, 2.24, '#3f4756', ox, oy);
+    podPost(g, x0, z1, 0.02, 2.24, '#3f4756', ox, oy);
+  }
+  function podNear(g, pd, ox, oy) {
+    var x0 = pd.x - pd.w / 2, x1 = pd.x + pd.w / 2;
+    var z0 = pd.z - pd.d / 2, z1 = pd.z + pd.d / 2;
+    var rail = '#525b69';
+    podGlassWall(g, x1, z0, x1, z1, ox, oy, 'rgba(186,216,232,0.11)', rail);
+    podWallX(g, x0, x1, z1, pd, rail, ox, oy, 'rgba(186,216,232,0.11)');
+    podPost(g, x1, z1, 0.02, 2.24, '#3f4756', ox, oy);
   }
 
   // Cast shadows along the same sun as the first-person room: it stands low on
@@ -410,6 +501,18 @@
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(e.x, e.y); g.closePath(); g.fill();
     g.beginPath(); g.ellipse(hd.x, hd.y, 7, 4, 0, 0, Math.PI * 2); g.fill();
     g.restore();
+  }
+
+  // the same chair the desks get: base, seat, back, so the meeting table is not
+  // ringed by navy cubes
+  function meetingChair(g, x, z, ox, oy) {
+    var b = iso(g, x, z, ox, oy);
+    rect(g, b.x - 6, b.y - 2, 13, 2, '#20243a');
+    rect(g, b.x - 1, b.y - 4, 2, 3, '#3a3f55');
+    rect(g, b.x - 6, b.y - 8, 12, 5, '#2b2f42');
+    rect(g, b.x - 6, b.y - 20, 12, 3, '#3a3f55');
+    rect(g, b.x - 6, b.y - 20, 2, 13, '#252a40');
+    rect(g, b.x + 5, b.y - 20, 2, 13, '#252a40');
   }
 
   function desk(g, d, ox, oy) {

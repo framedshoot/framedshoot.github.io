@@ -62,7 +62,7 @@
     room.props.push({ kind: 'cabinet', x: 0.42, z: room.d * 0.42, w: 0.5, d: 2.0 });
     room.props.push({ kind: 'cabinet', x: room.w - 0.42, z: 0.95, w: 0.5, d: 1.6 });
     room.props.push({ kind: 'plant', x: 1.55, z: room.d - 0.28 });
-    room.props.push({ kind: 'rug', x: room.w / 2, z: room.d / 2, w: Math.min(3.4, room.w * 0.34), d: Math.min(2.4, room.d * 0.30) });
+    room.props.push({ kind: 'rug', x: room.w * 0.40, z: room.d * 0.53, w: Math.min(2.6, room.w * 0.26), d: Math.min(1.8, room.d * 0.23) });
     room.props.push({ kind: 'plant', x: room.w - 0.7, z: 2.4 });
     room.props.push({ kind: 'plant', x: room.w - 0.8, z: 0.9 });
 
@@ -78,20 +78,35 @@
     var lift = { kind: 'lift', x: room.w - 0.45, z: liftZ, w: 0.90, d: 1.25 };
     room.props.push(lift);
     room.props.push({ kind: 'stairs', x: room.w - 0.46, z: room.d - 1.75, w: 0.92, d: 1.9 });
-    // the table sits up by the glazing, not in front of the camera: the
-    // first-person view opens on the room, not on a tabletop
-    var mtX = Math.min(5.2, room.w - 3.6);
-    var mtZ = 1.95;
-    room.props.push({ kind: 'meeting', x: mtX, z: mtZ, w: 1.7, d: 0.95 });
-    // where the figure sits: the near side of the table, facing the room
-    room.props.push({ kind: 'meetingseat', x: mtX, z: mtZ - 0.95, facing: 1 });
-    // the way a called person walks: out of the doors, across the floor, to the chair
+    // The meeting table stands inside a glass pod, not loose on the open floor:
+    // the reference offices put their meeting room behind glass in the middle of
+    // the plan, and a table standing loose on the carpet read as one more desk.
+    // The pod takes the clear floor between the desk rows and the lift, so the
+    // walk out of the lift ends at a door instead of at a chair in the open.
+    var podW = Math.min(3.0, room.w * 0.32), podD = Math.min(2.6, room.d * 0.36);
+    var podX = Math.min(room.w - 1.7 - podW / 2, 6.5);
+    var podZ = Math.min(room.d - 1.6 - podD / 2, 4.5);
+    // the door is a one metre opening in the wall that faces the board, so the
+    // walk out of the lift ends at it and the guest chair sits just inside
+    var pod = { kind: 'pod', x: podX, z: podZ, w: podW, d: podD, h: 2.15,
+                door: { wall: 'south', x0: podX - 0.5, x1: podX + 0.5 } };
+    room.props.push(pod);
+    // the table sits inside the pod, clear of its glass by a chair's width, and
+    // shrinks with the pod so a two-desk room still gets a room and not a squeeze
+    var mtX = podX, mtZ = podZ + 0.06;
+    var mtW = Math.min(1.6, podW - 1.3), mtD = Math.min(0.9, podD - 1.3);
+    room.props.push({ kind: 'meeting', x: mtX, z: mtZ, w: mtW, d: mtD });
+    // where the figure sits: the near side of the table, back to the door
+    room.props.push({ kind: 'meetingseat', x: mtX, z: mtZ + 0.55, facing: -1 });
+    // the way a called person walks: out of the doors, along the pod, in through
+    // its door, round the table, to the chair
     room.liftPath = [
       { x: lift.x - lift.w / 2 - 0.15, z: lift.z },
-      { x: lift.x - 1.05, z: lift.z + 0.35 },
-      { x: mtX + 1.35, z: mtZ - 0.45 },
-      { x: mtX + 0.55, z: mtZ - 0.85 },
-      { x: mtX, z: mtZ - 0.95 }
+      { x: lift.x - 0.95, z: lift.z + 0.60 },
+      { x: podX + 1.55, z: podZ + podD / 2 + 0.55 },
+      { x: podX + 0.55, z: podZ + podD / 2 + 0.30 },
+      { x: mtX, z: podZ + podD / 2 + 0.02 },
+      { x: mtX, z: mtZ + 0.55 }
     ];
     for (var wI = 0; wI < 3; wI++) {
       room.props.push({ kind: 'window', x: 0.06, z: 1.4 + wI * (room.d - 2.8) / 2, w: 1.5 });

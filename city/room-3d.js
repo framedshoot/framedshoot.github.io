@@ -345,12 +345,11 @@
       g.add(leg);
     });
     // four chairs; the near one is where the called figure sits
-    var spots = [
-      { x: seat.x, z: seat.z, ry: Math.PI },
-      { x: mt.x, z: mt.z + mt.d / 2 + 0.34, ry: 0 },
-      { x: mt.x - mt.w / 2 - 0.36, z: mt.z, ry: -Math.PI / 2 },
-      { x: mt.x + mt.w / 2 + 0.36, z: mt.z, ry: Math.PI / 2 }
-    ];
+    var spots = [{ x: seat.x, z: seat.z, ry: Math.PI }];
+    // the chair opposite the guest, unless the guest is sitting in it
+    if (Math.abs((mt.z + mt.d / 2 + 0.34) - seat.z) > 0.5) spots.push({ x: mt.x, z: mt.z + mt.d / 2 + 0.34, ry: 0 });
+    spots.push({ x: mt.x - mt.w / 2 - 0.36, z: mt.z, ry: -Math.PI / 2 });
+    spots.push({ x: mt.x + mt.w / 2 + 0.36, z: mt.z, ry: Math.PI / 2 });
     spots.forEach(function (s2, i) {
       var ch = chairGroup(0, i === 0 ? '#3b4157' : '#2b2f42');
       ch.position.set(s2.x, 0, s2.z); ch.rotation.y = s2.ry; g.add(ch);
@@ -365,6 +364,69 @@
     });
     var pad = new THREE.Mesh(new THREE.PlaneGeometry(mt.w + 1.5, mt.d + 1.5), mat('#7e6252'));
     pad.rotation.x = -Math.PI / 2; pad.position.set(mt.x, 0.005, mt.z); g.add(pad);
+    return g;
+  }
+
+
+  // --- the glass meeting pod -------------------------------------------------
+  // The same glass box the isometric draws: slim dark posts, a rail top and
+  // bottom, and panes you can see the table through. The door is a gap in the
+  // wall that faces the board, so the walk out of the lift ends at it.
+  function podGroup(pd) {
+    var g = new THREE.Group();
+    var h = pd.h || 2.15;
+    var x0 = pd.x - pd.w / 2, x1 = pd.x + pd.w / 2;
+    var z0 = pd.z - pd.d / 2, z1 = pd.z + pd.d / 2;
+    var frame = '#3f4756', rail = '#525b69';
+    var glass = new THREE.MeshPhongMaterial({
+      color: 0xc6dcea, transparent: true, opacity: 0.26, shininess: 100,
+      specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false
+    });
+    function pane(cx, cz, w, d, along) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), glass);
+      m.position.set(cx, 0.12 + d / 2, cz);
+      if (along === 'z') m.rotation.y = Math.PI / 2;
+      m.renderOrder = 3;
+      g.add(m);
+    }
+    function post(px, pz, thin) {
+      var m = solid(bx(thin ? 0.05 : 0.07, h, thin ? 0.07 : 0.07, frame));
+      m.position.set(px, h / 2, pz); g.add(m);
+    }
+    function rail3(cx, cz, w, d, y) {
+      var m = solid(bx(w, 0.07, d, rail));
+      m.position.set(cx, y, cz); g.add(m);
+    }
+    post(x0, z0); post(x1, z0); post(x0, z1); post(x1, z1);
+    var d = pd.door || {};
+    // a wall running along x at a fixed z, with the door left out of it
+    function wallX(z, tag) {
+      var onThisWall = d.wall === tag;
+      if (!onThisWall) {
+        pane(pd.x, z, pd.w - 0.10, h - 0.24);
+        rail3(pd.x, z, pd.w, 0.09, 0.09); rail3(pd.x, z, pd.w, 0.09, h);
+        return;
+      }
+      pane((x0 + d.x0) / 2, z, d.x0 - x0, h - 0.24);
+      pane((d.x1 + x1) / 2, z, x1 - d.x1, h - 0.24);
+      rail3((x0 + d.x0) / 2, z, d.x0 - x0, 0.09, 0.09);
+      rail3((d.x1 + x1) / 2, z, x1 - d.x1, 0.09, 0.09);
+      rail3((x0 + d.x0) / 2, z, d.x0 - x0, 0.09, h);
+      rail3((d.x1 + x1) / 2, z, x1 - d.x1, 0.09, h);
+      var head = solid(bx(d.x1 - d.x0, 0.14, 0.08, rail));
+      head.position.set((d.x0 + d.x1) / 2, h - 0.07, z); g.add(head);
+      [d.x0, d.x1].forEach(function (sx) {
+        var st = solid(bx(0.05, h, 0.08, frame)); st.position.set(sx, h / 2, z); g.add(st);
+      });
+    }
+    wallX(z0, 'north');
+    wallX(z1, 'south');
+    // the two walls running along z
+    [x0, x1].forEach(function (wxp) {
+      pane(wxp, pd.z, pd.d - 0.10, h - 0.24, 'z');
+      rail3(wxp, pd.z, 0.09, pd.d, 0.09);
+      rail3(wxp, pd.z, 0.09, pd.d, h);
+    });
     return g;
   }
 
@@ -705,6 +767,9 @@
     });
     room.props.filter(function (p) { return p.kind === 'stairs'; }).forEach(function (st) {
       scene.add(stairsGroup(st));
+    });
+    room.props.filter(function (p) { return p.kind === 'pod'; }).forEach(function (pd) {
+      scene.add(podGroup(pd));
     });
     room.props.filter(function (p) { return p.kind === 'meeting'; }).forEach(function (mt) {
       var seat = room.props.filter(function (p) { return p.kind === 'meetingseat'; })[0];
