@@ -102,6 +102,33 @@
     font-size: 9.5px; letter-spacing: .12em; margin-top: 6px; font-weight: 600;
   }
   #counts .pill i, #counts .pill:first-child i { width: 6px; height: 6px; margin-bottom: 0; animation: none; }
+
+  /* ---- A/B/C appended: the bubble shape, the compact phone chrome -------- */
+  .blabel { border-radius: 999px; padding: 5px 11px 6px; }
+  .blabel::after {
+    content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent;
+    border-top: 7px solid #fffdf7;
+    filter: drop-shadow(0 1px 0 rgba(60,45,25,.22));
+  }
+  .blabel.is-near { box-shadow: 0 4px 10px -3px rgba(40,30,15,.34), 0 0 0 2px rgba(245,209,44,.85); }
+  @media (max-width: 860px) {
+    :root { --band-h: 44px; }
+    #rail { flex: 0 0 46px !important; width: 46px !important; padding: calc(6px + var(--safe-t)) 2px 6px !important; }
+    #rail .rail-btn { min-height: 46px !important; padding: 6px 1px 7px !important; gap: 3px !important; }
+    #rail .rail-btn span { font-size: 6.5px !important; letter-spacing: .02em !important; }
+    #hud { height: auto !important; padding: 7px 12px 5px !important; }
+    #hud .title { font-size: 10px !important; letter-spacing: .14em !important; }
+    #hud .sub { font-size: 10px !important; margin-top: 0 !important; }
+    #hud .clock { font-size: 13px !important; }
+    #hud .age { font-size: 9px !important; }
+    #counts { top: calc(44px + var(--safe-t)) !important; padding: 0 12px !important; }
+    #counts .pill, #counts .pill:first-child { padding: 2px 10px 4px 0 !important; }
+    #counts .pill b, #counts .pill:first-child b { font-size: 17px !important; }
+    #counts .pill span, #counts .pill:first-child span { font-size: 8px !important; letter-spacing: .1em !important; margin-top: 3px !important; }
+    #counts .pill i, #counts .pill:first-child i { width: 5px !important; height: 5px !important; }
+  }
   #hudDbg { display: none !important; }
   #counts .pill b:empty::after { content: '–'; }
   #workBody .wk { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 7px 0; border-top: 1px solid rgba(25,21,16,.10); font-size: 13px; }
@@ -289,6 +316,7 @@
     (state.companies || []).forEach(function (c) {
       var el = document.createElement('div');
       el.className = 'blabel';
+      el.setAttribute('data-id', c.id);
       el.textContent = c.name || c.id;
       el.style.visibility = 'hidden';
       labelsEl.appendChild(el);
@@ -333,6 +361,100 @@
       });
     });
   }
+})();
+
+// ---- A/B/C appended: de-collision, and a click that walks into the room ----
+(function () {
+  'use strict';
+  var stage = document.getElementById('stage');
+  var tagsEls = function () { return document.querySelectorAll('#labels .blabel'); };
+
+  // de-collision replaces the first tick. Priority: the building under the
+  // pointer, then the tallest roofs (highest on screen), then the rest. A tag
+  // that would land on another tag is hidden, never stacked.
+  window.__labelsTick = function () {
+    var real = window.CITY_REAL;
+    if (!real || !real.buildingPoint) return;
+    var W = stage ? stage.clientWidth : 0, H = stage ? stage.clientHeight : 0;
+    var list = [];
+    var els = tagsEls();
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], id = el.getAttribute('data-id');
+      var p = null;
+      try { p = real.buildingPoint(id); } catch (e) { p = null; }
+      list.push({ el: el, id: id, p: p });
+    }
+    var hovered = window.__hoverId || null;
+    list.sort(function (a, b) {
+      if (a.id === hovered) return -1;
+      if (b.id === hovered) return 1;
+      if (!a.p) return 1;
+      if (!b.p) return -1;
+      return a.p.y - b.p.y;
+    });
+    var cap = W < 480 ? 6 : 99;
+    var placed = [];
+    for (var k = 0; k < list.length; k++) {
+      var it = list[k], el2 = it.el, p2 = it.p;
+      if (!p2 || p2.x < -30 || p2.x > W + 30 || p2.y < 0 || p2.y > H + 20) { el2.style.visibility = 'hidden'; continue; }
+      var w = el2.offsetWidth || 80, h = el2.offsetHeight || 18;
+      var half = w / 2 + 6;
+      var x = Math.max(half, Math.min(W - half, p2.x));
+      var y = p2.y - 9;
+      var box = { l: x - w / 2 - 4, r: x + w / 2 + 4, t: y - h - 4, b: y + 2 };
+      var clash = false;
+      for (var j = 0; j < placed.length; j++) {
+        var q = placed[j];
+        if (box.l < q.r && box.r > q.l && box.t < q.b && box.b > q.t) { clash = true; break; }
+      }
+      if (clash || placed.length >= cap) { el2.style.visibility = 'hidden'; continue; }
+      placed.push(box);
+      el2.style.visibility = 'visible';
+      if (hovered === it.id) el2.classList.add('is-near'); else el2.classList.remove('is-near');
+      el2.style.left = x.toFixed(1) + 'px';
+      el2.style.top = y.toFixed(1) + 'px';
+    }
+  };
+
+  // a click on a building walks into its room
+  function pickAt(cx, cy) {
+    var real = window.CITY_REAL, ids = window.__ids || [];
+    if (!real || !real.buildingPoint || !stage) return null;
+    var r = stage.getBoundingClientRect();
+    var x = cx - r.left, y = cy - r.top;
+    var best = null, bestD = 70 * 70;
+    for (var i = 0; i < ids.length; i++) {
+      var p = real.buildingPoint(ids[i]);
+      if (!p) continue;
+      var dx = p.x - x, dy = (p.y - 6) - y, d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = ids[i]; }
+    }
+    return best;
+  }
+  function wire() {
+    var c = stage && stage.querySelector('canvas');
+    if (!c) { setTimeout(wire, 200); return; }
+    if (c.__wired) return;
+    c.__wired = true;
+    var downX = 0, downY = 0, moved = 0, down = false;
+    c.addEventListener('pointerdown', function (e) { down = true; moved = 0; downX = e.clientX; downY = e.clientY; }, true);
+    c.addEventListener('pointermove', function (e) {
+      if (down) moved += Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY);
+      downX = e.clientX; downY = e.clientY;
+      if (!down) {
+        window.__hoverId = pickAt(e.clientX, e.clientY);
+        c.style.cursor = window.__panMod ? 'grab' : (window.__hoverId ? 'pointer' : '');
+      }
+    }, true);
+    c.addEventListener('pointerup', function (e) {
+      var tap = down && moved < 8 && !(e.ctrlKey || e.metaKey) && !window.__panMod;
+      down = false;
+      if (!tap) return;
+      var id = pickAt(e.clientX, e.clientY);
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id);
+    }, true);
+  }
+  wire();
 })();
 </script>
 <script type="module">
