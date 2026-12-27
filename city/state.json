@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T13:39:12+05:45",
- "generated_at_utc": "2026-12-27T07:54:12+00:00",
+ "generated_at": "2026-12-27T13:52:14+05:45",
+ "generated_at_utc": "2026-12-27T08:07:14+00:00",
  "totals": {
   "workers": 25,
   "working": 18,
@@ -141,7 +141,7 @@
    "role": "Tech channel daily",
    "company": "production",
    "state": "working",
-   "wakes": 1,
+   "wakes": 2,
    "expires": null
   },
   {
@@ -301,7 +301,7 @@
    "role": "City analysis",
    "company": "analysis",
    "state": "idle",
-   "wakes": 3,
+   "wakes": 4,
    "expires": null
   },
   {
