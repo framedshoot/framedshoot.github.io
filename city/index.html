@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261228-0255">
-<link rel="stylesheet" href="city.css?v20261228-0255">
-<link rel="stylesheet" href="panels.css?v20261228-0255">
-<link rel="stylesheet" href="design.css?v20261228-0255">
+<link rel="stylesheet" href="tokens.css?v20261228-0320">
+<link rel="stylesheet" href="city.css?v20261228-0320">
+<link rel="stylesheet" href="panels.css?v20261228-0320">
+<link rel="stylesheet" href="design.css?v20261228-0320">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261228-0255');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261228-0320');
   } catch (e) {}
 })();
 </script>
@@ -237,9 +237,19 @@
   #rail .rail-btn { min-width: 44px !important; min-height: 44px !important; margin-bottom: 8px !important; }
   #rail .rail-btn span { font-size: 9px !important; letter-spacing: .02em !important; }
   #railList { display: none !important; }
-  #counts { top: 6px !important; }
-  #counts .pill { min-width: 44px !important; height: 44px !important; margin-right: 8px !important; }
-  #counts .pill span { font-size: 9px !important; letter-spacing: .06em !important; }
+  /* the count row, measured at 390x844 dpr2: the cards sat at y=0 so their top
+     border and corner radius were cut by the screen edge, their gaps read 3, 11,
+     11 because a 3px flex gap met an 8px margin, and the labels were 6px. The
+     row is a static flex child of the 44px header, so `top` does nothing here -
+     it needs a 6px pad and 38px cards to stay inside the header. */
+  #hud #counts { gap: 8px !important; padding-top: 6px !important; }
+  #hud #counts .pill, #hud #counts .pill:first-child, #hud #counts .pill:last-child {
+    margin: 0 !important; min-width: 44px !important; height: 38px !important;
+  }
+  #hud #counts .pill span, #hud #counts .pill:first-child span {
+    font-size: 9px !important; letter-spacing: .02em !important; margin-top: 1px !important;
+    line-height: 1 !important;
+  }
   .blabel { max-width: 55% !important; }
 }
 </style>
@@ -305,7 +315,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261228-0255"></script>
+<script src="vendor/three.min.js?v20261228-0320"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -541,6 +551,38 @@
         corners.push(new THREE.Vector3(x + 3.9, 0, z + 3.9).multiply(s));
       });
     }
+    // A TALL FRAME. The module ships its own portrait framing and the design
+    // desk shot it at that angle, but the fit below is a landscape fit: it aims
+    // at the district's centre and pins the volume to the bottom edge, which on
+    // a phone left the city low with a field of cream above it. On a tall frame
+    // the module's target and angle are what we aim with, and only the distance
+    // comes from the same corner fit. Nothing of the module changes here.
+    if (window.innerHeight > window.innerWidth && window.CITY_REAL && window.CITY_REAL.portrait && window.CITY_REAL.portrait.target) {
+      var _pt = window.CITY_REAL.portrait.target;
+      var _pd = window.CITY_REAL.portrait.distance;
+      window.__setCam({ tx: _pt.x, ty: _pt.y, tz: _pt.z, az: 0.98, pol: 1.20, dist: _pd });
+      // the module's distance frames the towers at 30, which crops the district
+      // at the sides on a phone; its angle and its target are what the desk
+      // shot, so keep those and let the same corner fit choose the distance
+      var _st = document.getElementById('stage');
+      var _SW = _st ? _st.clientWidth : W, _SH = _st ? _st.clientHeight : H;
+      for (var _p = 0; _p < 8; _p++) {
+        window.__setCam({ dist: _pd });
+        var _minX = 1e9, _maxX = -1e9, _minY = 1e9, _maxY = -1e9;
+        for (var _i = 0; _i < corners.length; _i++) {
+          var _q = window.__project(corners[_i].x, corners[_i].y, corners[_i].z);
+          if (_q.x < _minX) _minX = _q.x; if (_q.x > _maxX) _maxX = _q.x;
+          if (_q.y < _minY) _minY = _q.y; if (_q.y > _maxY) _maxY = _q.y;
+        }
+        var _sx = Math.max(1, _maxX - _minX), _sy = Math.max(1, _maxY - _minY);
+        var _f = Math.min((_SW * 0.94) / _sx, (_SH - topGuard - bottomGuard) / _sy);
+        _pd = Math.max(14, Math.min(160, _pd / _f));
+      }
+      window.__setCam({ dist: _pd });
+      window.__fitDist = +_pd.toFixed(2);
+      window.__fitPortrait = true;
+      return;
+    }
     // aim at the middle of the district, at a little below the roofline
     var az = 1.04, pol = 1.20;
     window.__setCam({ tx: cx * s.x, ty: maxTop * s.x * 0.30, tz: cz * s.x, az: az, pol: pol, dist: 30 });
@@ -723,7 +765,7 @@
       var it = list[k], el2 = it.el, p2 = it.p;
       if (!p2 || p2.x < -30 || p2.x > W + 30 || p2.y < 0 || p2.y > H + 20) { el2.style.visibility = 'hidden'; continue; }
       var w = el2.offsetWidth || 80, h = el2.offsetHeight || 18;
-      var half = w / 2 + 6;
+      var half = w / 2 + 12;
       var x = Math.max(half, Math.min(W - half, p2.x));
       var y = p2.y - 9;
       var box = { l: x - w / 2 - 4, r: x + w / 2 + 4, t: y - h - 4, b: y + 2 };
@@ -780,7 +822,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261228-0255';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261228-0320';
     }, true);
   }
   wire();
@@ -1033,7 +1075,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261228-0255').then((m) => {
+    import('./city-real.js?v20261228-0320').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1066,7 +1108,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261228-0255').then(function (mod) {
+      import('./city-life.js?v20261228-0320').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
