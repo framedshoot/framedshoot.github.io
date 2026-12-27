@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-27T19:25:35+05:45",
- "generated_at_utc": "2026-12-27T13:40:35+00:00",
+ "generated_at": "2026-12-27T19:40:47+05:45",
+ "generated_at_utc": "2026-12-27T13:55:47+00:00",
  "totals": {
   "workers": 26,
   "working": 19,
@@ -293,7 +293,7 @@
    "role": "First sale",
    "company": "sales",
    "state": "working",
-   "wakes": 1,
+   "wakes": 2,
    "expires": null
   },
   {
