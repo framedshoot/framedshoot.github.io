@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261227-1938">
-<link rel="stylesheet" href="city.css?v20261227-1938">
-<link rel="stylesheet" href="panels.css?v20261227-1938">
-<link rel="stylesheet" href="design.css?v20261227-1938">
+<link rel="stylesheet" href="tokens.css?v20261227-1945">
+<link rel="stylesheet" href="city.css?v20261227-1945">
+<link rel="stylesheet" href="panels.css?v20261227-1945">
+<link rel="stylesheet" href="design.css?v20261227-1945">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -145,7 +145,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1938');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261227-1945');
   } catch (e) {}
 })();
 </script>
@@ -285,7 +285,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261227-1938"></script>
+<script src="vendor/three.min.js?v20261227-1945"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -694,7 +694,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1938';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261227-1945';
     }, true);
   }
   wire();
@@ -946,7 +946,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261227-1938').then((m) => {
+    import('./city-real.js?v20261227-1945').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -979,11 +979,11 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261227-1938').then(function (mod) {
+      import('./city-life.js?v20261227-1945').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
-            meetingsUrl: './meetings.json?v20261227-1938', buildsUrl: './builds.json?v20261227-1938'
+            meetingsUrl: './meetings.json?v20261227-1945', buildsUrl: './builds.json?v20261227-1945'
           });
           window.__life = life;
           // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,

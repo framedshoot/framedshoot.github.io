@@ -1330,12 +1330,18 @@ function buildTown(MAT, towerSpec, PLAN) {
     var roofC = haze('#a2967f', dd, 45, 230);
     var floors = Math.max(2, Math.round(h / STOREY));
     // the two towers of the ten that get a cut corner, per the doc's mix
-    var isCut = (b.id === 'analysis' || b.id === 'infra');
+    var isCut = (b.id === 'analysis' || b.id === 'infra' || b.id === 'sales');
+    // the three nearest towers carry a WIDER opening on their street face: the
+    // 6.5 m corner bay reads as a stripe at district distance, and a room that
+    // reads as a room is the whole point of the reference set. Same depth, more
+    // width, so it costs a few desks and no new structure.
+    var WIDE = (b.id === 'analysis' || b.id === 'infra' || b.id === 'sales');
     var CBAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.46 * Math.min(w, d));
     // the open corner is at +x/-z: that is the corner the live default camera
     // (az -0.78) looks at. zs is the sign of the open face in z.
     var zs = -1;
     function zAt(k) { return bz + zs * (d / 2 - k); }
+    var WN = WIDE ? Math.min(w * 0.56, w - CBAY) : CBAY;   // width of the street-face opening
     var tiers = (b.tiers && b.tiers.length) ? b.tiers : [[0, 1]];
     var y = 0;
     // a darker plinth, so the building meets the pavement instead of floating
@@ -1346,7 +1352,7 @@ function buildTown(MAT, towerSpec, PLAN) {
       if (isCut) {
         // the mass is an L: the +x/-z corner is left open full height
         bodies.box(tw, th, td - CBAY, bx, y, bz + zs * CBAY / 2, bodyC);
-        bodies.box(tw - CBAY, th, CBAY, bx - CBAY / 2, y, bz + zs * (td / 2 - CBAY / 2), bodyC);
+        bodies.box(tw - WN, th, CBAY, bx - WN / 2, y, bz + zs * (td / 2 - CBAY / 2), bodyC);
       } else {
         bodies.box(tw, th, td, bx, y, bz, bodyC);
       }
@@ -1358,8 +1364,8 @@ function buildTown(MAT, towerSpec, PLAN) {
         var wy = y + f * (th / nf) + (th / nf) * 0.26;
         var wh = (th / nf) * 0.44;
         bodies.slab(tw * 0.9, wh, 0.03, bx, wy + wh / 2, bz + td / 2 + 0.008, '#82929a');
-        bodies.slab(isCut ? tw * 0.9 - CBAY : tw * 0.9, wh, 0.03,
-          isCut ? bx - CBAY / 2 : bx, wy + wh / 2, bz - td / 2 - 0.008, '#82929a');
+        bodies.slab(isCut ? tw * 0.9 - WN : tw * 0.9, wh, 0.03,
+          isCut ? bx - WN / 2 : bx, wy + wh / 2, bz - td / 2 - 0.008, '#82929a');
         bodies.slab(0.03, wh, td * 0.86, bx + tw / 2 + 0.008, wy + wh / 2, bz, '#82929a');
         bodies.slab(0.03, wh, td * 0.86, bx - tw / 2 - 0.008, wy + wh / 2, bz, '#82929a');
         if (f === 0) {
@@ -1387,37 +1393,38 @@ function buildTown(MAT, towerSpec, PLAN) {
         bx + sd[0] * tw2 / 2, y + 0.07, bz + sd[1] * td2 / 2, roofC);
     });
     if (isCut) {
-      // floors you can read, one plate at a time, inside the cut bay only
+      // floors you can read, one plate at a time, across the whole opening
       var nfc = Math.max(1, Math.round(h / STOREY));
       var cHalf = CBAY / 2;
-      var cbx2 = bx + w / 2 - cHalf;
+      var obx = bx + w / 2 - WN / 2;         // centre of the opening
+      var wallX = bx + w / 2 - WN;           // the return wall
       for (var fc = 1; fc <= nfc; fc++) {
         var fy = fc * STOREY;
-        // the plate and its finish
-        cutIn.slab(CBAY, SLAB, CBAY, cbx2, fy - SLAB / 2, zAt(cHalf), '#c6c0b3');
-        cutIn.slab(CBAY, 0.016, CBAY, cbx2, fy + 0.008, zAt(cHalf), '#8c7f6d');
-        // back walls
-        cutIn.box(0.05, STOREY, CBAY, bx + w / 2 - CBAY, fy, zAt(cHalf), PAL.iwall);
-        cutIn.box(CBAY, STOREY, 0.05, cbx2, fy, zAt(CBAY), PAL.iwall);
-        // the unlit section rim: slab edge, soffit line, two arrises
-        rimT.slab(CBAY + 0.05, 0.034, 0.05, cbx2, fy + SLAB * 0.30, zAt(0), PAL.cut);
-        rimT.slab(0.05, 0.034, CBAY + 0.05, bx + w / 2, fy + SLAB * 0.30, zAt(cHalf), PAL.cut);
-        rimT.slab(CBAY + 0.05, 0.024, 0.024, cbx2, fy + STOREY - 0.03, zAt(0), PAL.cut);
-        rimT.slab(0.024, 0.024, CBAY + 0.05, bx + w / 2, fy + STOREY - 0.03, zAt(cHalf), PAL.cut);
-        rimT.box(0.05, STOREY, 0.05, bx + w / 2 - CBAY, fy, zAt(0.025), PAL.cut);
+        // the plate and its finish, across the full opening
+        cutIn.slab(WN, SLAB, CBAY, obx, fy - SLAB / 2, zAt(cHalf), '#c6c0b3');
+        cutIn.slab(WN, 0.016, CBAY, obx, fy + 0.008, zAt(cHalf), '#8c7f6d');
+        // the back wall and the return wall
+        cutIn.box(WN, STOREY, 0.05, obx, fy, zAt(CBAY), PAL.iwall);
+        cutIn.box(0.05, STOREY, CBAY, wallX, fy, zAt(cHalf), PAL.iwall);
+        // the unlit section rim: slab edge, soffit line, the two arrises
+        rimT.slab(WN + 0.05, 0.034, 0.05, obx, fy + SLAB * 0.30, zAt(0), PAL.cut);
+        rimT.slab(WN + 0.05, 0.024, 0.024, obx, fy + STOREY - 0.03, zAt(0), PAL.cut);
+        rimT.box(0.05, STOREY, 0.05, wallX, fy, zAt(0.025), PAL.cut);
         rimT.box(0.05, STOREY, 0.05, bx + w / 2 - 0.025, fy, zAt(CBAY), PAL.cut);
-        // the warm band across the whole bay
-        lits.slab(CBAY * 0.96, 0.008, CBAY * 0.96, cbx2, fy + 0.030, zAt(cHalf), '#ffcf9c');
-        // three desks against the back wall, cheap: top, monitor, chair
-        for (var dk2 = 0; dk2 < 3; dk2++) {
-          var dz3 = zAt(CBAY - 0.32 - dk2 * ((CBAY - 0.64) / 2));
-          cutIn.box(0.22, 0.030, 0.42, bx + w / 2 - CBAY + 0.30, fy + 0.246, dz3, '#a08a6c');
-          cutIn.box(0.020, 0.095, 0.155, bx + w / 2 - CBAY + 0.33, fy + 0.283, dz3, '#15181b');
-          cutIn.box(0.135, 0.018, 0.135, bx + w / 2 - CBAY + 0.50, fy + 0.145, dz3, '#2b2f33');
+        // the warm band across the whole opening
+        lits.slab(WN * 0.97, 0.008, CBAY * 0.96, obx, fy + 0.030, zAt(cHalf), '#ffcf9c');
+        // a desk run across the opening: top, monitor, chair
+        var nd = WIDE ? 5 : 3;
+        for (var dk2 = 0; dk2 < nd; dk2++) {
+          var dx4 = obx - (nd - 1) * 0.26 / 2 + dk2 * 0.26;
+          var dz4 = zAt(CBAY - 0.34);
+          cutIn.box(0.22, 0.030, 0.42, dx4, fy + 0.246, dz4, '#a08a6c');
+          cutIn.box(0.020, 0.095, 0.155, dx4, fy + 0.283, dz4 - zs * 0.05, '#15181b');
+          cutIn.box(0.135, 0.018, 0.135, dx4, fy + 0.145, dz4 - zs * 0.24, '#2b2f33');
         }
       }
       // the roof edge across the open corner is section too
-      rimT.slab(CBAY + 0.05, 0.13, 0.05, cbx2, y + 0.02, zAt(0), PAL.cut);
+      rimT.slab(WN + 0.05, 0.13, 0.05, obx, y + 0.02, zAt(0), PAL.cut);
       rimT.slab(0.05, 0.13, CBAY + 0.05, bx + w / 2, y + 0.02, zAt(cHalf), PAL.cut);
     }
 
