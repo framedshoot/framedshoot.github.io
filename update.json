@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 33,
-  "latestVersionName": "3.5.7",
-  "versionCode": 33,
-  "versionName": "3.5.7",
+  "latestVersionCode": 34,
+  "latestVersionName": "3.5.8 (test)",
+  "versionCode": 34,
+  "versionName": "3.5.8 (test)",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "The app now proves who it is to the server with its own key, and when the server asks it to slow down it waits and tries again instead of giving up.",
+  "releaseNotes": "Test build 3.5.8 (34) - not yet measured on a phone. What changed: the new framing model is wired in and the old detector is gone, so the app is 71.56 MB instead of 79.6 MB, and it is signed with the same certificate as 3.5.7, so it installs straight over it. What is unmeasured: how it performs on a real device. The benchmark has not run, and you are the only one who can run it.",
   "forceUpdate": false
 }
