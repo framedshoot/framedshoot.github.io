@@ -70,6 +70,7 @@
       </div>
       <div class="hud-right">
         <div class="clock" id="hudClock">--:--</div>
+        <div class="daypart" id="hudDay">&nbsp;</div>
         <div class="age" id="hudAge">loading</div>
       </div>
     </header>
@@ -137,5 +138,9 @@
 <script src="city.js?v=150"></script>
 <script src="panels.js?v=8"></script>
 <script src="city-app.js"></script>
+<script type="module">
+  import { paintDaypart } from './daypart.js';
+  paintDaypart(document.getElementById('hudDay'));
+</script>
 </body>
 </html>

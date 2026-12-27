@@ -187,16 +187,17 @@
     window.CITY3D.onLight(light);
     // nothing else sets the hour: the module starts in day and stays there, so the
     // clock picks it once at load. Day until 17:00, late until 20:00, blue after.
-    (function hourFromClock() {
-      var h = new Date().getHours();
-      var mode = h >= 20 || h < 6 ? 'blue' : (h >= 17 ? 'late' : 'day');
-      light.setMode(mode);
-      // the same rule said in words, so a city in daylight reads as the time of
-      // day rather than as something that has gone wrong
-      var el = document.getElementById('hudDay');
-      if (el) el.textContent = mode === 'blue' ? 'night' : (mode === 'late' ? 'sunset' : 'daylight');
-      setTimeout(hourFromClock, 60000);
-    })();
+    // the same rule paints the sky and says the hour in words, so the page can
+    // never tell you it is daytime while the city is dark
+    import('./daypart.js').then(function (dp) {
+      function hourFromClock() {
+        light.setMode(dp.dayMode());
+        var el = document.getElementById('hudDay');
+        if (el) el.textContent = dp.dayWord(dp.dayMode());
+        setTimeout(hourFromClock, 60000);
+      }
+      hourFromClock();
+    });
   } catch (e) { console.warn('city-light: not installed', e); }
 </script>
 <script type="module">
