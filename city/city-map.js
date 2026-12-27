@@ -74,8 +74,16 @@
     return best;
   }
 
+  // A phone has one job: the city, full screen. A bubble over the map is a
+  // desktop nicety - at 360 it covers a quarter of the map, and every line it
+  // shows is also in the Chat panel, which is where a feed belongs. Nothing is
+  // lost by not drawing it there.
+  function phoneView() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
+  }
+
   function showBubble(item) {
-    if (!layer) return;
+    if (!layer || phoneView()) return;
     var w = findWorker(item.company);
     if (!w) return;
     var b = document.createElement('div');
