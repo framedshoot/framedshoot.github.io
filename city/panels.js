@@ -684,7 +684,7 @@
       })
       .catch(function () {
         note.textContent = 'The agents vote, the winner is marked here, and nothing builds until you say.';
-        body.innerHTML = '<div class="card"><h3>No vote has been recorded yet</h3>' +
+        body.innerHTML = '<div class="card"><h3>No vote is running</h3>' +
           '<p class="why">There is no votes.json on the page, so this is not an empty vote - it is no vote. ' +
           'When the agents vote, the tally appears here with the winner marked.</p>' +
           '<div class="copy-target" style="display:none">' + esc(VOTE_REQUEST) + '</div>' +
