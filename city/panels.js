@@ -342,7 +342,14 @@
     var every = Math.max(1, Math.ceil(46 / Math.max(step, 1)));
     var show = [];
     series.forEach(function (s, i) { if (i % every === 0) show.push(i); });
-    if (show.length && show[show.length - 1] !== n - 1 && (n - 1) - show[show.length - 1] >= Math.ceil(every / 2)) show.push(n - 1);
+    // The newest date always shows. If it sits too close to the one before it, the
+    // neighbour goes rather than both staying: half a step of clearance is not
+    // enough for two labels, and "26 Dec27 Dec" printed on top of itself is worse
+    // than a missing tick.
+    if (show.length && show[show.length - 1] !== n - 1) {
+      if ((n - 1) - show[show.length - 1] >= every) show.push(n - 1);
+      else show[show.length - 1] = n - 1;
+    }
     show.forEach(function (i) {
       var anchor = (n === 1) ? 'middle' : (i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle'));
       var tx = el('text', { x: x(i), y: H - 6, 'text-anchor': anchor, class: 'an-xlab' });
