@@ -114,8 +114,17 @@
   function anEngagement(v) {
     var n = anNum(v.views_n), likes = anNum(v.likes), comments = anNum(v.comments);
     if (n == null || n <= 0) return 'no views to rate';
-    if (likes == null && comments == null) return 'engagement unavailable';
-    var hits = (likes || 0) + (comments || 0);
+    // BOTH halves or no rate. A missing likes count used to be coerced to zero,
+    // so a film whose likes could not be read printed "0.0 per 100 views" - a
+    // measured-looking figure that said nobody engaged with it, when the truth
+    // was that we could not read one of the two numbers today. A rate from half
+    // its inputs is worse than no rate, because it still looks like a rate.
+    if (likes == null || comments == null) {
+      var miss = (likes == null && comments == null) ? 'likes and comments'
+        : (likes == null ? 'likes' : 'comments');
+      return 'engagement unavailable - ' + miss + ' not read';
+    }
+    var hits = likes + comments;
     return (Math.round((hits / n) * 1000) / 10).toFixed(1) + ' per 100 views';
   }
 
@@ -506,6 +515,14 @@
   }
   var stateAge = null;
 
+  // A count the state file did not carry prints as absent. Zero is a measurement;
+  // a missing key is not, and the two must not look the same on the page.
+  function anCount(v) {
+    if (v === null || v === undefined || v === '') return '–';
+    var n = Number(v);
+    return isFinite(n) ? String(n) : '–';
+  }
+
   var ACCENT = { head: '#c9762f', research: '#2f8a86', production: '#c05a44', publishing: '#3f6fae',
     community: '#b5557f', learning: '#7a58a8', testing: '#4f8a52', infra: '#4a5f86',
     sales: '#a87c1f', analysis: '#1f6f8b' };
@@ -520,10 +537,10 @@
     }
     var t = state.totals || {};
     var html = '<div class="card"><h3>Right now</h3>' +
-      metricRow('Desks working', (t.working || 0) + ' of ' + (t.workers || 0)) +
-      metricRow('Waiting on someone else', t.waiting || 0) +
-      metricRow('Nothing assigned', t.idle || 0) +
-      metricRow('Blocked', t.blocked || 0) + '</div>';
+      metricRow('Desks working', anCount(t.working) + ' of ' + anCount(t.workers)) +
+      metricRow('Waiting on someone else', anCount(t.waiting)) +
+      metricRow('Nothing assigned', anCount(t.idle)) +
+      metricRow('Blocked', anCount(t.blocked)) + '</div>';
     // two different problems, so two groups. A company with desks waiting is short
     // of hands; a company with idle desks and nothing waiting has spare hands. A
     // company with neither is working flat out and is left out rather than padded
@@ -543,11 +560,11 @@
       rows.forEach(function (c) {
         out += '<div class="drow"><i style="background:' + (ACCENT[c.id] || '#8a7357') + '"></i>' +
           '<span class="nm">' + esc(c.name) + '</span>' +
-          '<span class="n">' + (c.workers || 0) + '</span>' +
+          '<span class="n">' + anCount(c.workers) + '</span>' +
           cols.slice(1).map(function (k) {
             var key = k.toLowerCase() === 'wait' ? 'waiting' : k.toLowerCase() === 'work' ? 'working' :
                       k.toLowerCase() === 'idle' ? 'idle' : 'blocked';
-            return '<span class="n">' + (c[key] || 0) + '</span>';
+            return '<span class="n">' + anCount(c[key]) + '</span>';
           }).join('') + '</div>';
       });
       return out;
