@@ -1906,9 +1906,14 @@ function buildTown(MAT, towerSpec, PLAN) {
   for (var pp4 = 0; pp4 < 16; pp4++) {
     person(X_A + rnd01() * (X_B - X_A), BRIDGE_Z + (rnd01() - 0.5) * ROAD * 0.7, rnd01() * Math.PI);
   }
-  var peopleMesh = new T.Mesh(people.build(), MAT.trim);
-  peopleMesh.castShadow = true;
-  world.add(peopleMesh);
+  // THE FIGURES ARE NOT DRAWN HERE. city-life.js owns the people layer and its
+  // crew walks the same streets, so the module's baked figures came out: two
+  // people layers on one page is the kind of wrong a viewer feels before they
+  // can name it. The person() calls above stay, because they draw from the
+  // seeded rnd01() sequence and every placement after this point (trees, cars,
+  // street furniture) would move if the number of draws changed.
+  // To bring the baked figures back: new T.Mesh(people.build(), MAT.trim) and
+  // add it to world.
 
   // with the district cleared of trees this part can be empty, and an empty
   // part builds to null: a Mesh needs a geometry
