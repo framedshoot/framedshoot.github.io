@@ -177,6 +177,55 @@ function samplePath(p, u) {
   return { x: l[0], y: l[2] || 0, z: l[1], yaw: 0, moving: false, seg: p.length - 1 };
 }
 
+// A PLACE ON THE OPEN PAVING. The crew used to stand on the ring round their
+// own building, which is the pavement nobody sees: from the page's camera most
+// of that ring is behind the tower it belongs to, so twenty-one people existed
+// and none of them were on the paving. These posts are picked from the district's
+// open ground instead - the plaza at its centre, the streets between the
+// buildings - nearest the camera first, so the people who are drawn are the
+// people in the foreground.
+var POST_POOL = null;
+function buildPostPool() {
+  var ids = Object.keys(BLD);
+  if (!ids.length) return [];
+  var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  ids.forEach(function (k) {
+    var b = BLD[k];
+    minX = Math.min(minX, b.cx - b.w / 2); maxX = Math.max(maxX, b.cx + b.w / 2);
+    minZ = Math.min(minZ, b.cz - b.d / 2); maxZ = Math.max(maxZ, b.cz + b.d / 2);
+  });
+  var cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  var spanX = maxX - minX, spanZ = maxZ - minZ;
+  var camX = camera && camera.position ? camera.position.x : cx;
+  var camZ = camera && camera.position ? camera.position.z : cz;
+  var pts = [], step = 0.45;
+  // the open middle of the district first, out to just past the building line
+  for (var x = cx - spanX * 0.55; x <= cx + spanX * 0.55; x += step) {
+    for (var z = cz - spanZ * 0.55; z <= cz + spanZ * 0.55; z += step) {
+      var inside = false;
+      for (var k2 = 0; k2 < ids.length; k2++) {
+        var b2 = BLD[ids[k2]];
+        if (Math.abs(x - b2.cx) < b2.w / 2 + 0.28 && Math.abs(z - b2.cz) < b2.d / 2 + 0.28) { inside = true; break; }
+      }
+      if (inside) continue;
+      var sx = 0, sy = 0;
+      try { var pr = window.__project(x, 0.1, z); sx = pr.x; sy = pr.y; } catch (e) { continue; }
+      if (!isFinite(sx) || !isFinite(sy)) continue;
+      if (sy < 0 || sy > (window.innerHeight || 900)) continue;      // on screen
+      pts.push({ x: x, z: z, sy: sy, d: Math.hypot(x - camX, z - camZ) });
+    }
+  }
+  // foreground first, and never two people in the same square metre
+  pts.sort(function (a, b) { return (b.sy - a.sy) || (a.d - b.d); });
+  var chosen = [];
+  for (var i = 0; i < pts.length && chosen.length < 64; i++) {
+    var q = pts[i], ok = true;
+    for (var j = 0; j < chosen.length; j++) if (Math.hypot(q.x - chosen[j].x, q.z - chosen[j].z) < 1.15) { ok = false; break; }
+    if (ok) chosen.push(q);
+  }
+  return chosen;
+}
+
 function postFor(b, i, n) {
   // THE PAVEMENT THE CAMERA CAN SEE. This used to walk the whole ring round the
   // building from a corner, which put most of the crew on the far side of their
@@ -325,6 +374,18 @@ function makeCrew(st) {
       });
     });
   });
+  // hand the open posts out, foreground first: the crew keep their company,
+  // their state and their meeting, only the place they stand changes
+  if (crew.length) {
+    POST_POOL = buildPostPool();
+    for (var pi = 0; pi < crew.length && pi < POST_POOL.length; pi++) {
+      var pp = POST_POOL[pi];
+      crew[pi].post = { x: pp.x, z: pp.z };
+      crew[pi].x = pp.x; crew[pi].z = pp.z;
+    }
+    window.__postPool = POST_POOL.length;
+  }
+
   // the meeting room holds six; a company sends its first person, and a meeting
   // that names a worker sends that worker
   var active = meetings[0] || null;
