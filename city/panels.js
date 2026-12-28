@@ -434,7 +434,8 @@
       '<div class="an-sub">' + esc(sel.name) + ' · ' + vids.length + (vids.length === 1 ? ' film' : ' films') +
       (dates.length ? ' · ' + esc(anDayLabel(dates[0])) + ' to ' + esc(anDayLabel(dates[dates.length - 1])) : '') +
       '</div><p class="why">No earlier period to compare with yet, so there is no change to show.</p></div>' +
-      '<div class="an-plain"><p class="an-plabel">views to date</p><div class="an-plot" id="anPlot"></div></div>' +
+      '<div class="an-plain"><p class="an-plabel">views to date</p><div class="an-plot" id="anPlot"></div>' +
+        '<p class="why" id="anPlotNote" hidden></p></div>' +
       anChannelSplit() +
       '<div class="card"><h3>Videos</h3><p class="an-h">Views per film</p><div class="an-films">' +
       anFilms(vids.slice().sort(function (a, b) {
@@ -445,6 +446,28 @@
 
     body.innerHTML = html;
     drawPlot(document.getElementById('anPlot'), series, colour);
+    // A cumulative line that is flat and then steps up reads as "nothing happened
+    // until that day" to anyone glancing at it, when what actually happened is that
+    // the films carrying the views were published then. Say so, but only when one
+    // day really does carry most of the total - derived from the series, never a
+    // hand-written claim, so it stays true as the numbers move.
+    var noteEl = document.getElementById('anPlotNote');
+    if (noteEl && series.length > 1) {
+      var totalN = series[series.length - 1].n || 0, prevN = 0, bestI = -1, bestInc = 0;
+      for (var si = 0; si < series.length; si++) {
+        var inc = (series[si].n || 0) - prevN;
+        prevN = series[si].n || 0;
+        if (inc > bestInc) { bestInc = inc; bestI = si; }
+      }
+      if (bestI > 0 && totalN > 0 && bestInc / totalN >= 0.4) {
+        var dayFilms = series[bestI].added || 0;
+        noteEl.textContent = 'Views are counted by the day each film was published. ' +
+          dayFilms + (dayFilms === 1 ? ' film' : ' films') + ' published on ' +
+          anDayLabel(series[bestI].d) + ' carry ' + Math.round((bestInc / totalN) * 100) +
+          ' per cent of them, so the line is flat before then.';
+        noteEl.hidden = false;
+      }
+    }
     var chipBtns = body.querySelectorAll('.an-chip');
     for (var i = 0; i < chipBtns.length; i++) {
       chipBtns[i].addEventListener('click', function () {
