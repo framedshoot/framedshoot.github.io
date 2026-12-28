@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?20261228-1436">
-<link rel="stylesheet" href="city.css?20261228-1436">
-<link rel="stylesheet" href="panels.css?20261228-1436">
-<link rel="stylesheet" href="design.css?20261228-1436">
+<link rel="stylesheet" href="tokens.css?20261228-1449">
+<link rel="stylesheet" href="city.css?20261228-1449">
+<link rel="stylesheet" href="panels.css?20261228-1449">
+<link rel="stylesheet" href="design.css?20261228-1449">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=20261228-1436');
+    if (!ok) location.replace('2d.html?why=webgl&b=20261228-1449');
   } catch (e) {}
 })();
 </script>
@@ -327,7 +327,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?20261228-1436"></script>
+<script src="vendor/three.min.js?20261228-1449"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -601,7 +601,14 @@
     if (window.innerHeight > window.innerWidth && window.CITY_REAL && window.CITY_REAL.portrait && window.CITY_REAL.portrait.target) {
       var _pt = window.CITY_REAL.portrait.target;
       var _pd = window.CITY_REAL.portrait.distance;
-      window.__setCam({ tx: _pt.x, ty: _pt.y, tz: _pt.z, az: 0.98, pol: 1.20, dist: _pd });
+      // THE AZIMUTH. At 0.98 the phone looked at the district's broad side: its
+      // projected width filled the frame while the towers only reached about a
+      // third of the height, and the page was already cropping the outer towers
+      // to get even that. Swept 0.98 to 2.9 at 390x844, measuring the towers'
+      // own footprint at each: 1.75 projects the narrowest district (318 px at
+      // the width fit, against 48.26 distance at 0.98) and gives the tallest
+      // built volume with every tower whole. Past 1.95 it falls away again.
+      window.__setCam({ tx: _pt.x, ty: _pt.y, tz: _pt.z, az: 1.75, pol: 1.20, dist: _pd });
       // the module's distance frames the towers at 30, which crops the district
       // at the sides on a phone; its angle and its target are what the desk
       // shot, so keep those and let the same corner fit choose the distance
@@ -620,6 +627,23 @@
         _pd = Math.max(14, Math.min(160, _pd / _f));
       }
       window.__setCam({ dist: _pd });
+      // spend the cream: the fit above chooses a distance, not a height, and on
+      // a phone the module's own target left a band of empty frame above the
+      // tallest roof. Push the volume up until that roof sits just under the
+      // top guard; the slab's near edge may run off the bottom, which reads as
+      // the diorama continuing rather than as a cut.
+      var _ty = _pt.y;
+      for (var _v = 0; _v < 12; _v++) {
+        var _tmin = 1e9;
+        for (var _k = 0; _k < corners.length; _k++) {
+          var _r = window.__project(corners[_k].x, corners[_k].y, corners[_k].z);
+          if (_r.y < _tmin) _tmin = _r.y;
+        }
+        if (Math.abs(_tmin - topGuard) < 2) break;
+        var _wpp = 2 * _pd * Math.tan((window.__fov || 38) * Math.PI / 360) / _SH;
+        _ty -= (_tmin - topGuard) * _wpp;
+        window.__setCam({ ty: _ty });
+      }
       window.__fitDist = +_pd.toFixed(2);
       window.__fitPortrait = true;
       return;
@@ -863,7 +887,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261228-1436';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261228-1449';
     }, true);
   }
   wire();
@@ -1116,7 +1140,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?20261228-1436').then((m) => {
+    import('./city-real.js?20261228-1449').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1149,7 +1173,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?20261228-1436').then(function (mod) {
+      import('./city-life.js?20261228-1449').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
@@ -1157,15 +1181,19 @@ function start() {
             statePromise: window.__statePromise
           });
           window.__life = life;
-          // THE SCENE CLOCK: 15:06 at load, one scene minute per real second,
-          // stopped at 15:12 and held. The same every load, no dependence on
-          // the real clock - the header clock stays the real one. He opens the
-          // page and watches the six walk up into the roof room.
+          // THE SCENE CLOCK: 15:06 at load, then held at 15:07:30. It used to
+          // hold at 15:12, which is the moment the meeting is in the roof room
+          // and the streets are empty - the one moment a page about a working
+          // city should not stop on. The meeting starts at 15:08, so 15:07:30
+          // catches the crew still out and walking to it. The rate is six scene
+          // seconds per real second, which is slow enough to read as people
+          // moving rather than as a fast-forward. The same every load, no
+          // dependence on the real clock - the header clock stays the real one.
           var CLOCK_T0 = performance.now() / 1000;
-          var CLOCK_FROM = 15 * 3600 + 6 * 60, CLOCK_TO = 15 * 3600 + 12 * 60;
+          var CLOCK_FROM = 15 * 3600 + 6 * 60, CLOCK_TO = 15 * 3600 + 7 * 60 + 30;
           function secOfClock() {
             var el = performance.now() / 1000 - CLOCK_T0;
-            var s = CLOCK_FROM + el * 60;
+            var s = CLOCK_FROM + el * 6;
             return s > CLOCK_TO ? CLOCK_TO : s;
           }
           window.__sceneClock = secOfClock;
