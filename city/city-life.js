@@ -178,15 +178,22 @@ function samplePath(p, u) {
 }
 
 function postFor(b, i, n) {
-  // a place on the pavement round their own building, spread so two people on
-  // the same side do not stand in each other
+  // THE PAVEMENT THE CAMERA CAN SEE. This used to walk the whole ring round the
+  // building from a corner, which put most of the crew on the far side of their
+  // own tower where the facade hides them: twenty-one people in the scene and
+  // not one of them on the paving anyone looks at. Now the ring is entered at
+  // the side facing the camera and the group spreads along that arc, so the
+  // same people stand on the near pavement - the plaza edge, the front street,
+  // the riverside walk - instead of behind their building.
   var hw = b.w / 2 + 0.30, hd = b.d / 2 + 0.30;
-  var per = 2 * (hw + hd), t = (i / Math.max(1, n)) * per, x, z;
-  if (t < hw) { x = b.cx - hw + t; z = b.cz + hd; }
-  else if (t < hw + 2 * hd) { x = b.cx + hw; z = b.cz + hd - (t - hw); }
-  else if (t < 2 * hw + 2 * hd) { x = b.cx + hw - (t - hw - 2 * hd); z = b.cz - hd; }
-  else { x = b.cx - hw; z = b.cz - hd + (t - 2 * hw - 2 * hd); }
-  return { x: x, z: z };
+  var camX = 0, camZ = 0;
+  if (camera && camera.position) { camX = camera.position.x; camZ = camera.position.z; }
+  var face = Math.atan2(camX - b.cx, camZ - b.cz);
+  var spread = 1.1;
+  var a = face + ((n > 1 ? (i / (n - 1)) - 0.5 : 0) * spread);
+  var sx = Math.sin(a), cz2 = Math.cos(a);
+  var reach = 1 / Math.max(Math.abs(sx) / hw, Math.abs(cz2) / hd);
+  return { x: b.cx + sx * reach, z: b.cz + cz2 * reach };
 }
 
 // ---------------------------------------------------------------- the crew
@@ -636,6 +643,23 @@ export function initCityLife(opts) {
   // buildings() carries the address and the top only; the footprint comes from
   // the plan, which city-real publishes as place.specs / place.spot()
   var plan = real.place || null;
+  // the module's own record of what it built: id, centre, width, depth, height
+  // in module units. place.specs/place.spot no longer exist on this module, so
+  // every footprint here used to fall back to 0.9 x 0.9 world units - smaller
+  // than a real tower - and the crew's posts landed inside their own buildings.
+  var REC = null;
+  try {
+    real.group.traverse(function (o) {
+      if (!REC && o.userData && Object.prototype.toString.call(o.userData.buildings) === '[object Array]' && o.userData.buildings.length) REC = o.userData.buildings;
+    });
+  } catch (e) { REC = null; }
+  function recordFootprint(id) {
+    if (!REC) return null;
+    var r = null;
+    for (var q = 0; q < REC.length; q++) { if (REC[q].id === id) { r = REC[q]; break; } }
+    if (!r || !r.w || !r.d) return null;
+    return { w: r.w * K, d: r.d * K };
+  }
   function footprintOf(id) {
     if (!plan || !plan.specs) return null;
     var spec = plan.specs.filter(function (s) { return s.id === id; })[0];
@@ -644,7 +668,7 @@ export function initCityLife(opts) {
     return { w: sp.w * K, d: sp.d * K };
   }
   (real.buildings ? real.buildings() : []).forEach(function (b) {
-    var f = footprintOf(b.id);
+    var f = footprintOf(b.id) || recordFootprint(b.id);
     BLD[b.id] = { id: b.id, cx: b.cx, cz: b.cz, top: b.top,
                   w: f ? f.w : 0.9, d: f ? f.d : 0.9 };
   });
