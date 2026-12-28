@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?20261228-1431">
-<link rel="stylesheet" href="city.css?20261228-1431">
-<link rel="stylesheet" href="panels.css?20261228-1431">
-<link rel="stylesheet" href="design.css?20261228-1431">
+<link rel="stylesheet" href="tokens.css?20261228-1436">
+<link rel="stylesheet" href="city.css?20261228-1436">
+<link rel="stylesheet" href="panels.css?20261228-1436">
+<link rel="stylesheet" href="design.css?20261228-1436">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=20261228-1431');
+    if (!ok) location.replace('2d.html?why=webgl&b=20261228-1436');
   } catch (e) {}
 })();
 </script>
@@ -327,7 +327,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?20261228-1431"></script>
+<script src="vendor/three.min.js?20261228-1436"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -527,7 +527,11 @@
     var H = stageBox ? stageBox.clientHeight : window.innerHeight;
     window.__fitW = W;
     // the chrome sits on top; keep the district out from under it
-    var topGuard = Math.max(70, H * 0.12), bottomGuard = H * 0.03, sideGuard = W * 0.045;
+    // the top guard was max(70, H*0.12), which held a band of empty cream
+    // above the tallest roof and was most of the reason the city read small.
+    // A roof still has to clear the header, so the guard stays a guard: it is
+    // just sized to the header instead of to a tenth of the frame.
+    var topGuard = Math.max(44, H * 0.06), bottomGuard = H * 0.03, sideGuard = W * 0.045;
     // the visible mass is the buildings themselves: each roof and each base.
     // Fitting the ground rectangle instead backs the camera off for empty
     // ground nobody is looking at, which is exactly the complaint.
@@ -537,8 +541,33 @@
     // side, which is why the east tower kept running under the panel however
     // far the fit backed off. place.spot() gives the footprint in world units.
     var placed = 0;
+    // the module keeps its own record of what it built - id, centre, width,
+    // depth, height - in module units. That record is the real footprint of
+    // each tower, and it is what the fit needs: the guessed box below pads
+    // every building by 3.9 module units a side, which is wider than the
+    // towers are, so fitting it backed the camera off for air. The record is
+    // read off the scene, never modified.
     try {
-      var plan = real.place;
+      var recs = null;
+      real.group.traverse(function (o) {
+        if (!recs && o.userData && Object.prototype.toString.call(o.userData.buildings) === '[object Array]' && o.userData.buildings.length) recs = o.userData.buildings;
+      });
+      if (recs) {
+        recs.forEach(function (b) {
+          var hw = (b.w || 0) / 2, hd = (b.d || 0) / 2;
+          if (!hw || !hd) return;
+          var x0 = (b.cx - hw), x1 = (b.cx + hw), z0 = (b.cz - hd), z1 = (b.cz + hd), top = (b.h || 0);
+          corners.push(new THREE.Vector3(x0, 0, z0).multiply(s));
+          corners.push(new THREE.Vector3(x1, 0, z1).multiply(s));
+          corners.push(new THREE.Vector3(x0, top, z0).multiply(s));
+          corners.push(new THREE.Vector3(x1, top, z1).multiply(s));
+          placed++;
+        });
+        if (placed) window.__fitFrom = 'module building record';
+      }
+    } catch (e) { window.__fitRecErr = String(e && e.message || e); }
+    try {
+      var plan = placed ? null : real.place;
       if (plan && plan.specs && plan.spot) {
         plan.specs.forEach(function (spec) {
           var q = plan.spot(spec);
@@ -834,7 +863,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261228-1431';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261228-1436';
     }, true);
   }
   wire();
@@ -1087,7 +1116,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?20261228-1431').then((m) => {
+    import('./city-real.js?20261228-1436').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1120,7 +1149,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?20261228-1431').then(function (mod) {
+      import('./city-life.js?20261228-1436').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
