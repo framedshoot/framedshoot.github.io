@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-28T11:44:20+05:45",
- "generated_at_utc": "2026-12-28T05:59:20+00:00",
+ "generated_at": "2026-12-28T11:59:25+05:45",
+ "generated_at_utc": "2026-12-28T06:14:25+00:00",
  "totals": {
-  "workers": 20,
+  "workers": 19,
   "working": 13,
   "waiting": 0,
-  "idle": 7,
+  "idle": 6,
   "blocked": 0
  },
  "companies": [
@@ -24,10 +24,10 @@
    "id": "research",
    "name": "Research",
    "purpose": "Picks what we cover next",
-   "workers": 2,
+   "workers": 1,
    "working": 1,
    "waiting": 0,
-   "idle": 1,
+   "idle": 0,
    "blocked": 0
   },
   {
@@ -135,14 +135,6 @@
    "state": "idle",
    "wakes": 0,
    "expires": null
-  },
-  {
-   "id": "w6a819e",
-   "role": "Research desk",
-   "company": "research",
-   "state": "idle",
-   "wakes": 0,
-   "expires": "2026-12-28T07:07:55Z"
   },
   {
    "id": "wa8e7c5",
