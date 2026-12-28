@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-28T19:47:28+05:45",
- "generated_at_utc": "2026-12-28T14:02:28+00:00",
+ "generated_at": "2026-12-28T20:14:42+05:45",
+ "generated_at_utc": "2026-12-28T14:29:42+00:00",
  "totals": {
   "workers": 21,
   "working": 15,
@@ -113,18 +113,18 @@
  ],
  "workers": [
   {
-   "id": "w314272",
-   "role": "Desk",
-   "company": "head",
-   "state": "working",
-   "wakes": 0,
-   "expires": "2026-12-28T15:11:18Z"
-  },
-  {
    "id": "w4781d8",
    "role": "Peer channel",
    "company": "head",
    "state": "idle",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w65efc9",
+   "role": "Desk",
+   "company": "head",
+   "state": "working",
    "wakes": 0,
    "expires": null
   },
