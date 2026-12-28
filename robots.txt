@@ -1,2 +1,3 @@
 User-agent: *
-Disallow: /city/
+Allow: /
+Sitemap: https://framedshoot.github.io/sitemap.xml
