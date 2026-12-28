@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sample, euta pasal ko one-page website</title>
+<meta name="description" content="Yo euta sample ho. Yesari tapai ko pasal ko page dekhinchha: naam, samaya, menu, thau, phone ra WhatsApp button." />
+<meta name="robots" content="noindex,follow" />
+<style>
+  :root{
+    --cream:#f6efe2; --ink:#1d1a15; --muted:#6d6355; --green:#1f3d2f; --gold:#b8892f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--cream); color:var(--ink);
+    font:400 17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .banner{
+    background:var(--green); color:#f6efe2; font-size:13px; letter-spacing:.04em;
+    padding:10px 16px; text-align:center
+  }
+  .banner b{color:#f0c96a}
+  .wrap{max-width:620px; margin:0 auto; padding:0 20px 60px}
+  .serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+  header{padding:34px 0 8px}
+  .kicker{font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin:0 0 10px}
+  h1{font-size:clamp(36px,10vw,56px); line-height:1.02; margin:0 0 12px; font-weight:400; letter-spacing:-.02em}
+  .tagline{font-size:18px; color:#453d31; margin:0 0 20px}
+  .meta{display:flex; flex-wrap:wrap; gap:8px 18px; font-size:15px; color:var(--muted); margin:0 0 22px}
+  .meta b{color:var(--ink); font-weight:600}
+  .btn{
+    display:block; text-align:center; text-decoration:none; font-weight:600; font-size:17px;
+    background:var(--green); color:#f6efe2; padding:16px 18px; border-radius:3px
+  }
+  .btn.ghost{background:transparent; color:var(--green); border:1px solid var(--green); margin-top:10px}
+  section{padding:30px 0; border-top:1px solid rgba(29,26,21,.14); margin-top:30px}
+  h2{font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin:0 0 16px; font-weight:600}
+  .item{display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-bottom:1px dotted rgba(29,26,21,.18)}
+  .item:last-child{border-bottom:0}
+  .item .n{font-size:17px}
+  .item .n small{display:block; color:var(--muted); font-size:14px; margin-top:2px}
+  .item .p{font-family:"Iowan Old Style",Palatino,Georgia,serif; font-size:18px; white-space:nowrap}
+  .hours{width:100%; border-collapse:collapse; font-size:16px}
+  .hours td{padding:8px 0; border-bottom:1px dotted rgba(29,26,21,.18)}
+  .hours td:last-child{text-align:right; color:var(--muted)}
+  .hours tr:last-child td{border-bottom:0}
+  .note{font-size:14px; color:var(--muted); line-height:1.6; margin:14px 0 0}
+  .photo{
+    border:1px dashed rgba(29,26,21,.3); border-radius:3px; padding:26px 18px; text-align:center;
+    color:var(--muted); font-size:14px; line-height:1.5; background:rgba(255,255,255,.35)
+  }
+  footer{margin-top:40px; padding-top:18px; border-top:1px solid rgba(29,26,21,.14); font-size:13px; color:var(--muted)}
+  footer a{color:var(--green)}
+</style>
+</head>
+<body>
+
+<div class="banner">Yo euta <b>SAMPLE</b> ho, kalpana ko pasal, asli pasal hoina. Tapai ko page ma tapai ko naam, photo ra menu hunchha.</div>
+
+<div class="wrap">
+  <header>
+    <p class="kicker">Lahan, Siraha</p>
+    <h1 class="serif">Chiya Ghar</h1>
+    <p class="tagline">Bihana ko chiya, diuso ko khana, beluka ko adda.</p>
+    <div class="meta">
+      <span><b>Khola:</b> 7:00 AM – 9:00 PM</span>
+      <span><b>Phone:</b> 98XXXXXXXX</span>
+    </div>
+    <a class="btn" href="#">WhatsApp ma order garnus</a>
+    <a class="btn ghost" href="#">Google Maps ma bato hernus</a>
+  </header>
+
+  <section>
+    <h2>Menu</h2>
+    <div class="item"><span class="n">Masala chiya<small>Dudh, masala, adhuwa</small></span><span class="p">Rs 60</span></div>
+    <div class="item"><span class="n">Kalo chiya<small>Kagati, sakkhar chhuttai</small></span><span class="p">Rs 40</span></div>
+    <div class="item"><span class="n">Chicken momo<small>10 piece, achar sanga</small></span><span class="p">Rs 180</span></div>
+    <div class="item"><span class="n">Veg chowmein<small>Plate</small></span><span class="p">Rs 120</span></div>
+    <div class="item"><span class="n">Chiya + samosa<small>Bihana ko set</small></span><span class="p">Rs 90</span></div>
+    <p class="note">Menu ma 5 ota matra rakhya chhu, dherai bhayapachhi manche le padhdaina. Tapai ko ma jati chha, tehi rakhincha, tara pahila 5.</p>
+  </section>
+
+  <section>
+    <h2>Samaya</h2>
+    <table class="hours">
+      <tr><td>Aaitabar – Sukrabar</td><td>7:00 AM – 9:00 PM</td></tr>
+      <tr><td>Sanibar</td><td>7:00 AM – 10:00 PM</td></tr>
+      <tr><td>Chhuttiko din</td><td>Bida</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Photo</h2>
+    <div class="photo">
+      Yo thau ma tapai ko pasal ko 3–4 ota photo aauchha, tapai ko phone bata, hami le khichne hoina.<br>
+      (Sample ma photo chhaina, kina bhane yo pasal nai chhaina.)
+    </div>
+  </section>
+
+  <section>
+    <h2>Thau</h2>
+    <p style="margin:0 0 12px">Main road, Lahan, Siraha, <a href="#" style="color:var(--green)">Google Maps</a></p>
+    <p class="note">Page bhitra ko sabai kura tapai le badalna saknuhunchha. Photo, menu, price, samaya, jahile pani.</p>
+  </section>
+
+  <footer>
+    Sample page, Ankit Nayak (Lahan, Siraha) le banaeko. <a href="/work/">Kaam hernu</a>
+  </footer>
+</div>
+
+</body>
+</html>
