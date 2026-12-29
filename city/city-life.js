@@ -429,6 +429,34 @@ function paintCar() {
   car.position.set(rider.x, rider.y, rider.z);
 }
 
+// ------------------------------------------------------------ the idle stroll
+// A person standing perfectly still for the whole visit is what makes a city
+// page read as a screenshot. Anyone not in a meeting takes a slow unhurried
+// loop round their own post: a couple of metres, a rest at each corner, no
+// hurry, no destination. It is one position per person per frame on the rig
+// that already exists, so it costs no draw call and no new geometry.
+function strollAt(p, nowSec) {
+  var R = 0.42 + (p.idx % 3) * 0.14;                 // world units round the post
+  var corners = 3 + (p.idx % 2);
+  var legLen = (2 * Math.PI * R / corners) / WALK;   // seconds to walk one side
+  var rest = 2.5 + (p.idx % 4) * 1.5;                // seconds standing at a corner
+  var leg = legLen + rest;
+  var cycle = leg * corners;
+  var t = (nowSec + p.idx * 11.3) % cycle;
+  var k = Math.floor(t / leg);
+  var u = (t - k * leg) / legLen;
+  var phase = p.idx * 0.7;
+  var a0 = (k / corners) * Math.PI * 2 + phase;
+  var a1 = ((k + 1) / corners) * Math.PI * 2 + phase;
+  if (u >= 1) {                                      // standing at the corner
+    var cx = p.post.x + Math.sin(a1) * R, cz = p.post.z + Math.cos(a1) * R;
+    return { x: cx, z: cz, yaw: Math.atan2(Math.sin(a1), Math.cos(a1)), mode: 'stand' };
+  }
+  var a = lerp(a0, a1, u);
+  return { x: p.post.x + Math.sin(a) * R, z: p.post.z + Math.cos(a) * R,
+           yaw: Math.atan2(Math.cos(a), -Math.sin(a)), mode: 'walk' };
+}
+
 function place(nowSec, dt) {
   var act = activeMeeting(nowSec);
   var seen = 0;
@@ -456,7 +484,10 @@ function place(nowSec, dt) {
       if (nowSec < arriveAt) { mode = 'away'; }
       else if (nowSec < arriveAt + outTravel) {
         target = samplePath(ep.slice().reverse(), (nowSec - arriveAt) / outTravel); mode = 'walk';
-      } else if (nowSec < leaveAt) { target = { x: p.post.x, y: 0, z: p.post.z, yaw: p.yaw }; mode = 'stand'; }
+      } else if (nowSec < leaveAt) {
+        var st2 = strollAt(p, nowSec);
+        target = { x: st2.x, y: 0, z: st2.z, yaw: st2.yaw }; mode = st2.mode;
+      }
       else if (nowSec < leaveAt + outTravel) {
         target = samplePath(ep, (nowSec - leaveAt) / outTravel); mode = 'walk';
       } else { mode = 'away'; }
