@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 34,
-  "latestVersionName": "3.5.8 (test)",
-  "versionCode": 34,
-  "versionName": "3.5.8 (test)",
+  "latestVersionCode": 35,
+  "latestVersionName": "3.5.9 (test)",
+  "versionCode": 35,
+  "versionName": "3.5.9 (test)",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "Test build 3.5.8 (34) - not yet measured on a phone. What changed: the new framing model is wired in and the old detector is gone, so the app is 71.56 MB instead of 79.6 MB, and it is signed with the same certificate as 3.5.7, so it installs straight over it. What is unmeasured: how it performs on a real device. The benchmark has not run, and you are the only one who can run it.",
+  "releaseNotes": "Test build 3.5.9 (35) - not yet measured on a phone. The roll can no longer be wiped by a bad index entry: a damaged entry is skipped, and if the index file itself is unreadable the app falls back to the last good copy instead of starting empty. Faster roll: thumbnails now decode at tile size rather than full frame, and there is a real image cache behind them, so scrolling does not re-read every photo. Still to come: paging, in the next build. Unmeasured: how it performs on a real device. Settings -> Measure subject finder runs the benchmark on your phone; that is the number we do not have yet.",
   "forceUpdate": false
 }
