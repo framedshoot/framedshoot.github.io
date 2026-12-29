@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?20261229-2221">
-<link rel="stylesheet" href="city.css?20261229-2221">
-<link rel="stylesheet" href="panels.css?20261229-2221">
-<link rel="stylesheet" href="design.css?20261229-2221">
+<link rel="stylesheet" href="tokens.css?20261230-0104">
+<link rel="stylesheet" href="city.css?20261230-0104">
+<link rel="stylesheet" href="panels.css?20261230-0104">
+<link rel="stylesheet" href="design.css?20261230-0104">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=20261229-2221');
+    if (!ok) location.replace('2d.html?why=webgl&b=20261230-0104');
   } catch (e) {}
 })();
 </script>
@@ -327,7 +327,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?20261229-2221"></script>
+<script src="vendor/three.min.js?20261230-0104"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -609,24 +609,66 @@
       // the river and the paving taking the frame, which is the composition
       // the design desk shot at 0.98. The measurement was right and the picture
       // was wrong, so the module's own azimuth stays.
-      window.__setCam({ tx: _pt.x, ty: _pt.y, tz: _pt.z, az: 0.98, pol: 1.20, dist: _pd });
-      // the module's distance frames the towers at 30, which crops the district
-      // at the sides on a phone; its angle and its target are what the desk
-      // shot, so keep those and let the same corner fit choose the distance
       var _st = document.getElementById('stage');
       var _SW = _st ? _st.clientWidth : W, _SH = _st ? _st.clientHeight : H;
-      for (var _p = 0; _p < 8; _p++) {
-        window.__setCam({ dist: _pd });
+      var _ty = _pt.y;
+      function _aim() { window.__setCam({ tx: _pt.x, ty: _ty, tz: _pt.z, az: 0.98, pol: 1.20, dist: _pd }); }
+      function _span() {
         var _minX = 1e9, _maxX = -1e9, _minY = 1e9, _maxY = -1e9;
         for (var _i = 0; _i < corners.length; _i++) {
           var _q = window.__project(corners[_i].x, corners[_i].y, corners[_i].z);
           if (_q.x < _minX) _minX = _q.x; if (_q.x > _maxX) _maxX = _q.x;
           if (_q.y < _minY) _minY = _q.y; if (_q.y > _maxY) _maxY = _q.y;
         }
-        var _sx = Math.max(1, _maxX - _minX), _sy = Math.max(1, _maxY - _minY);
-        var _f = Math.min((_SW * 0.94) / _sx, (_SH - topGuard - bottomGuard) / _sy);
-        _pd = Math.max(14, Math.min(160, _pd / _f));
+        return { sx: Math.max(1, _maxX - _minX), sy: Math.max(1, _maxY - _minY), top: _minY };
       }
+      function _fitDist() {
+        for (var _p = 0; _p < 8; _p++) {
+          _aim();
+          var sp = _span();
+          var _f = Math.min((_SW * 0.94) / sp.sx, (_SH - topGuard - bottomGuard) / sp.sy);
+          _pd = Math.max(14, Math.min(160, _pd / _f));
+        }
+        _aim();
+      }
+      // the module's distance frames the towers at 30, which crops the district
+      // at the sides on a phone; its angle and its target are what the desk
+      // shot, so keep those and let the same corner fit choose the distance
+      _aim();
+      _fitDist();
+      // RAISE THE VIEW. The fit centres the whole projected volume between the
+      // guards, and that volume carries the slab and the river in front of the
+      // towers, so on a phone the towers sat low with a band of empty cream
+      // above them - a quarter of his screen showing nothing. Measure that band,
+      // lower the aim point by exactly its height in world units, then let the
+      // same fit take the distance back so no tower is cropped to buy it. Two
+      // passes are enough: the second measures what the first actually left.
+      for (var _r = 0; _r < 2; _r++) {
+        var _sp2 = _span();
+        var _want = topGuard + (_SH - topGuard - bottomGuard) * 0.02;
+        var _gap = _sp2.top - _want;
+        if (_gap < 2) break;
+        var _fovR = (window.__fov || 38) * Math.PI / 180;
+        var _worldPerPx = (2 * _pd * Math.tan(_fovR / 2)) / _SH;
+        _ty -= _gap * _worldPerPx;
+        _fitDist();
+      }
+      window.__fitRaised = +(_pt.y - _ty).toFixed(3);
+      // FILL THE FRAME. The raise above lifts the towers to the top guard but
+      // the fit that follows it still has to keep the whole slab in frame, so
+      // the district shrinks and leaves the cream at the bottom instead. The
+      // slab's near edge is allowed to leave the frame - his words - so step in
+      // until the tallest roof reaches the guard or the sides become the limit,
+      // and never step in past either. Small steps, so the roof is not cropped
+      // by overshoot.
+      for (var _z = 0; _z < 10; _z++) {
+        var _sp3 = _span();
+        if (_sp3.top <= topGuard + 6) break;
+        if (_sp3.sx > _SW * 0.90) break;
+        _pd *= 0.97;
+        _aim();
+      }
+      window.__fitFill = +_pd.toFixed(2);
       window.__setCam({ dist: _pd });
       window.__fitDist = +_pd.toFixed(2);
       window.__fitPortrait = true;
@@ -871,7 +913,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261229-2221';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261230-0104';
     }, true);
   }
   wire();
@@ -1124,7 +1166,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?20261229-2221').then((m) => {
+    import('./city-real.js?20261230-0104').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1157,7 +1199,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?20261229-2221').then(function (mod) {
+      import('./city-life.js?20261230-0104').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
