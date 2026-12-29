@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-29T20:55:44+05:45",
- "generated_at_utc": "2026-12-29T15:10:44+00:00",
+ "generated_at": "2026-12-29T21:10:50+05:45",
+ "generated_at_utc": "2026-12-29T15:25:50+00:00",
  "totals": {
-  "workers": 22,
+  "workers": 20,
   "working": 13,
   "waiting": 1,
-  "idle": 8,
+  "idle": 6,
   "blocked": 0
  },
  "companies": [
@@ -34,10 +34,10 @@
    "id": "production",
    "name": "Production",
    "purpose": "Makes the films",
-   "workers": 6,
+   "workers": 5,
    "working": 5,
    "waiting": 0,
-   "idle": 1,
+   "idle": 0,
    "blocked": 0
   },
   {
@@ -84,10 +84,10 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
+   "workers": 3,
    "working": 2,
    "waiting": 0,
-   "idle": 2,
+   "idle": 1,
    "blocked": 0
   },
   {
@@ -151,14 +151,6 @@
    "state": "working",
    "wakes": 0,
    "expires": null
-  },
-  {
-   "id": "w0dbf01",
-   "role": "Production desk",
-   "company": "production",
-   "state": "idle",
-   "wakes": 0,
-   "expires": "2026-12-29T15:18:59Z"
   },
   {
    "id": "w4512a6",
@@ -241,14 +233,6 @@
    "expires": null
   },
   {
-   "id": "wa85b3e",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "idle",
-   "wakes": 0,
-   "expires": "2026-12-29T15:22:05Z"
-  },
-  {
    "id": "we222d3",
    "role": "App build line",
    "company": "infra",
@@ -285,7 +269,7 @@
    "role": "Channel metrics",
    "company": "analysis",
    "state": "working",
-   "wakes": 1,
+   "wakes": 3,
    "expires": null
   }
  ],
