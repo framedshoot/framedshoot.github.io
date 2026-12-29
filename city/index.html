@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?20261228-1502">
-<link rel="stylesheet" href="city.css?20261228-1502">
-<link rel="stylesheet" href="panels.css?20261228-1502">
-<link rel="stylesheet" href="design.css?20261228-1502">
+<link rel="stylesheet" href="tokens.css?20261229-2208">
+<link rel="stylesheet" href="city.css?20261229-2208">
+<link rel="stylesheet" href="panels.css?20261229-2208">
+<link rel="stylesheet" href="design.css?20261229-2208">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=20261228-1502');
+    if (!ok) location.replace('2d.html?why=webgl&b=20261229-2208');
   } catch (e) {}
 })();
 </script>
@@ -327,7 +327,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?20261228-1502"></script>
+<script src="vendor/three.min.js?20261229-2208"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -871,7 +871,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261228-1502';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261229-2208';
     }, true);
   }
   wire();
@@ -1124,7 +1124,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?20261228-1502').then((m) => {
+    import('./city-real.js?20261229-2208').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1157,7 +1157,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?20261228-1502').then(function (mod) {
+      import('./city-life.js?20261229-2208').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
@@ -1165,20 +1165,22 @@ function start() {
             statePromise: window.__statePromise
           });
           window.__life = life;
-          // THE SCENE CLOCK: 15:06 at load, then held at 15:07:30. It used to
-          // hold at 15:12, which is the moment the meeting is in the roof room
-          // and the streets are empty - the one moment a page about a working
-          // city should not stop on. The meeting starts at 15:08, so 15:07:30
-          // catches the crew still out and walking to it. The rate is six scene
-          // seconds per real second, which is slow enough to read as people
-          // moving rather than as a fast-forward. The same every load, no
+          // THE SCENE CLOCK RUNS. It used to hold at 15:07:30, thirty seconds
+          // before the meeting, which froze the whole city: no state change ever
+          // fired, nobody walked, and the meeting never started. A page about a
+          // working city cannot stand still, so the clock now runs at three
+          // scene seconds per real second - a walk reads as a walk rather than a
+          // fast-forward - from 15:06 through the meeting at 15:08 and the crew
+          // leaving it, and wraps back to 15:06 at 16:12 so the day repeats
+          // (66 scene minutes, 22 real minutes a cycle). The same every load, no
           // dependence on the real clock - the header clock stays the real one.
           var CLOCK_T0 = performance.now() / 1000;
-          var CLOCK_FROM = 15 * 3600 + 6 * 60, CLOCK_TO = 15 * 3600 + 7 * 60 + 30;
+          var CLOCK_FROM = 15 * 3600 + 6 * 60;
+          var CLOCK_SPAN = (16 * 3600 + 12 * 60) - CLOCK_FROM;
+          var CLOCK_RATE = 3;
           function secOfClock() {
             var el = performance.now() / 1000 - CLOCK_T0;
-            var s = CLOCK_FROM + el * 6;
-            return s > CLOCK_TO ? CLOCK_TO : s;
+            return CLOCK_FROM + (el * CLOCK_RATE) % CLOCK_SPAN;
           }
           window.__sceneClock = secOfClock;
           var lifeBase = real.render;
