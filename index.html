@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Aesthetic Frame — the camera that looks first</title>
-<meta name="description" content="Free beta Android camera app that suggests the crop, waits for a clean moment, and applies film looks after capture." />
+<meta name="description" content="Aesthetic Frame is an Android camera that reads the scene before you shoot: it marks the crop, tells you where to move, and takes the photo when the moment is clean." />
 <meta name="robots" content="index, follow" />
 <link rel="canonical" href="https://framedshoot.github.io/app.html" />
 <meta property="og:title" content="Aesthetic Frame — the camera that looks first" />
@@ -88,7 +88,7 @@
   .ghost:hover{border-color:rgba(25,21,16,.34)}
 
   /* ---------- hero ---------- */
-  .hero{position:relative; padding:56px 0 32px; display:grid; grid-template-columns:1.02fr .98fr; gap:48px; align-items:center}
+  .hero{position:relative; padding:56px 0 32px; display:grid; grid-template-columns:1.02fr .98fr; gap:48px; align-items:center; overflow-x:clip}
   .hero:before{content:""; position:absolute; inset:-120px -10% auto -10%; height:620px; z-index:-1;
     background:radial-gradient(60% 60% at 70% 20%, rgba(240,180,50,.26), rgba(240,180,50,0) 70%),
                radial-gradient(50% 50% at 20% 0%, rgba(120,170,230,.12), rgba(120,170,230,0) 70%);
@@ -361,17 +361,191 @@
   .rate-line{margin:0; font-size:13px; color:var(--muted); min-height:20px}
   .rate-line b{color:#191510; font-weight:600}
   .rate-note{margin:12px 0 0; font-size:12px; color:#7a7264; max-width:30em; margin-left:auto; margin-right:auto}
+
+  /* ================= 28 Dec designer pass ================= */
+  .xmas-bar{position:relative;z-index:60;text-align:center;font-family:var(--font-label);font-size:11.5px;
+    letter-spacing:.14em;text-transform:uppercase;color:#3a2d0a;
+    background:linear-gradient(90deg,#f7d879,#f5c542 45%,#f7d879);padding:9px 14px}
+  .xmas-bar .gift{opacity:.65;margin:0 6px}
+  .nav{top:0}
+
+  .hero{padding:64px 0 40px;grid-template-columns:1.06fr .94fr;gap:56px}
+  .hero-copy{max-width:580px}
+  .xmas-script{font-family:'Italianno',cursive;font-size:44px;line-height:.9;color:var(--gold-ink);
+    margin:0 0 10px;letter-spacing:.01em}
+  .eyebrow{letter-spacing:.22em;font-size:10.5px;margin-bottom:14px}
+  .hero h1{font-family:'Instrument Serif',serif;font-weight:400;font-size:clamp(46px,5.6vw,82px);
+    line-height:.92;letter-spacing:-.02em;margin:0 0 22px;max-width:13ch}
+  .hero h1 em{color:var(--gold-ink)}
+  .hero .lede{font-size:17.5px;line-height:1.55;max-width:44ch;color:#4a4237;margin:0 0 30px}
+  .hero-actions{align-items:center;gap:22px;margin-bottom:26px}
+  .btn{min-height:54px;padding:0 28px;font-size:15.5px;border-radius:14px;
+    box-shadow:0 10px 26px -12px rgba(168,118,12,.55)}
+  .btn.xmas{display:inline-flex;align-items:center;gap:10px}
+  .btn.xmas .gift-ico{font-size:17px;line-height:1}
+  .ghost.quiet{border:0;padding:0;background:none;color:#5b5346;font-weight:600}
+  .ghost.quiet:hover{color:var(--gold-ink)}
+  .trust{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding:0;list-style:none}
+  .trust li{font-family:var(--font-label);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    color:#4b4438;background:rgba(25,21,16,.045);border:1px solid rgba(25,21,16,.1);
+    border-radius:999px;padding:8px 13px;line-height:1}
+  .sign{font-family:'Italianno',cursive;font-size:26px;color:#8a7d64;margin:0}
+  .sign .name{color:var(--gold-ink)}
+
+  /* phone stage: glow + garland */
+  .phone-stage{position:relative;justify-self:center}
+  .phone-stage:before{content:"";position:absolute;inset:-14% -22% -18% -22%;z-index:0;pointer-events:none;
+    background:radial-gradient(60% 55% at 50% 42%,rgba(245,197,66,.34),rgba(245,197,66,.10) 46%,transparent 72%)}
+  .phone-stage .phone{position:relative;z-index:2}
+  .garland{position:absolute;left:-9%;right:-9%;top:-30px;height:74px;z-index:3;pointer-events:none}
+  .garland:before{content:"";position:absolute;left:0;right:0;top:26px;height:44px;
+    border-top:2px solid rgba(168,118,12,.45);border-radius:50%/100% 100% 0 0;
+    transform:rotate(-1.5deg)}
+  .garland i{position:absolute;top:34px;width:7px;height:7px;border-radius:50%;
+    background:#ffd977;box-shadow:0 0 10px 3px rgba(255,203,84,.65);animation:none}
+  .garland i:nth-child(1){left:2%;top:40px}.garland i:nth-child(2){left:12%;top:47px}
+  .garland i:nth-child(3){left:22%;top:52px}.garland i:nth-child(4){left:32%;top:55px}
+  .garland i:nth-child(5){left:42%;top:57px}.garland i:nth-child(6){left:52%;top:57px}
+  .garland i:nth-child(7){left:62%;top:55px}.garland i:nth-child(8){left:72%;top:52px}
+  .garland i:nth-child(9){left:82%;top:47px}.garland i:nth-child(10){left:92%;top:40px}
+  .garland i:nth-child(11){left:97%;top:33px;background:#fff3cf}
+
+  /* freeze the hero loop on the locked frame */
+  .hero .phone .box,.hero .phone .scan,.hero .phone .ring,.hero .phone .flash,
+  .hero .phone .grade,.hero .phone .scene,.hero .phone .hint,.hero .phone .look.on{animation:none !important}
+  .hero .phone .box{opacity:1;transform:none}
+  .hero .phone .ring{opacity:1}
+  .hero .phone .scan{opacity:0}
+  .hero .phone .hint{opacity:1;transform:translate(-50%,0)}
+  .hero .phone .look.on{opacity:1}
+  .hero .phone{transform:scale(.94);transform-origin:top center;box-shadow:0 44px 80px -30px rgba(35,26,8,.55),0 0 0 1px rgba(25,21,16,.06)}
+
+  /* features: zig-zag two columns */
+  .feat{padding:72px 0;border-top:1px solid rgba(25,21,16,.08)}
+  .feat .wrap{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:center}
+  .feat-copy{max-width:44ch;text-align:left}
+  .feat .num{font-family:var(--font-label);font-size:11px;letter-spacing:.3em;color:var(--gold-ink);
+    display:block;margin-bottom:16px}
+  .feat h2{font-family:'Instrument Serif',serif;font-weight:400;font-size:clamp(30px,3.2vw,46px);
+    line-height:1.02;letter-spacing:-.015em;margin:0 0 16px}
+  .feat p{font-size:16px;line-height:1.62;color:#4a4237;margin:0}
+  .feat .feat-phone{justify-self:center}
+  .feat .feat-phone .phone{width:min(262px,80vw)}
+  .feat:nth-of-type(even) .feat-copy{order:2}
+  .feat:nth-of-type(even) .feat-phone{order:1}
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr;gap:30px;padding:40px 0 24px}
+    .hero h1{max-width:none}
+    .feat{padding:44px 0}
+    .feat .wrap,.feat:nth-of-type(even) .wrap{grid-template-columns:1fr;gap:26px}
+    .feat:nth-of-type(even) .feat-copy{order:0}
+    .feat:nth-of-type(even) .feat-phone{order:0}
+    .feat .feat-phone .phone{width:min(300px,84vw)}
+    .garland{display:none}
+  }
+
+  /* download: gold panel */
+  .download{padding:72px 0}
+  .download .inner{background:linear-gradient(160deg,#fff9e8,#f7efd6 60%,#f3e6c4);
+    border:1px solid rgba(168,118,12,.22);border-radius:26px;padding:56px 44px;text-align:center;
+    box-shadow:0 30px 60px -40px rgba(35,26,8,.5)}
+  .download h2{font-family:'Instrument Serif',serif;font-weight:400;font-size:clamp(28px,3.4vw,46px);
+    line-height:1.04;letter-spacing:-.015em;margin:0 auto 14px;max-width:20ch}
+  .download p{max-width:56ch;margin:0 auto 26px;color:#4a4237;line-height:1.6}
+  .btn.big{min-height:58px;font-size:16px}
+  .dl-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin-top:22px;
+    font-family:var(--font-label);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6a5c3f}
+  @media (max-width:520px){
+    .xmas-bar{font-size:10px;letter-spacing:.08em;padding:8px 8px}
+    .sign{font-size:23px}
+  }
+
+  /* ============ scene pass: make the in-phone view look shot, not drawn ============ */
+  .sky{background:
+      radial-gradient(70% 46% at 68% 26%, #ffe4b0 0%, rgba(255,228,176,0) 62%),
+      radial-gradient(120% 80% at 18% 0%, #2f5a86 0%, rgba(47,90,134,0) 58%),
+      linear-gradient(180deg,#20405f 0%, #35566f 26%, #7a6a63 52%, #b9855a 68%, #3a3226 88%, #171512 100%)}
+  .sun{width:150px;height:150px;right:12%;top:12%;opacity:1;filter:blur(1px);
+      background:radial-gradient(circle,#fffaf0 0%,#ffe1a3 22%,#ffc069 44%,rgba(255,170,80,0) 72%)}
+  .scene:after{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;z-index:2;pointer-events:none;
+      background:
+        radial-gradient(38% 120% at 12% 100%, #0d1109 0%, rgba(13,17,9,0) 70%),
+        radial-gradient(46% 130% at 52% 100%, #101509 0%, rgba(16,21,9,0) 72%),
+        radial-gradient(42% 120% at 88% 100%, #0b0f08 0%, rgba(11,15,8,0) 70%)}
+  .hill{background:linear-gradient(180deg,#4a5540 0%,#232a1d 60%,#141810 100%);filter:blur(.6px);opacity:.95}
+  .hill.b{background:linear-gradient(180deg,#2f3a29 0%,#0c100a 100%);filter:blur(.3px)}
+  .subject{box-shadow:0 18px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(255,214,150,.12)}
+  .vignette{background:radial-gradient(78% 62% at 50% 46%, rgba(0,0,0,0) 42%, rgba(0,0,0,.42) 88%, rgba(0,0,0,.62) 100%)}
+
+  /* ---- film looks row ---- */
+  .filmlooks{padding:76px 0;border-top:1px solid rgba(25,21,16,.08);text-align:center}
+  .filmlooks .num{font-family:var(--font-label);font-size:11px;letter-spacing:.3em;color:var(--gold-ink);display:block;margin-bottom:16px}
+  .filmlooks h2{font-family:'Instrument Serif',serif;font-weight:400;font-size:clamp(30px,3.2vw,46px);
+    line-height:1.02;letter-spacing:-.015em;margin:0 0 14px}
+  .filmlooks p{max-width:52ch;margin:0 auto 40px;color:#4a4237;line-height:1.62}
+  .look-row{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .look-card{margin:0}
+  .look-card .shot{position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;
+    box-shadow:0 26px 46px -30px rgba(35,26,8,.7),0 0 0 1px rgba(25,21,16,.08)}
+  .look-card .scene{position:absolute;inset:0;overflow:hidden}
+  .look-card .subject{transform:scale(.62);transform-origin:bottom center;left:42%;top:40%}
+  .look-card figcaption{font-family:var(--font-label);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:#3a3226;margin-top:14px}
+  .look-card figcaption span{display:block;font-family:var(--font-text);font-size:12.5px;letter-spacing:.02em;
+    text-transform:none;color:#7a6f5c;margin-top:6px}
+  .look-card .scene{transform:scale(1.45);transform-origin:62% 58%}
+  .look-card .subject{left:38%;top:34%}
+  /* KODAK GOLD: warm amber, punchy */
+  .look-card.gold .shot{filter:saturate(1.18) contrast(1.06) brightness(1.02)}
+  .look-card.gold .shot:after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(255,176,64,.26),rgba(255,140,40,.12) 55%,rgba(90,50,10,.18));
+    mix-blend-mode:soft-light}
+  /* PORTRA: soft pastel, faded blacks, creamy */
+  .look-card.portra .shot{filter:saturate(.9) contrast(.95) brightness(1.07)}
+  .look-card.portra .shot:after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(255,244,226,.26),rgba(255,236,214,.16));
+    mix-blend-mode:screen}
+  /* CINESTILL: teal shadows, hot red halation */
+  .look-card.cinestill .shot{filter:saturate(1.25) contrast(1.18) brightness(.9)}
+  .look-card.cinestill .shot:after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(24,86,120,.34),rgba(6,24,44,.42));
+    mix-blend-mode:screen}
+  .look-card.cinestill .sun{box-shadow:0 0 60px 24px rgba(255,96,40,.45);filter:blur(3px)}
+  /* shared: film grain */
+  .look-card .shot:before{content:"";position:absolute;inset:0;z-index:3;opacity:.16;pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")}
+  @media (max-width:900px){ .look-row{grid-template-columns:1fr;gap:20px;max-width:340px;margin:0 auto} }
+  .closing{font-family:'Italianno',cursive;font-size:30px;color:var(--gold-ink);margin:26px 0 0 !important}
+  .hero .phone .hud{display:none}
+  .hero .phone .hint{bottom:96px}
+
+  /* ---- real photographs (winter set) ---- */
+  .scene.photo{background-size:cover;background-position:center;background-repeat:no-repeat}
+  .scene.photo>.sky,.scene.photo>.sun,.scene.photo>.hill,.scene.photo>.subject{display:none}
+  .hero-photo{background-image:url("photos/window.jpg");background-position:center 42%}
+  .ph-gold{background-image:url("photos/street.jpg");background-position:center 30%}
+  .ph-portra{background-image:url("photos/window.jpg");background-size:185%;background-position:50% 38%}
+  .ph-cinestill{background-image:url("photos/glass.jpg");background-position:center 55%}
+  .look-card .scene.photo{transform:none}
+  .look-card .shot{position:relative}
+  .look-card .shot .tagline{position:absolute;z-index:5;left:14px;top:12px;font-family:var(--font-label);
+    font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:#fff;
+    text-shadow:0 1px 6px rgba(0,0,0,.7)}
+  .look-card .shot:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+    background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.12) 20%,transparent 34%)}
+  .look-card .shot .score{position:absolute;z-index:5;right:12px;bottom:12px;font-family:var(--font-label);
+    font-size:9.5px;letter-spacing:.14em;color:#1a1405;background:var(--gold);border-radius:999px;padding:5px 9px}
 </style>
 </head>
 <body>
 <div class="grain" aria-hidden="true"></div>
+<div class="xmas-bar"><span class="gift">✦</span> Christmas beta &mdash; the app is free until 1 January <span class="gift">✦</span></div>
 
 <header class="nav">
   <div class="wrap nav-in">
     <div class="brand"><span class="star">✦</span> Aesthetic Frame</div>
     <nav>
       <a class="hide" href="#features">How it works</a>
-      <a class="hide" href="/studio">Studio</a>
       <a class="btn small" href="#download">Download</a>
     </nav>
   </div>
@@ -380,20 +554,26 @@
 <main>
   <div class="wrap">
     <section class="hero">
-      <div>
-        <p class="eyebrow">Android · free beta</p>
-        <h1>It reads the scene.<br><em>You just hold the phone.</em></h1>
-        <p class="lede">Tap the star and it marks the crop, tells you which way to move, and fires when the moment is clean. Nothing to set up.</p>
+      <div class="hero-copy">
+        <p class="xmas-script">Merry Christmas</p>
+        <p class="eyebrow">Android &middot; free beta</p>
+        <h1>Every photo,<br><em>framed right.</em></h1>
+        <p class="lede">A camera that reads the scene before you shoot. Tap the star: it marks the frame, tells you which way to move, and fires at the clean moment.</p>
         <div class="hero-actions">
-          <a class="btn" href="https://framedshoot.github.io/app.apk" rel="noopener">Download the app</a>
-          <a class="ghost" href="#how">Watch it work ↓</a>
+          <a class="btn xmas" href="https://framedshoot.github.io/app.apk" rel="noopener"><svg class="gift-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="#1a1405" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.6"/><path d="M3 13h18M12 9v12"/><path d="M12 9S10.2 4 7.6 4a2.3 2.3 0 0 0 0 5H12zM12 9s1.8-5 4.4-5a2.3 2.3 0 0 1 0 5H12z"/></svg>Download for Android</a>
+          <a class="ghost quiet" href="#features">&#9656; See it work</a>
         </div>
-        <p class="fineprint">Free while it is in beta · Android 9 and up · installs from a file, no store needed</p>
+        <ul class="trust">
+          <li>Android 9 and up</li><li>67 MB</li><li>No account</li><li>Free in beta</li>
+        </ul>
+        <p class="sign">made by <span class="name">Ankit Nayak</span></p>
       </div>
 
+      <div class="phone-stage" aria-hidden="true">
+      <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="phone" aria-hidden="true">
         <div class="screen">
-          <div class="scene">
+          <div class="scene photo hero-photo">
             <div class="sky"></div><div class="sun"></div>
             <div class="hill"></div><div class="hill b"></div>
             <div class="subject"></div>
@@ -402,10 +582,10 @@
           <div class="vignette"></div>
           <div class="vf"><i></i><i></i><i></i><i></i></div>
           <div class="scan"></div>
-          <div class="box"><span class="tag" id="score">0%</span></div>
+          <div class="box"><span class="tag">98%</span></div>
           <div class="ring"></div>
           <div class="flash"></div>
-          <div class="hint">move <b>left</b> a little · step <b>back</b></div>
+          <div class="hint"><b>Frame locked</b> · shooting</div>
           <div class="hud">
             <div class="looks">
               <div class="look on">KODAK GOLD</div>
@@ -420,13 +600,15 @@
           </div>
         </div>
       </div>
+      </div>
     </section>
   </div>
 
   <section id="features" class="feat">
     <div class="wrap">
+      <div class="feat-copy"><span class="num">01</span>
       <h2>It picks the crop.</h2>
-      <p>Tap the star. It scans the scene, draws the crop it would use and scores it, so all you do is nudge the phone until the box sits right.</p>
+      <p>Tap the star. It scans the scene, draws the crop it would use and scores it, so all you do is nudge the phone until the box sits right.</p></div>
       <div class="feat-phone">
         <div class="phone static" aria-hidden="true">
           <div class="screen">
@@ -452,8 +634,9 @@
 
   <section class="feat">
     <div class="wrap">
+      <div class="feat-copy"><span class="num">02</span>
       <h2>It waits for a clean moment.</h2>
-      <p>With a person in the frame it draws a pose line and holds the shutter until the shot is clear, instead of firing on a blink or a blur.</p>
+      <p>With a person in the frame it draws a pose line and holds the shutter until the shot is clear, instead of firing on a blink or a blur.</p></div>
       <div class="feat-phone">
         <div class="phone static" aria-hidden="true">
           <div class="screen">
@@ -479,8 +662,9 @@
 
   <section class="feat">
     <div class="wrap">
+      <div class="feat-copy"><span class="num">03</span>
       <h2>The look comes after.</h2>
-      <p>Film looks, grain and a date stamp are chosen once the photo is taken. The original stays exactly as it was.</p>
+      <p>Film looks, grain and a date stamp are chosen once the photo is taken. The original stays exactly as it was.</p></div>
       <div class="feat-phone">
         <div class="phone static" aria-hidden="true">
           <div class="screen">
@@ -505,6 +689,29 @@
     </div>
   </section>
 
+
+  <section id="looks" class="filmlooks">
+    <div class="wrap">
+      <span class="num">04</span>
+      <h2>Three film looks. One tap.</h2>
+      <p>Pick a look after the shot. The frame is already right, so the look is the only choice left.</p>
+      <div class="look-row">
+        <figure class="look-card gold">
+          <div class="shot"><span class="score">Score 94</span><span class="tagline">Frame 34A &middot; Kodak Gold</span><div class="scene photo ph-gold"><div class="sky"></div><div class="sun"></div><div class="hill"></div><div class="hill b"></div><div class="subject"></div></div></div>
+          <figcaption>Kodak Gold<span>warm, everyday</span></figcaption>
+        </figure>
+        <figure class="look-card portra">
+          <div class="shot"><span class="score">Score 96</span><span class="tagline">Frame 35A &middot; Portra</span><div class="scene photo ph-portra"><div class="sky"></div><div class="sun"></div><div class="hill"></div><div class="hill b"></div><div class="subject"></div></div></div>
+          <figcaption>Portra<span>soft skin, clean</span></figcaption>
+        </figure>
+        <figure class="look-card cinestill">
+          <div class="shot"><span class="score">Score 92</span><span class="tagline">Frame 36A &middot; Cinestill</span><div class="scene photo ph-cinestill"><div class="sky"></div><div class="sun"></div><div class="hill"></div><div class="hill b"></div><div class="subject"></div></div></div>
+          <figcaption>Cinestill<span>cool, night</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
   <section class="quiet">
     <div class="wrap">
       <p>Photos never leave the phone. What does leave is a small anonymous count of shots taken, the phone model and the app version, used to run the studio page on this site. It always runs and cannot be switched off, and the app says so once when you first open it.</p>
@@ -517,6 +724,7 @@
       <h2>Take better photos on the phone you already have.</h2>
       <p>Install it in a minute. Android will ask you to allow installs from this source, because the app does not come from the Play Store.</p>
       <a class="btn big" href="https://framedshoot.github.io/app.apk" rel="noopener">Download for Android</a>
+      <p class="closing">Made in Nepal, for the phone already in your pocket.</p>
       <div class="dl-meta">
         <span>Android 9+</span>
         <span>Version 3.5.8 (test build) · build 34</span>
@@ -545,7 +753,7 @@
   <div class="wrap">
     <span class="foot-sign"><span class="name">Ankit Nayak</span></span>
     <p class="foot-line">Aesthetic Frame &middot; free beta &middot; Android 9 and up</p>
-    <nav class="foot-links"><a href="/studio">Studio</a> &middot; <a href="#features">How it works</a> &middot; <a href="#download">Download</a></nav>
+    <nav class="foot-links"><a href="#features">How it works</a> &middot; <a href="#download">Download</a></nav>
     <p class="foot-fine">No account, no feed. Photos stay on your phone; a small anonymous usage count always runs, with no address and no account. Page opens are counted anonymously, no address and no device.</p>
   </div>
 </footer>
