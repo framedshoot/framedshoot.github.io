@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?20261230-0114">
-<link rel="stylesheet" href="city.css?20261230-0114">
-<link rel="stylesheet" href="panels.css?20261230-0114">
-<link rel="stylesheet" href="design.css?20261230-0114">
+<link rel="stylesheet" href="tokens.css?20261230-0121">
+<link rel="stylesheet" href="city.css?20261230-0121">
+<link rel="stylesheet" href="panels.css?20261230-0121">
+<link rel="stylesheet" href="design.css?20261230-0121">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=20261230-0114');
+    if (!ok) location.replace('2d.html?why=webgl&b=20261230-0121');
   } catch (e) {}
 })();
 </script>
@@ -250,7 +250,13 @@
     font-size: 9px !important; letter-spacing: .02em !important; margin-top: 1px !important;
     line-height: 1 !important;
   }
-  .blabel { max-width: 55% !important; }
+  /* TEN TAGS, ALL OF THEM, AT ONCE. Ten bubbles at the old size clash, and a
+     clashing tag was hidden and swapped in every four seconds - a name that
+     appears and vanishes while you read it. Smaller type and a tighter clash
+     box let all ten stand at 390 without overlapping. */
+  .blabel { max-width: 55% !important; font-size: 8.6px !important; padding: 3px 7px 4px !important; letter-spacing: .05em !important; }
+  .blabel .accent { width: 5px !important; height: 5px !important; margin-right: 4px !important; }
+  .blabel::after { bottom: -5px !important; border-left-width: 4px !important; border-right-width: 4px !important; border-top-width: 6px !important; }
   /* the water has no edge to read as a hole. At 390 the board's near corner runs
      diagonally across the bottom right and the river meets the frame there, so a
      navy triangle sits against the page with a hard line between them. This
@@ -327,7 +333,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?20261230-0114"></script>
+<script src="vendor/three.min.js?20261230-0121"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -814,10 +820,11 @@
       var it = list[k], el2 = it.el, p2 = it.p;
       if (!p2 || p2.x < -30 || p2.x > W + 30 || p2.y < 0 || p2.y > H + 20) { el2.style.visibility = 'hidden'; continue; }
       var w = el2.offsetWidth || 80, h = el2.offsetHeight || 18;
-      var half = w / 2 + 12;
+      var half = w / 2 + (W < 480 ? 6 : 12);
       var x = Math.max(half, Math.min(W - half, p2.x));
       var y = p2.y - 9;
-      var box = { l: x - w / 2 - 4, r: x + w / 2 + 4, t: y - h - 4, b: y + 2 };
+      var pad = W < 480 ? 2 : 4;
+      var box = { l: x - w / 2 - pad, r: x + w / 2 + pad, t: y - h - pad, b: y + 2 };
       var clash = false;
       for (var j = 0; j < placed.length; j++) {
         var q = placed[j];
@@ -871,7 +878,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261230-0114';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=20261230-0121';
     }, true);
   }
   wire();
@@ -1124,7 +1131,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?20261230-0114').then((m) => {
+    import('./city-real.js?20261230-0121').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1157,7 +1164,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?20261230-0114').then(function (mod) {
+      import('./city-life.js?20261230-0121').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,

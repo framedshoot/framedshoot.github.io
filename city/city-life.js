@@ -199,6 +199,10 @@ function buildPostPool() {
   var camX = camera && camera.position ? camera.position.x : cx;
   var camZ = camera && camera.position ? camera.position.z : cz;
   var pts = [], step = 0.45;
+  var stg = document.getElementById('stage');
+  var stgR = stg ? stg.getBoundingClientRect() : null;
+  var stageL = stgR ? stgR.left : 0;
+  var stageR = stgR ? stgR.right : (window.innerWidth || 390);
   // the open middle of the district first, out to just past the building line
   for (var x = cx - spanX * 0.55; x <= cx + spanX * 0.55; x += step) {
     for (var z = cz - spanZ * 0.55; z <= cz + spanZ * 0.55; z += step) {
@@ -212,6 +216,11 @@ function buildPostPool() {
       try { var pr = window.__project(x, 0.1, z); sx = pr.x; sy = pr.y; } catch (e) { continue; }
       if (!isFinite(sx) || !isFinite(sy)) continue;
       if (sy < 0 || sy > (window.innerHeight || 900)) continue;      // on screen
+      // INSIDE THE STAGE, NOT JUST ON SCREEN. The rail sits over the left of the
+      // window, so a post projected at x 20 is on screen and behind the rail -
+      // drawn, counted in the header, and invisible. Only posts the canvas
+      // actually shows are allowed into the pool.
+      if (sx < stageL + 12 || sx > stageR - 12) continue;
       pts.push({ x: x, z: z, sy: sy, d: Math.hypot(x - camX, z - camZ) });
     }
   }
