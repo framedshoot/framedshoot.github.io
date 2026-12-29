@@ -667,6 +667,12 @@ function buildTower(spec, MAT) {
   var w = spec.w, d = spec.d, floors = spec.floors;
   var H = floors * STOREY;
   var cx = spec.x + w / 2, cz = spec.z + d / 2;
+  // THE CUT BAY: one structural bay at the +x/+z corner, 6.5 m deep, fixed for
+  // the life of the model. It is declared HERE, at the top, because the podium
+  // below is cut on the same bay: declared further down (it was, at the cut
+  // section) `var` hoists it as undefined and `pw - undefined` put NaN into
+  // every position of the podium's two wall boxes, 144 of 144 floats.
+  var CUT_BAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.46 * Math.min(w, d));
 
   var skin = new Part(), inside = new Part(), detail = new Part(), lightPart = new Part();
   var wall = new Part(), glow = new Part(), rim = new Part();
@@ -720,7 +726,10 @@ function buildTower(spec, MAT) {
   // (2.167 units) is one structural bay, and the wall behind it is solid, so
   // the plate behind the cut is dark and costs nothing. +x/+z is the arris the
   // district camera looks at first.
-  var CUT_BAY = Math.min(Math.max(0.22 * Math.min(w, d), 6.5 * M), 0.46 * Math.min(w, d));
+  // (CUT_BAY is declared above, with the podium: the podium's two L-shaped
+  // walls are cut on the same bay, and it used to be declared down here, which
+  // left it undefined at the podium's first use and put NaN in every position
+  // of those two boxes.)
   var cxCut = cx + w / 2 - CUT_BAY;      // back wall, parallel to the +x face
   var czCut = cz + d / 2 - CUT_BAY;      // back wall, parallel to the +z face
   var cutL = cx + w / 2 - CUT_BAY / 2;   // centre of the open bay, in x
