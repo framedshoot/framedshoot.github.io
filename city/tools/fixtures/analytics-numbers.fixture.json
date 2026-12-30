@@ -12,22 +12,36 @@
      "likes": "missing",
      "comments": 0,
      "traffic_sources": [
-      {"source": "Browse features", "views": 9},
-      {"source": "Shorts feed", "share": "25%"}
+      {
+       "source": "Browse features",
+       "views": 9
+      },
+      {
+       "source": "Shorts feed",
+       "share": "25%"
+      }
      ],
      "avg_view_duration_seconds": 21.5,
      "views_60min": [
-      {"at": "2026-12-26T19:00:00+05:45", "views": 3},
-      {"at": "2026-12-26T20:00:00+05:45", "views": 5}
-     ]
+      {
+       "at": "2026-12-26T19:00:00+05:45",
+       "views": 3
+      },
+      {
+       "at": "2026-12-26T20:00:00+05:45",
+       "views": 5
+      }
+     ],
+     "visibility": "public"
     },
     {
      "id": "FIXTURE0002",
      "title": "Another fixture, measured at zero",
-     "published_at": "2026-12-25T09:15:00+05:45",
+     "published_at": "2026-12-25",
      "views": 0,
      "likes": 0,
-     "comments": "0"
+     "comments": "0",
+     "visibility": "unlisted"
     }
    ]
   },

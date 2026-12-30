@@ -121,6 +121,22 @@ def main():
     assert zero["likes"] == "0" and zero["comments"] == "0"
     ok("a measured zero stays a zero", "views 0, likes 0, comments 0")
 
+    # Studio's per-video view shows a publish date, not a time. A bare date is
+    # the date the channel shows; it must not be widened to a midnight.
+    assert zero["published"] == "2026-12-25", zero["published"]
+    assert "published_at" not in zero, zero
+    assert "T00:00" not in json.dumps(zero), zero
+    ok("a bare publish date is accepted and never becomes a midnight",
+       "published 2026-12-25, no published_at key, no invented time")
+
+    # visibility travels as given: public stays public, unlisted is never
+    # upgraded, and a row that said nothing says nothing.
+    assert by_id["FIXTURE0001"]["visibility"] == "public", by_id["FIXTURE0001"].get("visibility")
+    assert zero["visibility"] == "unlisted", zero.get("visibility")
+    assert "visibility" not in unmeasured, unmeasured
+    ok("visibility is carried as given and never upgraded",
+       "public stays public, unlisted stays unlisted, an unstated row states nothing")
+
     rounded = by_id["FIXTURE0004"]
     assert rounded["views"] == "1.2K" and rounded["views_n"] == 1200
     assert rounded["likes"] == "1318", rounded["likes"]
@@ -138,6 +154,7 @@ def main():
 
     first = by_id["FIXTURE0001"]
     assert first["captured_at"] == "2026-12-27T09:41:59+05:45"
+    assert first["published_at"] == "2026-12-26T18:00:00+05:45", first.get("published_at")
     assert first["avg_view_duration_seconds"] == 21.5
     assert [s["source"] for s in first["traffic_sources"]] == ["Browse features",
                                                                "Shorts feed"]
@@ -202,6 +219,15 @@ def main():
     must_refuse("a publish time after the capture time",
                 mut(lambda o: zippy_videos(o)[0].update(published_at="2027-01-01T00:00:00+05:45")),
                 "after captured_at")
+    must_refuse("a publish date after the capture date",
+                mut(lambda o: zippy_videos(o)[1].update(published_at="2027-01-01")),
+                "after the capture date")
+    must_refuse("a date that is not on the calendar",
+                mut(lambda o: zippy_videos(o)[1].update(published_at="2026-02-30")),
+                "not a real calendar date")
+    must_refuse("a publish value that is neither a date nor a timestamp",
+                mut(lambda o: zippy_videos(o)[1].update(published_at="Dec 25, 2026")),
+                "neither a date")
     must_refuse("an unknown key, which would silently drop a number",
                 mut(lambda o: zippy_videos(o)[0].update(view_count=12)),
                 "unknown key")

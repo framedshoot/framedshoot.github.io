@@ -20,7 +20,7 @@ The numbers file
             {
               "id": "dQw4w9WgXcQ",                   required, case-sensitive
               "title": "exact title as on the channel",
-              "published_at": "2026-12-27T06:12:00+05:45",
+              "published_at": "2026-12-27T06:12:00+05:45",   or just "2026-12-27"
               "views": 16,                           or "16", "1,234", "1.2K",
               "likes": "missing",                    or a count
               "comments": 0,                         or a count
@@ -45,6 +45,13 @@ A count is a whole number, a digit string, a rounded Studio label ("1.2K",
 Nothing else is accepted: the generator refuses a value it cannot read rather
 than turning it into a zero.
 
+published_at may be a bare date (YYYY-MM-DD) when that is all Studio shows, and
+that is the usual case: the per-video view carries a publish date, not a time.
+The date is published as it stands and no timestamp is invented for it. A full
+timestamp with an offset is used when the desk has one, and then it is kept as
+published_at evidence on the row. captured_at is always a full timestamp with an
+offset: a read really does have a time, and that is the age the panel prints.
+
 The rule this file exists to keep
 ---------------------------------
 Unavailable stays missing, never zero. Studio says "Not enough data" for hours
@@ -65,9 +72,12 @@ does arithmetic with, null when the count was not measured.
 
 Evidence the committed file never carried is appended after those keys, so a
 diff against the old file is purely additive: channel "id"; per video "id",
-"captured_at" (the age of that row's numbers), and traffic_sources /
-avg_view_duration_seconds / views_60min when the numbers file gave them. The
-page ignores keys it does not read, so the panel renders either way.
+"visibility" when the numbers file gave it (public or unlisted, lowercased and
+never upgraded), "captured_at" (the age of that row's numbers), "published_at"
+when the numbers file gave a full timestamp rather than a date, and
+traffic_sources / avg_view_duration_seconds / views_60min when the numbers file
+gave them. The page ignores keys it does not read, so the panel renders either
+way.
 
 Serialisation matches tools/build_state.py: one-space indent, UTF-8, key order
 as built, trailing newline. json.dumps(..., indent=1, ensure_ascii=False) on the
@@ -103,6 +113,7 @@ SENTINELS = {
 CHANNEL_ID = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 DIGITS = re.compile(r"^\d{1,3}(?:,\d{3})+$|^\d+$")
+DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ROUNDED = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([KMBkmb])$")
 MULT = {"k": 1000, "m": 1000000, "b": 1000000000}
 
@@ -135,7 +146,7 @@ def load(path):
             raise Bad("%s is not valid JSON: %s" % (path, exc))
 
 
-def parse_ts(raw, where, errors):
+def parse_ts(raw, where, errors, hint=""):
     """An ISO 8601 timestamp that carries its own UTC offset, or a refusal.
 
     A timestamp without an offset is not a time: it is a wall clock that could
@@ -151,13 +162,39 @@ def parse_ts(raw, where, errors):
     try:
         dt = datetime.fromisoformat(s)
     except ValueError:
-        fail(errors, "%s: %r is not an ISO 8601 timestamp" % (where, raw))
+        fail(errors, "%s: %r is neither a date (YYYY-MM-DD) nor an ISO 8601 "
+                     "timestamp%s" % (where, raw, hint))
         return None
     if dt.tzinfo is None:
-        fail(errors, "%s: %r carries no UTC offset, so its age and its date are "
-                     "ambiguous" % (where, raw))
+        fail(errors, "%s: %r carries no UTC offset, so the instant it names is "
+                     "ambiguous%s" % (where, raw, hint))
         return None
     return dt
+
+
+def parse_published(raw, where, errors):
+    """(the date the channel shows, the exact timestamp if one was given).
+
+    Studio's per-video view shows a publish date, not a time, and the panel
+    groups by that date. A bare YYYY-MM-DD is therefore read as the date the
+    channel shows; it is never widened to a midnight, because that would be a
+    time nobody read. A full timestamp is kept as evidence when the desk has
+    one.
+    """
+    if isinstance(raw, str):
+        s = raw.strip()
+        if DATE_ONLY.match(s):
+            try:
+                return datetime.strptime(s, "%Y-%m-%d").date(), None
+            except ValueError:
+                fail(errors, "%s: %r is not a real calendar date" % (where, raw))
+                return None, None
+    dt = parse_ts(raw, where, errors,
+                  "; give the date as YYYY-MM-DD if that is all Studio shows, "
+                  "or add the UTC offset")
+    if dt is None:
+        return None, None
+    return dt.date(), dt
 
 
 def iso(dt):
@@ -408,29 +445,46 @@ def build(numbers, errors):
         for vid, v, where in rows:
             title = norm_title(v.get("title"), where + " title", errors)
             raw_pub = v.get("published_at", v.get("published"))
-            pub = parse_ts(raw_pub, where + " published_at", errors)
+            pub, pub_at = parse_published(raw_pub, where + " published_at", errors)
             if pub is not None:
-                if pub > captured:
-                    fail(errors, "%s: published_at %s is after captured_at %s"
-                                 % (where, iso(pub), iso(captured)))
-                    pub = None
-                elif pub > now + timedelta(minutes=5):
-                    fail(errors, "%s: published_at %s is in the future"
-                                 % (where, iso(pub)))
+                if pub_at is not None:
+                    if pub_at > captured:
+                        fail(errors, "%s: published_at %s is after captured_at %s"
+                                     % (where, iso(pub_at), iso(captured)))
+                        pub = None
+                    elif pub_at > now + timedelta(minutes=5):
+                        fail(errors, "%s: published_at %s is in the future"
+                                     % (where, iso(pub_at)))
+                        pub = None
+                elif pub > captured.date():
+                    fail(errors, "%s: the publish date %s is after the capture "
+                                 "date %s" % (where, pub.isoformat(),
+                                              captured.date().isoformat()))
                     pub = None
             row_cap = captured
             if v.get("captured_at") is not None:
                 row_cap = parse_ts(v["captured_at"], where + " captured_at", errors)
-                if row_cap is not None and pub is not None and row_cap < pub:
-                    fail(errors, "%s: captured_at %s is before the film was "
-                                 "published %s" % (where, iso(row_cap), iso(pub)))
-            visibility = v.get("visibility")
-            if visibility is not None:
-                if not isinstance(visibility, str) or visibility.strip().lower() not in (
+                if row_cap is not None and pub is not None:
+                    if pub_at is not None and row_cap < pub_at:
+                        fail(errors, "%s: captured_at %s is before the film was "
+                                     "published %s" % (where, iso(row_cap),
+                                                        iso(pub_at)))
+                    elif pub_at is None and row_cap.date() < pub:
+                        fail(errors, "%s: captured_at %s is before the film's "
+                                     "publish date %s" % (where, iso(row_cap),
+                                                           pub.isoformat()))
+            visibility = None
+            raw_visibility = v.get("visibility")
+            if raw_visibility is not None:
+                if isinstance(raw_visibility, str) and raw_visibility.strip().lower() in (
                         "public", "unlisted"):
+                    # kept as given, never upgraded: "unlisted" on a panel that
+                    # says "as anyone can see them" is a claim that would be wrong
+                    visibility = raw_visibility.strip().lower()
+                else:
                     fail(errors, "%s: visibility %r cannot be on a public panel; "
                                  "this feed carries films anyone can watch"
-                                 % (where, visibility))
+                                 % (where, raw_visibility))
 
             views, views_n = norm_count(v.get("views"), where + " views", errors)
             likes, _ = norm_count(v.get("likes"), where + " likes", errors)
@@ -440,17 +494,22 @@ def build(numbers, errors):
 
             entry = {
                 "title": title,
-                # the calendar date at the timestamp's own offset, which is the
-                # day the channel showed it and the day the page groups by
-                "published": pub.date().isoformat(),
+                # the date the channel shows: the timestamp's own calendar date
+                # when one was given, the bare date otherwise. Never a midnight
+                # invented to fill a timestamp field.
+                "published": pub.isoformat(),
                 "views": views,
                 "likes": likes,
                 "comments": comments,
                 "views_n": views_n,
                 # --- evidence the committed file never carried ---
                 "id": vid,
-                "captured_at": iso(row_cap or captured),
             }
+            if visibility is not None:
+                entry["visibility"] = visibility
+            if pub_at is not None:
+                entry["published_at"] = iso(pub_at)
+            entry["captured_at"] = iso(row_cap or captured)
 
             sources = v.get("traffic_sources")
             if sources is not None:
