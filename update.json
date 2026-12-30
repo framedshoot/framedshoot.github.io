@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 35,
-  "latestVersionName": "3.5.9 (test)",
-  "versionCode": 35,
-  "versionName": "3.5.9 (test)",
+  "latestVersionCode": 36,
+  "latestVersionName": "3.6.0 (test)",
+  "versionCode": 36,
+  "versionName": "3.6.0 (test)",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "Test build 3.5.9 (35) - not yet measured on a phone. The roll can no longer be wiped by a bad index entry: a damaged entry is skipped, and if the index file itself is unreadable the app falls back to the last good copy instead of starting empty. Faster roll: thumbnails now decode at tile size rather than full frame, and there is a real image cache behind them, so scrolling does not re-read every photo. Still to come: paging, in the next build. Unmeasured: how it performs on a real device. Settings -> Measure subject finder runs the benchmark on your phone; that is the number we do not have yet.",
+  "releaseNotes": "Test build 3.6.0 (36) - not working yet, nothing here has run on a phone. Paging is in: the roll loads sixty at a time and fetches the next page as you near the end, instead of reading the whole index on open. That finishes item 2 - lazy thumbnails, paging and the image cache. Still in from the last build: a bad index entry can no longer wipe the roll, thumbnails decode at tile size, and the image cache is real. Unmeasured: everything about how it behaves on a real device. Settings -> Measure subject finder runs the benchmark and gives us the one number we do not have.",
   "forceUpdate": false
 }
