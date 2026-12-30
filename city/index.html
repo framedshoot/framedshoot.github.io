@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#f0dcbc">
 <title>Operations City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e0e11'/%3E%3Cpath d='M16 7l8 4.6v9.2L16 25.4 8 20.8v-9.2z' fill='%23f5d12c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="tokens.css?v20261230-1743">
-<link rel="stylesheet" href="city.css?v20261230-1743">
-<link rel="stylesheet" href="panels.css?v20261230-1743">
-<link rel="stylesheet" href="design.css?v20261230-1743">
+<link rel="stylesheet" href="tokens.css?v20261230-2107">
+<link rel="stylesheet" href="city.css?v20261230-2107">
+<link rel="stylesheet" href="panels.css?v20261230-2107">
+<link rel="stylesheet" href="design.css?v20261230-2107">
 <style>
   html, body { margin: 0; height: 100%; }
   /* the old page's own frame: rail down the left, and the city full-bleed
@@ -148,7 +148,7 @@
   try {
     var c = document.createElement('canvas');
     var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    if (!ok) location.replace('2d.html?why=webgl&b=v20261230-1743');
+    if (!ok) location.replace('2d.html?why=webgl&b=v20261230-2107');
   } catch (e) {}
 })();
 </script>
@@ -338,7 +338,7 @@
 </div>
 <div id="hudDbg" hidden></div>
 
-<script src="vendor/three.min.js?v20261230-1743"></script>
+<script src="vendor/three.min.js?v20261230-2107"></script>
 <script>
   (function () {
     var s = document.querySelector('script[src$="three.min.js"]');
@@ -883,7 +883,7 @@
       down = false;
       if (!tap) return;
       var id = pickAt(e.clientX, e.clientY);
-      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261230-1743';
+      if (id) location.href = '/city/room.html?room=' + encodeURIComponent(id) + '&b=v20261230-2107';
     }, true);
   }
   wire();
@@ -1088,20 +1088,60 @@ function start() {
   let dragging = false, panning = false, px = 0, py = 0, pinch = 0;
   const el = renderer.domElement;
   el.style.touchAction = 'none';
+  // ---- ONE FINGER TURNS, TWO FINGERS ZOOM. The page carried both gestures and
+  // nobody had measured them together: a pinch also turned the city, because the
+  // first finger went on rotating the camera while the second one zoomed it.
+  // Measured on the live page before this change: a 200px pinch-out took the
+  // azimuth 0.98 -> 1.24 and the pinch back took it to 2.14, so two pinches spun
+  // the view 66 degrees. The pointers are counted now - while two are down the
+  // turn is off and the pinch is the only thing that moves - and the zoom stops
+  // at 0.62x and 1.9x of the fitted distance so he cannot end up inside a tower
+  // or out where the city is a speck.
+  const live = new Map();
+  let pinchSpan = 0, pinchDist0 = 0;
+  function pinchSpanNow() {
+    const p = [...live.values()];
+    return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  }
   el.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    panning = !!(e.ctrlKey || e.metaKey);
-    if (panning) { e.preventDefault(); el.style.cursor = 'grabbing'; }
-    px = e.clientX; py = e.clientY;
-    el.setPointerCapture(e.pointerId);
+    live.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    if (live.size === 1) {
+      dragging = true;
+      panning = !!(e.ctrlKey || e.metaKey);
+      if (panning) { e.preventDefault(); el.style.cursor = 'grabbing'; }
+      px = e.clientX; py = e.clientY;
+    } else if (live.size === 2) {
+      dragging = false;                      // a pinch is not a turn
+      pinchSpan = pinchSpanNow(); pinchDist0 = cam.dist;
+    }
   });
-  el.addEventListener('pointerup', (e) => {
-    dragging = false; panning = false;
-    el.style.cursor = window.__panMod ? 'grab' : '';
+  function endPointer(e) {
+    live.delete(e.pointerId);
     try { el.releasePointerCapture(e.pointerId); } catch (_) {}
-  });
+    if (!live.size) { dragging = false; panning = false; el.style.cursor = window.__panMod ? 'grab' : ''; }
+    else if (live.size === 1) {
+      // the pinch is over; the finger still down carries on as a turn from where
+      // it is now, not from where the pinch began
+      const p = [...live.values()][0];
+      px = p.x; py = p.y; dragging = true; panning = false; pinchSpan = 0;
+    }
+  }
+  el.addEventListener('pointerup', endPointer);
+  el.addEventListener('pointercancel', endPointer);
   el.addEventListener('contextmenu', (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); });
   el.addEventListener('pointermove', (e) => {
+    if (!live.has(e.pointerId)) return;
+    live.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (live.size >= 2) {
+      const sp = pinchSpanNow();
+      if (pinchSpan > 0 && sp > 0) {
+        const fit = window.__fitDist || 38.62;
+        cam.dist = Math.max(fit * 0.62, Math.min(fit * 1.9, pinchDist0 * (pinchSpan / sp)));
+        place();
+      }
+      return;
+    }
     if (!dragging) return;
     if (panning || e.ctrlKey || e.metaKey) {
       panBy(e.clientX - px, e.clientY - py);
@@ -1122,13 +1162,8 @@ function start() {
     cam.dist *= (1 + Math.sign(e.deltaY) * 0.08);
     place();
   }, { passive: false });
-  el.addEventListener('touchmove', (e) => {
-    if (e.touches.length !== 2) return;
-    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    if (pinch) { cam.dist *= pinch / d; place(); }
-    pinch = d;
-  }, { passive: true });
-  el.addEventListener('touchend', () => { pinch = 0; });
+  // the old touchmove pinch is gone: pointer events carry both fingers, and two
+  // pinch handlers on one gesture zoomed twice as far as the fingers moved.
 
   // ---- build. The page paints the sky and the boot line first, then builds,
   // so a slow phone sees something immediately instead of a white wait.
@@ -1136,7 +1171,7 @@ function start() {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     let mod;
-    import('./city-real.js?v20261230-1743').then((m) => {
+    import('./city-real.js?v20261230-2107').then((m) => {
       mod = m;
       real = mod.initCityReal({
         THREE, scene, camera, renderer,
@@ -1169,7 +1204,7 @@ function start() {
       // builds.json and draws the crew, the room and the build. Its layer is
       // the only people layer on this page now.
       window.__scene = scene; window.__cam = camera; window.__renderer = renderer;
-      import('./city-life.js?v20261230-1743').then(function (mod) {
+      import('./city-life.js?v20261230-2107').then(function (mod) {
         try {
           var life = mod.initCityLife({
             THREE: THREE, scene: scene, real: real, camera: camera, renderer: renderer,
