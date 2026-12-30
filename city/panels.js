@@ -182,6 +182,14 @@
     return (+m[3]) + ' ' + mon;
   }
 
+  // A range that crosses a year boundary carries both years: "27 Sep to 29 Dec"
+  // is two different spans depending on which years it means, and the feed now
+  // runs past a year.
+  function anRangeLabel(a, b) {
+    var ya = String(a).slice(0, 4), yb = String(b).slice(0, 4);
+    return (ya !== yb ? anDayLabel(a) + ' ' + ya : anDayLabel(a)) + ' to ' + anDayLabel(b) + ' ' + yb;
+  }
+
   function anByViews(a, b) {
     var an = anNum(a.views_n), bn = anNum(b.views_n);
     return (bn == null ? -1 : bn) - (an == null ? -1 : an);
@@ -233,26 +241,33 @@
       if (!anExact(v.views)) o.exact = false;
     });
     order.sort();
-    if (!order.length) return [];
+    if (!order.length) return { points: [], per: 1 };
     // Cumulative views to date, one point per day in the period: each day carries
     // every view of every film published on or before it. Views over time, which
     // is what Studio shows - not a picture of the publishing schedule, where a day
     // with no upload reads as a collapse to zero.
-    function nextDay(d) {
-      var p = d.split('-');
-      var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
-      dt.setUTCDate(dt.getUTCDate() + 1);
-      return dt.toISOString().slice(0, 10);
+    function utc(d) { var p = String(d).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+    function iso(t) { return new Date(t).toISOString().slice(0, 10); }
+    var start = order[0], end = order[order.length - 1];
+    var span = Math.round((utc(end) - utc(start)) / 86400000) + 1;   // days, inclusive
+    // The walk is bounded by the dates in the feed, never by a fixed count of days.
+    // A hard cap of 400 days used to stop the line early and leave the header naming
+    // the day the walk gave up, so the chart under-reported its own range and left out
+    // every film published after the cap. Only a span too long to draw one point per
+    // day is bucketed, and then the width is reported, so the axis cannot be misread.
+    var per = Math.max(1, Math.ceil(span / 900));
+    var out = [], cum = 0, exact = true, films = 0, added = 0;
+    var t0 = utc(start);
+    for (var i = 0; i < span; i += per) {
+      var lastDay = Math.min(i + per - 1, span - 1);
+      added = 0;
+      for (var k = i; k <= lastDay; k++) {
+        var o = map[iso(t0 + k * 86400000)];
+        if (o) { cum += o.n; films += o.films; added += o.films; if (!o.exact) exact = false; }
+      }
+      out.push({ d: iso(t0 + lastDay * 86400000), n: cum, exact: exact, films: films, added: added });
     }
-    var end = order[order.length - 1], day = order[0];
-    var out = [], cum = 0, exact = true, films = 0, guard = 0;
-    while (day <= end && guard++ < 400) {
-      var o = map[day];
-      if (o) { cum += o.n; films += o.films; if (!o.exact) exact = false; }
-      out.push({ d: day, n: cum, exact: exact, films: films, added: o ? o.films : 0 });
-      day = nextDay(day);
-    }
-    return out;
+    return { points: out, per: per };
   }
 
   var AN = { data: null, sel: 'all' };
@@ -428,7 +443,10 @@
       tot += nn; any = true;
       if (!anExact(v.views)) exact = false;
     });
-    var series = anSeries(vids);
+    var anS = anSeries(vids);
+    var series = anS.points;
+    // the header range comes from the points actually drawn, first and last, so it
+    // can never name a span the line does not cover
     var dates = series.map(function (s) { return s.d; });
 
     var chips = anChip('all', 'Both') + AN.data.channels.map(function (ch, i) {
@@ -439,7 +457,8 @@
       '<div class="an-big">' + (any ? anValue(tot, exact) : 'unavailable') + '</div>' +
       '<div class="an-delta">first period</div>' +
       '<div class="an-sub">' + esc(sel.name) + ' · ' + vids.length + (vids.length === 1 ? ' film' : ' films') +
-      (dates.length ? ' · ' + esc(anDayLabel(dates[0])) + ' to ' + esc(anDayLabel(dates[dates.length - 1])) : '') +
+      (dates.length ? ' · ' + esc(anRangeLabel(dates[0], dates[dates.length - 1])) +
+        (anS.per > 1 ? ' (' + anS.per + '-day points)' : '') : '') +
       '</div><p class="why">No earlier period to compare with yet, so there is no change to show.</p></div>' +
       '<div class="an-plain"><p class="an-plabel">views to date</p><div class="an-plot" id="anPlot"></div>' +
         '<p class="why" id="anPlotNote" hidden></p></div>' +
