@@ -212,7 +212,7 @@ function buildPostPool() {
   // span toward the camera, and since the pool is handed out foreground first the
   // nearest posts go to the first crew rather than to nobody.
   var _nx = camX - cx, _nz = camZ - cz, _nl = Math.hypot(_nx, _nz) || 1;
-  var _px = (_nx / _nl) * spanX * 0.16, _pz = (_nz / _nl) * spanZ * 0.16;
+  var _px = (_nx / _nl) * spanX * 0.30, _pz = (_nz / _nl) * spanZ * 0.30;
   window.__postBias = { px: _px, pz: _pz };
   for (var x = cx - spanX * 0.55 + _px; x <= cx + spanX * 0.55 + _px; x += step) {
     for (var z = cz - spanZ * 0.55 + _pz; z <= cz + spanZ * 0.55 + _pz; z += step) {
