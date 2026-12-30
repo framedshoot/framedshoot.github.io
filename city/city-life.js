@@ -203,9 +203,19 @@ function buildPostPool() {
   var stgR = stg ? stg.getBoundingClientRect() : null;
   var stageL = stgR ? stgR.left : 0;
   var stageR = stgR ? stgR.right : (window.innerWidth || 390);
-  // the open middle of the district first, out to just past the building line
-  for (var x = cx - spanX * 0.55; x <= cx + spanX * 0.55; x += step) {
-    for (var z = cz - spanZ * 0.55; z <= cz + spanZ * 0.55; z += step) {
+  // the open middle of the district first, out to just past the building line -
+  // AND A LITTLE TOWARD THE VIEWER. The pool used to stop at 55 per cent of the
+  // building box, which kept every post inside the block line and left the apron
+  // in the near corner with nobody on it: measured, all eighteen crew projected
+  // into the plaza but none of them below screen y 660 of 844, so the quarter the
+  // eye lands on first read as empty ground. The box now leans 16 per cent of the
+  // span toward the camera, and since the pool is handed out foreground first the
+  // nearest posts go to the first crew rather than to nobody.
+  var _nx = camX - cx, _nz = camZ - cz, _nl = Math.hypot(_nx, _nz) || 1;
+  var _px = (_nx / _nl) * spanX * 0.16, _pz = (_nz / _nl) * spanZ * 0.16;
+  window.__postBias = { px: _px, pz: _pz };
+  for (var x = cx - spanX * 0.55 + _px; x <= cx + spanX * 0.55 + _px; x += step) {
+    for (var z = cz - spanZ * 0.55 + _pz; z <= cz + spanZ * 0.55 + _pz; z += step) {
       var inside = false;
       for (var k2 = 0; k2 < ids.length; k2++) {
         var b2 = BLD[ids[k2]];
