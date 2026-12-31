@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-31T18:55:31+05:45",
- "generated_at_utc": "2026-12-31T13:10:31+00:00",
+ "generated_at": "2026-12-31T19:10:32+05:45",
+ "generated_at_utc": "2026-12-31T13:25:32+00:00",
  "totals": {
-  "workers": 22,
-  "working": 15,
+  "workers": 23,
+  "working": 16,
   "waiting": 0,
   "idle": 7,
   "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
-   "working": 3,
+   "workers": 5,
+   "working": 4,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -221,8 +221,16 @@
    "role": "QA desk",
    "company": "testing",
    "state": "working",
-   "wakes": 1,
+   "wakes": 0,
    "expires": "2026-12-31T15:17:33Z"
+  },
+  {
+   "id": "w2dcf5a",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-01T13:19:58Z"
   },
   {
    "id": "w4fd3ef",
