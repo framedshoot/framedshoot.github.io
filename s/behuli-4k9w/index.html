@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="theme-color" content="#12352a">
+<meta name="format-detection" content="telephone=no">
+<title>Behuli the Boutique — काठमाडौं</title>
+<meta name="description" content="काठमाडौंको बुटिक। ब्राइडल र लेहेंगाको हातको कढाई, सारी, लेहेंगा र आफ्नै डिजाइनमा अर्डर।">
+<style>
+:root{
+  --ink:#191713; --mute:#6f6a60; --line:#e8e1d5; --paper:#fbf8f3; --card:#ffffff;
+  --accent:#1d5a45; --accent-2:#2a7a5d; --gold:#b8802f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari","Mukta",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; padding-bottom:calc(92px + env(safe-area-inset-bottom));
+}
+h1,h2{margin:0;letter-spacing:-.01em;line-height:1.2}
+img{display:block;max-width:100%}
+
+/* ---------- first screen ---------- */
+.hero{position:relative;height:52vh;min-height:330px;max-height:430px;overflow:hidden;
+  background:
+    radial-gradient(110% 72% at 18% 6%, #1f6a51 0%, rgba(31,106,81,0) 58%),
+    radial-gradient(95% 68% at 88% 98%, #0a2a20 0%, rgba(10,42,32,0) 60%),
+    linear-gradient(158deg,#12352a 0%,#0f2e24 52%,#143d30 100%);}
+.hero::after{content:"";position:absolute;inset:0;opacity:.45;
+  background:repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 1px, rgba(255,255,255,0) 1px 8px);}
+.scrim{position:absolute;inset:0;background:
+  linear-gradient(to top, rgba(8,20,16,.86) 0%, rgba(8,20,16,.45) 32%, rgba(8,20,16,.06) 62%, rgba(8,20,16,.22) 100%)}
+.hero-body{position:absolute;left:0;right:0;bottom:0;padding:0 20px 24px;color:#fff}
+.kicker{margin:0 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;opacity:.9}
+.hero h1{font-size:34px;line-height:1.08;font-weight:700;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.rule{width:44px;height:3px;border-radius:2px;background:var(--gold);margin:14px 0 0;opacity:.95}
+.place{margin:10px 0 0;font-size:15px;opacity:.92;display:flex;align-items:center;gap:7px}
+.pin{width:14px;height:14px;flex:0 0 14px;opacity:.9}
+
+/* ---------- preview notice ---------- */
+.preview{margin:0;padding:12px 20px;background:#f3ede1;border-bottom:1px solid var(--line);
+  font-size:13px;line-height:1.5;color:#5d5648}
+
+/* ---------- body ---------- */
+main{max-width:640px;margin:0 auto;padding:6px 20px 8px}
+section{padding:24px 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;font-weight:700}
+.big{font-size:26px;font-weight:650;margin:0 0 4px;letter-spacing:-.01em}
+.mute{color:var(--mute);margin:6px 0 0;font-size:15px}
+p{margin:0}
+.lead{font-size:17px;margin:0}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:14px 0 0;padding:0}
+.chips li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:15px}
+
+.hall{display:grid;gap:10px;margin-top:4px}
+.hall-row{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.hall-row svg{flex:0 0 22px;width:22px;height:22px;margin-top:2px;color:var(--accent)}
+.hall-row b{display:block;font-size:16px;font-weight:650;margin-bottom:2px}
+.hall-row span{color:var(--mute);font-size:15px}
+
+/* ---------- empty photo band ---------- */
+.photo{margin:0;padding:24px 0;border-bottom:1px solid var(--line)}
+.ph-frame{aspect-ratio:4/3;border:2px dashed #cfc5b2;border-radius:18px;
+  background:linear-gradient(#f7f2e8,#efe8da);display:flex;flex-direction:column;gap:10px;
+  align-items:center;justify-content:center;text-align:center;padding:22px;color:#7b7364}
+.ph-frame svg{width:30px;height:30px;opacity:.75}
+.ph-frame b{font-size:16px;font-weight:650;color:#6b6355}
+.ph-frame span{font-size:13px;line-height:1.5;color:#8a8272;max-width:26ch}
+
+.band{background:#12352a;color:#f4efe4;border-radius:18px;padding:20px 18px;margin:8px 0 28px;font-size:16px;line-height:1.55}
+.band b{color:#fff}
+
+/* ---------- the button ---------- */
+.cta{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top, var(--paper) 62%, rgba(251,248,243,0));
+}
+.cta a{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  background:var(--accent);color:#fff;text-decoration:none;font-weight:650;font-size:17px;
+  padding:16px 18px;border-radius:14px;box-shadow:0 8px 22px rgba(18,53,42,.28)
+}
+.cta a:active{background:var(--accent-2)}
+.cta svg{width:20px;height:20px}
+
+footer{max-width:640px;margin:0 auto;padding:4px 20px 40px;color:var(--mute);font-size:13px;line-height:1.65}
+footer .name{color:var(--ink);font-weight:600;font-size:14px;margin-bottom:2px}
+footer .note{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="scrim"></div>
+  <div class="hero-body">
+    <p class="kicker">ब्राइडल बुटिक</p>
+    <h1>Behuli the Boutique</h1>
+    <div class="rule"></div>
+    <p class="place">
+      <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      काठमाडौं
+    </p>
+  </div>
+</header>
+
+<p class="preview">यो पेज Ankit Nayak ले बनाएको preview हो, यो पसलको आधिकारिक साइट होइन।</p>
+
+<main>
+  <section>
+    <h2>के बनाउँछौं</h2>
+    <p class="lead">ब्राइडल र लेहेंगाको सिलाई, हातको कढाई, र आफ्नै डिजाइनमा अर्डर।</p>
+    <ul class="chips">
+      <li>ब्राइडल लेहेंगा</li><li>हातको कढाई</li><li>सारी</li><li>लेहेंगा</li><li>कस्टम अर्डर</li><li>नाप र फिटिङ</li>
+    </ul>
+    <p class="mute">विवाहको लागि होस् वा एउटै सेट आफ्नै नापमा — नाप लिएर काम सुरु गरिन्छ।</p>
+  </section>
+
+  <section class="photo" aria-label="तपाईंको फोटो">
+    <div class="ph-frame">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6.5" width="18" height="13" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/></svg>
+      <b>तपाईंको फोटो यहाँ आउँछ</b>
+      <span>यो ठाउँ तपाईंकै तस्बिरका लागि छ।</span>
+    </div>
+    <div class="band">
+      <b>तपाईंका दुई तस्बिर पठाउनुहोस्</b> — हामी त्यही दिन यहीँ राखिदिन्छौं।
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p class="name">Behuli the Boutique</p>
+  <p>काठमाडौं, नेपाल</p>
+  <p class="note">यो पेज अंकितले बनाएका हुन्। पेज हटाउन वा केही फेर्न चाहनुहुन्छ भने यही WhatsApp नम्बरमा खबर गर्नुहोस् — तुरुन्तै हटाइन्छ।</p>
+</footer>
+
+<div class="cta">
+  <a href="https://wa.me/9779803730978?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87%2C%20Behuli%20the%20Boutique%20%E0%A4%95%E0%A5%8B%20%E0%A4%AA%E0%A5%87%E0%A4%9C%20%E0%A4%B9%E0%A5%87%E0%A4%B0%E0%A5%87%E0%A4%81%E0%A5%A4" rel="nofollow noopener">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.6-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.1-.2 0-.4.1-.5l.6-.7c.1-.2.1-.3 0-.5l-.7-1.7c-.1-.3-.3-.3-.5-.3h-.5c-.2 0-.5.1-.7.4-.3.3-.9 1-.9 2.3s.9 2.6 1 2.8c.1.2 1.7 2.7 4.2 3.7 2 .8 2.5.7 3 .6.5-.1 1.4-.6 1.6-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.3-.3z"/></svg>
+    WhatsApp बाट सम्पर्क गर्नुहोस्
+  </a>
+</div>
+
+</body>
+</html>
