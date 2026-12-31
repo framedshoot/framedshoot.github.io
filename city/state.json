@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-12-31T13:08:42+05:45",
- "generated_at_utc": "2026-12-31T07:23:42+00:00",
+ "generated_at": "2026-12-31T13:23:47+05:45",
+ "generated_at_utc": "2026-12-31T07:38:47+00:00",
  "totals": {
   "workers": 22,
-  "working": 16,
+  "working": 15,
   "waiting": 0,
-  "idle": 6,
+  "idle": 7,
   "blocked": 0
  },
  "companies": [
@@ -45,9 +45,9 @@
    "name": "Publishing",
    "purpose": "Uploads, scheduling and packaging",
    "workers": 2,
-   "working": 2,
+   "working": 1,
    "waiting": 0,
-   "idle": 0,
+   "idle": 1,
    "blocked": 0
   },
   {
@@ -188,7 +188,7 @@
    "id": "w86e5c4",
    "role": "Publishing desk",
    "company": "publishing",
-   "state": "working",
+   "state": "idle",
    "wakes": 0,
    "expires": "2027-01-01T03:21:52Z"
   },
