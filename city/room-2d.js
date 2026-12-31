@@ -32,8 +32,8 @@
   // view direction is still the corner diagonal, only the two screen scales
   // change, so the z sort and the wall faces stay correct.
   var PHONE = (window.innerWidth || 0) <= 560;
-  var SX = PHONE ? 0.66 : 1;
-  var SY = PHONE ? 0.74 : 0.5;
+  var SX = PHONE ? 0.70 : 1;
+  var SY = PHONE ? 0.72 : 0.5;
 
   function iso(g, x, z, ox, oy) {
     return { x: ox + (x - z) * TILE * SX, y: oy + (x + z) * TILE * SY };
