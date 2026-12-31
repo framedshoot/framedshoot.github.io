@@ -115,6 +115,82 @@
 
   --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);
+
+  /* ---- the dark palette, named once ------------------------------------
+     Every value lives here, next to its light twin, so a page that switches
+     never copies a colour. Nothing below this block changes shape, type,
+     space or motion - a theme is a colour decision and nothing else.
+
+     The dark ground is warm, not blue-black: the product is paper and ink, so
+     at night it is ink and candlelight rather than a terminal. The accent is
+     the same hue, lifted where it is used as text so it keeps its contrast. */
+  --d-paper:#131009;
+  --d-paper-2:#17130b;
+  --d-surface:#1d1810;
+  --d-surface-2:#221c13;
+  --d-surface-3:#2a2318;
+
+  --d-ink:#f6eeda;
+  --d-ink-2:#e7dbc3;
+  --d-muted:#b5a68a;
+  --d-dim:#8e8069;
+
+  --d-hair:rgba(246,238,218,.13);
+  --d-hair-2:rgba(246,238,218,.24);
+
+  --d-accent:#e8b21e;
+  --d-accent-ink:#f4c95f;
+  --d-accent-line:rgba(232,178,30,.42);
+  --d-accent-soft:rgba(232,178,30,.16);
+
+  --d-working:#7cc47f;
+  --d-waiting:#e0a441;
+  --d-idle:#a8967a;
+  --d-blocked:#e2775f;
+  --d-working-soft:rgba(124,196,127,.16);
+  --d-waiting-soft:rgba(224,164,65,.18);
+  --d-idle-soft:rgba(168,150,122,.16);
+  --d-blocked-soft:rgba(226,119,95,.16);
+
+  --d-sh-1:0 1px 2px rgba(0,0,0,.55);
+  --d-sh-2:0 8px 24px -14px rgba(0,0,0,.75);
+  --d-sh-3:0 26px 60px -30px rgba(0,0,0,.85);
+}
+
+/* ---- switching sets ----------------------------------------------------
+   Two ways in, and only two. `data-theme="dark"` pins the dark set on any
+   page that asks for it. With no attribute at all the page follows the
+   system, which is what a person means by dark mode. `data-theme="light"`
+   pins the light set and wins over the system - the city page uses it,
+   because the cream chrome on that page is approved and must not flip
+   because a phone happens to be in dark mode at night. */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:var(--d-paper); --paper-2:var(--d-paper-2);
+  --surface:var(--d-surface); --surface-2:var(--d-surface-2); --surface-3:var(--d-surface-3);
+  --ink:var(--d-ink); --ink-2:var(--d-ink-2); --muted:var(--d-muted); --dim:var(--d-dim);
+  --hair:var(--d-hair); --hair-2:var(--d-hair-2);
+  --accent:var(--d-accent); --accent-ink:var(--d-accent-ink);
+  --accent-line:var(--d-accent-line); --accent-soft:var(--d-accent-soft);
+  --working:var(--d-working); --waiting:var(--d-waiting); --idle:var(--d-idle); --blocked:var(--d-blocked);
+  --working-soft:var(--d-working-soft); --waiting-soft:var(--d-waiting-soft);
+  --idle-soft:var(--d-idle-soft); --blocked-soft:var(--d-blocked-soft);
+  --sh-1:var(--d-sh-1); --sh-2:var(--d-sh-2); --sh-3:var(--d-sh-3);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){
+    color-scheme:dark;
+    --paper:var(--d-paper); --paper-2:var(--d-paper-2);
+    --surface:var(--d-surface); --surface-2:var(--d-surface-2); --surface-3:var(--d-surface-3);
+    --ink:var(--d-ink); --ink-2:var(--d-ink-2); --muted:var(--d-muted); --dim:var(--d-dim);
+    --hair:var(--d-hair); --hair-2:var(--d-hair-2);
+    --accent:var(--d-accent); --accent-ink:var(--d-accent-ink);
+    --accent-line:var(--d-accent-line); --accent-soft:var(--d-accent-soft);
+    --working:var(--d-working); --waiting:var(--d-waiting); --idle:var(--d-idle); --blocked:var(--d-blocked);
+    --working-soft:var(--d-working-soft); --waiting-soft:var(--d-waiting-soft);
+    --idle-soft:var(--d-idle-soft); --blocked-soft:var(--d-blocked-soft);
+    --sh-1:var(--d-sh-1); --sh-2:var(--d-sh-2); --sh-3:var(--d-sh-3);
+  }
 }
 
 @media (min-width:860px){
