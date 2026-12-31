@@ -106,10 +106,16 @@
     header { flex-wrap: wrap; gap: var(--s2); padding: var(--s3); }
     .tabs { margin-left: 0; width: 100%; }
     .tab { flex: 1; text-align: center; padding: 8px 6px; }
-    #orders { padding: var(--s3); max-height: 44vh; }
+    /* The room is a wide, short picture: on a phone a stage that fills the
+       screen leaves it floating in cream above and below. So the stage takes
+       the room's own height and the orders take the rest of the screen. The
+       floor plate still runs to both side edges. */
+    #stage { flex: 0 0 auto; }
+    #iso { position: static; display: block; overflow: visible; background: none; }
+    #orders { flex: 1 1 auto; padding: var(--s3); max-height: none; }
     .ohead { display: block; }
     .onote { display: block; margin-top: 2px; }
-    #meeting { left: var(--s2); right: var(--s2); width: auto; bottom: 132px; }
+    #meeting { position: fixed; left: var(--s2); right: var(--s2); width: auto; bottom: var(--s3); }
     .hud { width: 168px; right: var(--s2); top: var(--s2); }
   }
 </style>
