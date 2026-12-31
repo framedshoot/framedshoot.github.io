@@ -1,15 +1,15 @@
 /* Operations City — chrome. Palette keeps the Framed Studio family:
    near-black surfaces, warm amber signal, stone accents. */
 :root{
-  --ink:#f7efe1;
-  --ink-2:#f2e7d4;
-  --panel:rgba(255,252,245,.86);
-  --panel-2:#fffdf7;
-  --line:rgba(122,92,58,.18);
-  --line-2:rgba(122,92,58,.30);
-  --text:#2f2418;
-  --muted:#7c6448;
-  --dim:#9a8264;
+  --ink:var(--city-bg);
+  --ink-2:var(--city-bg-2);
+  --panel:var(--city-panel);
+  --panel-2:var(--city-surface);
+  --line:var(--city-line);
+  --line-2:var(--city-line-2);
+  --text:var(--city-ink-3);
+  --muted:var(--city-muted);
+  --dim:var(--city-dim);
   --amber:#f5d12c;
   --amber-2:#ffe055;
   --green:#7bd88f;

@@ -152,6 +152,40 @@
   --d-idle-soft:rgba(168,150,122,.16);
   --d-blocked-soft:rgba(226,119,95,.16);
 
+  /* ---- the city page's own ground ---------------------------------------
+     This page drew its paper, its cards and its ink as literals long before
+     tokens existed, and they are a shade off the family values (its ground is
+     #f5f4ef where the family paper is #f6efe1). They get names here at the
+     exact values the page already renders, so moving the page onto tokens
+     changes nothing in light mode - not one pixel - and dark mode has
+     something to switch. */
+  --city-ground:#f5f4ef;
+  --city-surface:#fffdf7;
+  --city-ink:#2b2418;
+  --city-ink-2:#241d14;
+  --city-ink-3:#2f2418;
+
+  --city-bg:#f7efe1;
+  --city-bg-2:#f2e7d4;
+  --city-panel:rgba(255,252,245,.86);
+  --city-line:rgba(122,92,58,.18);
+  --city-line-2:rgba(122,92,58,.30);
+  --city-muted:#7c6448;
+  --city-dim:#9a8264;
+
+  --d-city-ground:#100e0a;
+  --d-city-surface:#1b1710;
+  --d-city-ink:#f6eeda;
+  --d-city-ink-2:#e7dbc3;
+  --d-city-ink-3:#efe4cd;
+  --d-city-bg:#100e0a;
+  --d-city-bg-2:#171309;
+  --d-city-panel:rgba(28,23,16,.88);
+  --d-city-line:rgba(246,238,218,.14);
+  --d-city-line-2:rgba(246,238,218,.26);
+  --d-city-muted:#b5a68a;
+  --d-city-dim:#9c8f78;
+
   --d-sh-1:0 1px 2px rgba(0,0,0,.55);
   --d-sh-2:0 8px 24px -14px rgba(0,0,0,.75);
   --d-sh-3:0 26px 60px -30px rgba(0,0,0,.85);
@@ -176,6 +210,11 @@
   --working-soft:var(--d-working-soft); --waiting-soft:var(--d-waiting-soft);
   --idle-soft:var(--d-idle-soft); --blocked-soft:var(--d-blocked-soft);
   --sh-1:var(--d-sh-1); --sh-2:var(--d-sh-2); --sh-3:var(--d-sh-3);
+  --city-ground:var(--d-city-ground); --city-surface:var(--d-city-surface);
+  --city-ink:var(--d-city-ink); --city-ink-2:var(--d-city-ink-2); --city-ink-3:var(--d-city-ink-3);
+  --city-bg:var(--d-city-bg); --city-bg-2:var(--d-city-bg-2); --city-panel:var(--d-city-panel);
+  --city-line:var(--d-city-line); --city-line-2:var(--d-city-line-2);
+  --city-muted:var(--d-city-muted); --city-dim:var(--d-city-dim);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme]){
@@ -190,6 +229,11 @@
     --working-soft:var(--d-working-soft); --waiting-soft:var(--d-waiting-soft);
     --idle-soft:var(--d-idle-soft); --blocked-soft:var(--d-blocked-soft);
     --sh-1:var(--d-sh-1); --sh-2:var(--d-sh-2); --sh-3:var(--d-sh-3);
+    --city-ground:var(--d-city-ground); --city-surface:var(--d-city-surface);
+    --city-ink:var(--d-city-ink); --city-ink-2:var(--d-city-ink-2); --city-ink-3:var(--d-city-ink-3);
+    --city-bg:var(--d-city-bg); --city-bg-2:var(--d-city-bg-2); --city-panel:var(--d-city-panel);
+    --city-line:var(--d-city-line); --city-line-2:var(--d-city-line-2);
+    --city-muted:var(--d-city-muted); --city-dim:var(--d-city-dim);
   }
 }
 
