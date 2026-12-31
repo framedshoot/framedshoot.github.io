@@ -25,8 +25,18 @@
     return c;
   }
 
+  // The corner-diagonal camera gives a 1.64:1 picture: on a phone that is a
+  // wide strip with cream above and below it. Under 560px the camera tilts
+  // down instead - the same room, seen from higher up, so the floor plate
+  // comes out tall enough to fill a phone. Depth order is untouched: the
+  // view direction is still the corner diagonal, only the two screen scales
+  // change, so the z sort and the wall faces stay correct.
+  var PHONE = (window.innerWidth || 0) <= 560;
+  var SX = PHONE ? 0.66 : 1;
+  var SY = PHONE ? 0.74 : 0.5;
+
   function iso(g, x, z, ox, oy) {
-    return { x: ox + (x - z) * TILE, y: oy + (x + z) * TILE * 0.5 };
+    return { x: ox + (x - z) * TILE * SX, y: oy + (x + z) * TILE * SY };
   }
 
   var C = {
@@ -65,8 +75,8 @@
     // the end of draw() takes the true bounds. Trimming to the plate cut desks
     // in half at the left and right edges.
     var PAD = 64;
-    var W = Math.ceil((room.w + room.d) * TILE) + PAD * 2;
-    var H = Math.ceil((room.w + room.d) * TILE * 0.5) + PAD * 2 + 40;
+    var W = Math.ceil((room.w + room.d) * TILE * SX) + PAD * 2;
+    var H = Math.ceil((room.w + room.d) * TILE * SY) + PAD * 2 + 40;
     fitScale(W, H);
     // draw into a full-size scratch canvas, then copy the trimmed region into
     // the one element the page holds, so a redraw never swaps the canvas out
@@ -77,7 +87,7 @@
     pending = [];
     g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = false;
-    ox = room.d * TILE + PAD;
+    ox = room.d * TILE * SX + PAD;
     oy = PAD + 40;
 
     // a soft shadow under the plate, so the room sits on the board instead of
