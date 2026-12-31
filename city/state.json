@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-31T09:22:45+05:45",
- "generated_at_utc": "2026-12-31T03:37:45+00:00",
+ "generated_at": "2026-12-31T09:40:50+05:45",
+ "generated_at_utc": "2026-12-31T03:55:50+00:00",
  "totals": {
   "workers": 21,
   "working": 15,
@@ -181,7 +181,7 @@
    "role": "Upload desk",
    "company": "publishing",
    "state": "working",
-   "wakes": 6,
+   "wakes": 7,
    "expires": null
   },
   {
