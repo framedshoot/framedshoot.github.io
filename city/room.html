@@ -66,6 +66,20 @@
   .orow:hover { background: var(--surface-3); }
   .orow.is-on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .orow i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+  /* The roster: what the room cannot show at phone size - every desk, who is
+     at it, and its state. It is also the picker there, so the chips above it
+     are not shown twice. */
+  .rrows { display: none; flex-direction: column; gap: 6px; }
+  .rrow { display: flex; align-items: center; gap: var(--s2); width: 100%; text-align: left;
+    padding: 7px 11px; border-radius: var(--r1); background: var(--surface-2);
+    border: 1px solid var(--hair); color: var(--ink-2); font: inherit; font-size: var(--fs-1); cursor: pointer; }
+  .rrow i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+  .rrow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .rrow .dk { color: var(--dim); font-size: var(--fs-micro); letter-spacing: .04em; }
+  .rrow .st { color: var(--dim); font-size: var(--fs-micro); }
+  .rrow.is-on { background: var(--ink); border-color: var(--ink); }
+  .rrow.is-on .nm { color: var(--paper); }
+  .rrow.is-on .dk, .rrow.is-on .st { color: var(--paper); opacity: .82; }
   .orow .st { font-size: var(--fs-micro); opacity: .75; }
   .st-working { background: var(--working); } .st-waiting { background: var(--waiting); }
   .st-idle { background: var(--idle); } .st-blocked { background: var(--blocked); }
@@ -113,8 +127,10 @@
     #stage { flex: 0 0 auto; }
     #iso { position: static; display: block; overflow: visible; background: none; }
     #orders { flex: 1 1 auto; padding: var(--s3); max-height: none; }
+    .orows { display: none; }
+    .rrows { display: flex; }
+    .onote { display: none; }
     .ohead { display: block; }
-    .onote { display: block; margin-top: 2px; }
     #meeting { position: fixed; left: var(--s2); right: var(--s2); width: auto; bottom: var(--s3); }
     .hud { width: 168px; right: var(--s2); top: var(--s2); }
   }
@@ -176,6 +192,7 @@
       <span class="onote">pick a desk, copy the sentence, send it to Instinct in the app</span>
     </div>
     <div class="orows" id="orderRows"></div>
+    <div class="rrows" id="rosterRows"></div>
     <div class="ocard" id="orderCard" hidden>
       <div class="otext" id="orderText"></div>
       <button class="ocopy" id="orderCopy" type="button">Copy the order</button>
@@ -232,12 +249,28 @@
 
   function orderRows(rm) {
     var rows = document.getElementById('orderRows');
+    var roster = document.getElementById('rosterRows');
     var card = document.getElementById('orderCard');
     var txt = document.getElementById('orderText');
     var foot = document.getElementById('orderFoot');
     var copy = document.getElementById('orderCopy');
     var current = '';
     rows.innerHTML = '';
+    roster.innerHTML = '';
+    function select(p, pi, el) {
+      if (window.ROOM_2D) window.ROOM_2D.hover(pi);
+      [rows, roster].forEach(function (list) {
+        Array.prototype.forEach.call(list.children, function (c) { c.classList.remove('is-on'); });
+      });
+      el.classList.add('is-on');
+      current = orderFor(rm.company.name || rm.company.id, p);
+      txt.textContent = current;
+      foot.textContent = 'Nothing is sent from this page. Copy, then send it to Instinct in the app.';
+      card.hidden = false;
+      // on a phone the panel scrolls: the sentence you came for should not sit
+      // below the fold after the tap
+      try { card.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
     rm.people.forEach(function (p, pi) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -245,16 +278,18 @@
       b.innerHTML = '<i class="st-' + p.state + '"></i><span>' + p.role + '</span><span class="st">' + p.state + '</span>';
       b.addEventListener('mouseenter', function () { if (window.ROOM_2D) window.ROOM_2D.hover(pi); });
       b.addEventListener('mouseleave', function () { if (window.ROOM_2D) window.ROOM_2D.hover(-1); });
-      b.addEventListener('click', function () {
-        if (window.ROOM_2D) window.ROOM_2D.hover(pi);
-        Array.prototype.forEach.call(rows.children, function (c) { c.classList.remove('is-on'); });
-        b.classList.add('is-on');
-        current = orderFor(rm.company.name || rm.company.id, p);
-        txt.textContent = current;
-        foot.textContent = 'Nothing is sent from this page. Copy, then send it to Instinct in the app.';
-        card.hidden = false;
-      });
+      b.addEventListener('click', function () { select(p, pi, b); });
       rows.appendChild(b);
+
+      var r = document.createElement('button');
+      r.type = 'button';
+      r.className = 'rrow';
+      // state.json carries a role and a state per worker and no name, so the
+      // role is the desk's name and the row says exactly that much.
+      r.innerHTML = '<i class="st-' + p.state + '"></i><span class="nm">' + p.role +
+        '</span><span class="st">' + p.state + '</span>';
+      r.addEventListener('click', function () { select(p, pi, r); });
+      roster.appendChild(r);
     });
     copy.addEventListener('click', function () {
       if (!current) return;
