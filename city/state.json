@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2026-12-31T08:52:40+05:45",
- "generated_at_utc": "2026-12-31T03:07:40+00:00",
+ "generated_at": "2026-12-31T09:07:42+05:45",
+ "generated_at_utc": "2026-12-31T03:22:42+00:00",
  "totals": {
-  "workers": 20,
-  "working": 14,
+  "workers": 21,
+  "working": 15,
   "waiting": 0,
   "idle": 6,
   "blocked": 0
@@ -44,8 +44,8 @@
    "id": "publishing",
    "name": "Publishing",
    "purpose": "Uploads, scheduling and packaging",
-   "workers": 1,
-   "working": 1,
+   "workers": 2,
+   "working": 2,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -185,6 +185,14 @@
    "expires": null
   },
   {
+   "id": "w86e5c4",
+   "role": "Publishing desk",
+   "company": "publishing",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-01T03:21:52Z"
+  },
+  {
    "id": "w46d2f8",
    "role": "Comment replies",
    "company": "community",
@@ -269,7 +277,7 @@
    "role": "Channel metrics",
    "company": "analysis",
    "state": "working",
-   "wakes": 2,
+   "wakes": 1,
    "expires": null
   }
  ],
