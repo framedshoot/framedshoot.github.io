@@ -81,6 +81,8 @@
     background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r3);
     padding: var(--s3) var(--s4) var(--s4); box-shadow: var(--sh-2); }
   #meeting[hidden] { display: none; }
+  /* the tablet button belongs to the page, not on top of a panel */
+  body:has(#meeting:not([hidden])) #cityTabletBtn { display: none; }
   .mhead { display: flex; align-items: center; gap: var(--s2); }
   .mlabel { font: 600 var(--fs-micro)/1.4 var(--font-display); letter-spacing: var(--tr-caps);
     text-transform: uppercase; color: var(--dim); }
