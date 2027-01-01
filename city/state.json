@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2027-01-01T16:31:49+05:45",
- "generated_at_utc": "2027-01-01T10:46:49+00:00",
+ "generated_at": "2027-01-01T16:46:53+05:45",
+ "generated_at_utc": "2027-01-01T11:01:53+00:00",
  "totals": {
-  "workers": 20,
-  "working": 14,
+  "workers": 21,
+  "working": 15,
   "waiting": 0,
   "idle": 6,
   "blocked": 0
@@ -74,8 +74,8 @@
    "id": "testing",
    "name": "Testing",
    "purpose": "Quality gates and review",
-   "workers": 0,
-   "working": 0,
+   "workers": 1,
+   "working": 1,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -204,6 +204,14 @@
    "id": "w3ddb18",
    "role": "Script engine",
    "company": "learning",
+   "state": "working",
+   "wakes": 0,
+   "expires": null
+  },
+  {
+   "id": "w8bf269",
+   "role": "QA desk",
+   "company": "testing",
    "state": "working",
    "wakes": 0,
    "expires": null
