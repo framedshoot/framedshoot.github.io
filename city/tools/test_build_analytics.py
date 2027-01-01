@@ -52,6 +52,18 @@ def run_obj(obj):
         os.unlink(path)
 
 
+
+def run_obj_args(obj, extra):
+    fd, path = tempfile.mkstemp(suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False)
+        p = subprocess.run([sys.executable, TOOL] + extra + [path],
+                           capture_output=True, text=True)
+        return p.returncode, p.stdout, p.stderr
+    finally:
+        os.unlink(path)
+
 def must_refuse(name, obj, needle):
     rc, out, err = run_obj(obj)
     assert rc != 0, "%s: expected a refusal, got a feed:\n%s" % (name, out[:400])
@@ -247,6 +259,133 @@ def main():
                 mut(lambda o: zippy_videos(o)[0].update(
                     traffic_sources=[{"source": "Browse features", "views": 99}])),
                 "but the film has")
+
+
+    # 8. the shape the desk actually sends now: no channel id (it is in the
+    # source_url), generated_at at the top, capture_complete_at, notes, and rows
+    # that carry their own captured_at, a channel label, a source_url and views_n
+    modern = {
+        "generated_at": "2027-01-01T09:00:22+05:45",
+        "capture_complete_at": "2027-01-01T08:58:29+05:45",
+        "notes": ["A fixture note that must not reach the feed."],
+        "channels": [
+            {"name": "The Deep_Index Docs",
+             "source_url": "https://studio.youtube.com/channel/UCPul7AEEHCSn3Mc-TGggAxg/videos/upload",
+             "videos": [
+                 {"channel": "The Deep_Index Docs", "id": "FIXTURE0010",
+                  "title": "A modern fixture row", "published": "2026-12-31",
+                  "visibility": "Public", "views": "22",
+                  "captured_at": "2027-01-01T08:40:23+05:45",
+                  "source_url": "https://studio.youtube.com/channel/UCPul7AEEHCSn3Mc-TGggAxg/videos/upload",
+                  "views_n": 22}]},
+            {"name": "ZippyCast",
+             "source_url": "https://studio.youtube.com/channel/UCltXBvNqTCVOa7ZjSQk8PoA/videos/upload",
+             "videos": [
+                 {"channel": "ZippyCast", "id": "FIXTURE0011",
+                  "title": "Another modern fixture row", "published": "2026-12-30",
+                  "visibility": "Public", "views": "0",
+                  "captured_at": "2027-01-01T08:40:48+05:45",
+                  "source_url": "https://studio.youtube.com/channel/UCltXBvNqTCVOa7ZjSQk8PoA/videos/upload",
+                  "views_n": 0}]},
+        ]}
+    rc4, out4, err4 = run_obj(modern)
+    assert rc4 == 0, "the desk's current shape was refused:\n%s" % err4
+    feed4 = json.loads(out4)
+    assert feed4["generated_at"] == "2027-01-01T09:00:22+05:45", feed4["generated_at"]
+    assert [c["name"] for c in feed4["channels"]] == ["ZippyCast", "The Deep_Index Docs"], \
+        [c["name"] for c in feed4["channels"]]
+    zrow = feed4["channels"][0]["videos"][0]
+    assert zrow["views"] == "0" and zrow["views_n"] == 0
+    assert zrow["visibility"] == "public", zrow["visibility"]
+    assert zrow["likes"] == "missing" and zrow["comments"] == "missing"
+    assert zrow["captured_at"] == "2027-01-01T08:40:48+05:45"
+    assert "source_url" not in json.dumps(feed4) and "notes" not in json.dumps(feed4)
+    ok("builds the shape the desk sends now",
+       "channel id read from source_url, generated_at taken, notes and source_url dropped, "
+       "Public lowercased, likes/comments missing not zero")
+
+    def modern_mut(fn):
+        obj = copy.deepcopy(modern)
+        fn(obj)
+        return obj
+
+    def zrow_of(o):
+        return [c for c in o["channels"] if c["name"] == "ZippyCast"][0]["videos"][0]
+
+    must_refuse("a views_n that disagrees with views",
+                modern_mut(lambda o: zrow_of(o).update(views_n=7)),
+                "disagrees with views")
+    must_refuse("a views_n with no measured views behind it",
+                modern_mut(lambda o: zrow_of(o).update(views="missing")),
+                "no measured number")
+    must_refuse("a row filed under the wrong channel",
+                modern_mut(lambda o: zrow_of(o).update(channel="The Deep_Index Docs")),
+                "the row says it belongs to")
+    must_refuse("a source_url naming a channel we do not publish",
+                modern_mut(lambda o: o["channels"][1].update(
+                    source_url="https://studio.youtube.com/channel/UC0000000000000000000000/videos/upload")),
+                "not one of the two verified channels")
+    must_refuse("an id that disagrees with its source_url",
+                modern_mut(lambda o: o["channels"][1].update(id="UCPul7AEEHCSn3Mc-TGggAxg")),
+                "disagree")
+    must_refuse("a capture_complete_at after generated_at",
+                modern_mut(lambda o: o.update(capture_complete_at="2027-01-01T09:30:00+05:45")),
+                "is after generated_at")
+    must_refuse("notes that are not a list of strings",
+                modern_mut(lambda o: o.update(notes="one note")),
+                "notes: expected a list of strings")
+
+
+    # 9. a blank title in a new read is carried forward from the file the panel
+    # already serves - the film keeps its name, and every number stays today's
+    earlier = {"generated_at": "2026-12-31T09:26:45+05:45", "channels": [
+        {"name": "ZippyCast", "views_n": 1, "id": "UCltXBvNqTCVOa7ZjSQk8PoA", "videos": [
+            {"title": "A name the panel already shows", "published": "2026-12-30",
+             "views": "999", "likes": "missing", "comments": "3", "views_n": 999,
+             "id": "FIXTURE0011", "captured_at": "2026-12-31T09:26:45+05:45"}]},
+        {"name": "The Deep_Index Docs", "views_n": 1, "id": "UCPul7AEEHCSn3Mc-TGggAxg",
+         "videos": [
+            {"title": "Another name the panel shows", "published": "2026-12-31",
+             "views": "1", "likes": "missing", "comments": "0", "views_n": 1,
+             "id": "FIXTURE0010", "captured_at": "2026-12-31T09:26:45+05:45"}]}]}
+    fd, earlier_path = tempfile.mkstemp(suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(earlier, fh)
+    try:
+        blanked = copy.deepcopy(modern)
+        blanked["channels"][1]["videos"][0]["title"] = ""
+        rc5, out5, err5 = run_obj_args(blanked, ["--carry-titles-from", earlier_path])
+        assert rc5 == 0, "carrying a title was refused:\n%s" % err5
+        feed5 = json.loads(out5)
+        row5 = feed5["channels"][0]["videos"][0]
+        assert row5["title"] == "A name the panel already shows", row5["title"]
+        assert row5["views"] == "0" and row5["views_n"] == 0, row5
+        assert row5["captured_at"] == "2027-01-01T08:40:48+05:45", row5["captured_at"]
+        assert "FIXTURE0011" in err5, err5
+        ok("a blank title is carried forward, and only the title",
+           "name from the earlier file, views and captured_at from today's read, noted on stderr")
+
+        # a title that is present is never replaced by the earlier one
+        kept = copy.deepcopy(modern)
+        kept["channels"][1]["videos"][0]["title"] = "Today's own title"
+        rc6, out6, _ = run_obj_args(kept, ["--carry-titles-from", earlier_path])
+        assert json.loads(out6)["channels"][0]["videos"][0]["title"] == "Today's own title"
+        ok("a title today's read does carry is never overwritten by the earlier one")
+
+        # nothing to carry: refuse rather than print Untitled
+        unknown = copy.deepcopy(modern)
+        unknown["channels"][1]["videos"][0]["id"] = "FIXTURE0099"
+        unknown["channels"][1]["videos"][0]["title"] = ""
+        rc7, out7, err7 = run_obj_args(unknown, ["--carry-titles-from", earlier_path])
+        assert rc7 != 0 and out7 == "", out7
+        assert "no earlier title to carry forward" in err7, err7
+        ok("refuses a blank title with nothing to carry", "no Untitled invented")
+
+        rc8, out8, err8 = run_obj(blanked)
+        assert rc8 != 0 and "no earlier title to carry forward" in err8, err8
+        ok("refuses a blank title when no earlier file is given")
+    finally:
+        os.unlink(earlier_path)
 
     print("\n%d checks passed." % CHECKS)
 

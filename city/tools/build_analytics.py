@@ -117,13 +117,17 @@ DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ROUNDED = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([KMBkmb])$")
 MULT = {"k": 1000, "m": 1000000, "b": 1000000000}
 
-TOP_KEYS = {"captured_at", "channels"}
-CHANNEL_KEYS = {"id", "channel_id", "name", "videos"}
+TOP_KEYS = {"captured_at", "generated_at", "capture_complete_at", "notes",
+            "channels"}
+CHANNEL_KEYS = {"id", "channel_id", "name", "source_url", "videos"}
 VIDEO_KEYS = {
-    "id", "video_id", "title", "published_at", "published", "views", "likes",
-    "comments", "captured_at", "visibility", "traffic_sources",
-    "avg_view_duration_seconds", "views_60min",
+    "id", "video_id", "title", "published_at", "published", "views", "views_n",
+    "likes", "comments", "captured_at", "visibility", "channel", "source_url",
+    "traffic_sources", "avg_view_duration_seconds", "views_60min",
 }
+# a Studio channel URL names the channel the desk read; the id in it is the same
+# id the feed keys on, so it can stand in for a missing id field
+CHANNEL_URL_ID = re.compile(r"/channel/(UC[A-Za-z0-9_-]{22})")
 
 MAX_ERRORS = 25
 
@@ -272,9 +276,6 @@ def norm_title(raw, where, errors):
         fail(errors, "%s: expected the exact title as a string, got %s"
                      % (where, type(raw).__name__))
         return None
-    if not raw.strip():
-        fail(errors, "%s: the title is empty" % where)
-        return None
     if "\n" in raw or "\r" in raw:
         fail(errors, "%s: the title spans more than one line" % where)
         return None
@@ -304,8 +305,22 @@ def video_id_of(v, where, errors):
 
 def channel_id_of(ch, where, errors):
     raw = ch.get("id", ch.get("channel_id"))
+    url = ch.get("source_url")
+    from_url = None
+    if url is not None:
+        m = CHANNEL_URL_ID.search(url) if isinstance(url, str) else None
+        if m is None:
+            fail(errors, "%s: source_url %r does not name a channel" % (where, url))
+            return None
+        from_url = m.group(1)
+    if raw is not None and from_url is not None and raw != from_url:
+        fail(errors, "%s: the id %s and the source_url's %s disagree; one of them "
+                     "is the wrong channel" % (where, raw, from_url))
+        return None
     if raw is None:
-        fail(errors, "%s: no channel id" % where)
+        raw = from_url
+    if raw is None:
+        fail(errors, "%s: no channel id, and no source_url to read one from" % where)
         return None
     if not isinstance(raw, str) or not CHANNEL_ID.match(raw):
         fail(errors, "%s: %r is not a YouTube channel id (UC and 22 more "
@@ -372,6 +387,10 @@ def check_identity(numbers, errors):
                 fail(errors, "%s: unknown key(s) %s. A key the generator does "
                              "not read is a number that would silently not be "
                              "published" % (vwhere, ", ".join(sorted(extra))))
+            label = v.get("channel")
+            if label is not None and label != CHANNELS[cid]:
+                fail(errors, "%s: the row says it belongs to %r, but it sits under "
+                             "%s (%s)" % (vwhere, label, CHANNELS[cid], cid))
             vid = video_id_of(v, vwhere, errors)
             if vid is None:
                 continue
@@ -397,7 +416,7 @@ def check_identity(numbers, errors):
     return plan
 
 
-def build(numbers, errors):
+def build(numbers, errors, carried=None):
     plan = check_identity(numbers, errors)
     if errors:
         return None
@@ -417,9 +436,35 @@ def build(numbers, errors):
     if errors:
         return None
 
-    captured = parse_ts(numbers.get("captured_at"), "captured_at", errors)
-    if captured is None:
+    raw_generated = numbers.get("generated_at")
+    raw_captured = numbers.get("captured_at")
+    if raw_generated is None and raw_captured is None:
+        fail(errors, "the file must say when it was made: give generated_at (or "
+                     "captured_at) as an ISO 8601 timestamp with an offset")
         return None
+    generated = parse_ts(raw_generated if raw_generated is not None else raw_captured,
+                         "generated_at" if raw_generated is not None else "captured_at",
+                         errors)
+    if generated is None:
+        return None
+    if raw_generated is not None and raw_captured is not None:
+        cap = parse_ts(raw_captured, "captured_at", errors)
+        if cap is not None and cap > generated:
+            fail(errors, "captured_at %s is after generated_at %s; a file cannot "
+                         "be made before its numbers were read"
+                         % (iso(cap), iso(generated)))
+    completed = None
+    if numbers.get("capture_complete_at") is not None:
+        completed = parse_ts(numbers["capture_complete_at"], "capture_complete_at",
+                             errors)
+        if completed is not None and completed > generated:
+            fail(errors, "capture_complete_at %s is after generated_at %s"
+                         % (iso(completed), iso(generated)))
+    notes = numbers.get("notes")
+    if notes is not None and (not isinstance(notes, list)
+                              or not all(isinstance(n, str) for n in notes)):
+        fail(errors, "notes: expected a list of strings")
+    captured = generated
     extra = set(numbers) - TOP_KEYS
     if extra:
         fail(errors, "unknown top-level key(s) %s" % ", ".join(sorted(extra)))
@@ -439,11 +484,25 @@ def build(numbers, errors):
         by_channel[cid] = rows
 
     out_channels = []
+    carried_ids = []
     for cid in CHANNEL_ORDER:
         rows = by_channel.get(cid, [])
         videos = []
         for vid, v, where in rows:
             title = norm_title(v.get("title"), where + " title", errors)
+            if title is not None and not title.strip():
+                # A blank in today's read is a failure of today's read, not
+                # evidence the film has no name. A title already established
+                # stands until a read replaces it, so it is carried forward;
+                # nothing else on the row is.
+                earlier = (carried or {}).get(vid)
+                if earlier:
+                    title = earlier
+                    carried_ids.append(vid)
+                else:
+                    fail(errors, "%s: the title is blank and there is no earlier "
+                                 "title to carry forward for %s" % (where, vid))
+                    title = None
             raw_pub = v.get("published_at", v.get("published"))
             pub, pub_at = parse_published(raw_pub, where + " published_at", errors)
             if pub is not None:
@@ -487,6 +546,19 @@ def build(numbers, errors):
                                  % (where, raw_visibility))
 
             views, views_n = norm_count(v.get("views"), where + " views", errors)
+            supplied_n = v.get("views_n")
+            if supplied_n is not None:
+                if isinstance(supplied_n, bool) or not isinstance(supplied_n, int) \
+                        or supplied_n < 0:
+                    fail(errors, "%s: views_n %r is not a whole count"
+                                 % (where, supplied_n))
+                elif views_n is None:
+                    fail(errors, "%s: views_n %d is supplied but views is %r, so "
+                                 "there is no measured number for it to mirror"
+                                 % (where, supplied_n, v.get("views")))
+                elif supplied_n != views_n:
+                    fail(errors, "%s: views_n %d disagrees with views %r (%d)"
+                                 % (where, supplied_n, views, views_n))
             likes, _ = norm_count(v.get("likes"), where + " likes", errors)
             comments, _ = norm_count(v.get("comments"), where + " comments", errors)
             if None in (title, pub, views):
@@ -608,6 +680,10 @@ def build(numbers, errors):
 
     if errors:
         return None
+    if carried_ids:
+        sys.stderr.write("build_analytics: note: carried %d title(s) forward from "
+                         "the earlier file: %s\n"
+                         % (len(carried_ids), ", ".join(carried_ids)))
     return {"generated_at": iso(captured), "channels": out_channels}
 
 
@@ -651,20 +727,45 @@ def template():
     }
 
 
+def titles_of(feed):
+    """id -> title from an analytics.json this tool wrote earlier."""
+    out = {}
+    for ch in feed.get("channels") or []:
+        for v in ch.get("videos") or []:
+            if isinstance(v.get("id"), str) and isinstance(v.get("title"), str):
+                out[v["id"]] = v["title"]
+    return out
+
+
 def main(argv):
     if len(argv) == 2 and argv[1] in ("--template", "-t"):
         json.dump(template(), sys.stdout, indent=1, ensure_ascii=False)
         sys.stdout.write("\n")
         return 0
-    if len(argv) != 2:
+    args = list(argv[1:])
+    carried = None
+    if "--carry-titles-from" in args:
+        i = args.index("--carry-titles-from")
+        if i + 1 >= len(args):
+            sys.stderr.write("build_analytics: --carry-titles-from needs a path\n")
+            return 2
+        path = args[i + 1]
+        del args[i:i + 2]
+        try:
+            carried = titles_of(load(path))
+        except (OSError, Bad) as exc:
+            sys.stderr.write("build_analytics: cannot read %s for earlier titles: "
+                             "%s\n" % (path, exc))
+            return 2
+    if len(args) != 1:
         sys.stderr.write(__doc__)
         return 2
     errors = []
     try:
-        numbers = load(argv[1])
+        numbers = load(args[0])
         if not isinstance(numbers, dict):
-            raise Bad("%s: expected an object at the top level" % argv[1])
-        feed = build(numbers, errors)
+            raise Bad("%s: expected an object at the top level" % args[0])
+        feed = build(numbers, errors, carried)
     except Bad as exc:
         sys.stderr.write("build_analytics: refused\n%s\n" % exc)
         return 1
