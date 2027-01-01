@@ -56,12 +56,13 @@ p{margin:0}
 
 /* ---------- empty photo band ---------- */
 .photo{margin:0;padding:24px 0;border-bottom:1px solid var(--line)}
-.ph-frame{aspect-ratio:4/3;border:2px dashed #cfc5b2;border-radius:18px;
+.ph-frame{aspect-ratio:16/11;border:2px dashed #cfc5b2;border-radius:18px;
   background:linear-gradient(#f7f2e8,#efe8da);display:flex;flex-direction:column;gap:10px;
   align-items:center;justify-content:center;text-align:center;padding:22px;color:#7b7364}
 .ph-frame svg{width:30px;height:30px;opacity:.75}
 .ph-frame b{font-size:16px;font-weight:650;color:#6b6355}
 .ph-frame span{font-size:13px;line-height:1.5;color:#8a8272;max-width:26ch}
+.ph-ask{font-size:17px;font-weight:650;color:var(--ink);margin:0 0 14px;letter-spacing:-.01em}
 
 .band{background:#12352a;color:#f4efe4;border-radius:18px;padding:20px 18px;margin:8px 0 28px;font-size:16px;line-height:1.55}
 .band b{color:#fff}
@@ -109,9 +110,9 @@ footer .note{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
   </section>
 
   <section class="photo" aria-label="तपाईंको फोटो">
+    <p class="ph-ask">तपाईंको फोटो यहाँ आउँछ</p>
     <div class="ph-frame">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6.5" width="18" height="13" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/></svg>
-      <b>तपाईंको फोटो यहाँ आउँछ</b>
       <span>यो ठाउँ तपाईंको जिमको फोटोका लागि छ।</span>
     </div>
     <div class="band">
