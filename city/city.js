@@ -1105,7 +1105,10 @@
     if (!stateAt || isNaN(stateAt.getTime())) { age.textContent = 'no reading'; return; }
     var mins = Math.max(0, Math.floor((Date.now() - stateAt.getTime()) / 60000));
     stateAge = mins;
-    if (mins >= 12) {
+    // the refresh writes state.json every 15 minutes, so two missed writes is 30.
+    // At 12 the header read "stale" for the last three minutes of every cycle, on a
+    // page whose state had just been rewritten.
+    if (mins >= 30) {
       age.textContent = 'stale \u00b7 ' + (mins < 60 ? mins + ' min old'
         : Math.floor(mins / 60) + (mins < 120 ? ' hr old' : ' hrs old'));
       age.style.color = '#d89a4a';
