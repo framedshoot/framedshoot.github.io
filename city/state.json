@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2027-01-01T19:17:36+05:45",
- "generated_at_utc": "2027-01-01T13:32:36+00:00",
+ "generated_at": "2027-01-01T19:32:47+05:45",
+ "generated_at_utc": "2027-01-01T13:47:47+00:00",
  "totals": {
-  "workers": 21,
-  "working": 15,
+  "workers": 22,
+  "working": 16,
   "waiting": 0,
   "idle": 6,
   "blocked": 0
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
-   "working": 3,
+   "workers": 5,
+   "working": 4,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -249,11 +249,19 @@
    "expires": null
   },
   {
+   "id": "wedfde4",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-02T13:36:29Z"
+  },
+  {
    "id": "w823887",
    "role": "First sale",
    "company": "sales",
    "state": "working",
-   "wakes": 1,
+   "wakes": 2,
    "expires": null
   },
   {
