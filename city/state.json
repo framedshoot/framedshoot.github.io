@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2027-01-01T09:18:40+05:45",
- "generated_at_utc": "2027-01-01T03:33:40+00:00",
+ "generated_at": "2027-01-01T09:29:54+05:45",
+ "generated_at_utc": "2027-01-01T03:44:54+00:00",
  "totals": {
   "workers": 20,
   "working": 14,
@@ -189,7 +189,7 @@
    "role": "Upload desk",
    "company": "publishing",
    "state": "working",
-   "wakes": 8,
+   "wakes": 9,
    "expires": null
   },
   {
@@ -261,7 +261,7 @@
    "role": "City analysis",
    "company": "analysis",
    "state": "idle",
-   "wakes": 2,
+   "wakes": 1,
    "expires": null
   },
   {
