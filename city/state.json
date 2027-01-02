@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2027-01-02T07:51:10+05:45",
- "generated_at_utc": "2027-01-02T02:06:10+00:00",
+ "generated_at": "2027-01-02T08:06:16+05:45",
+ "generated_at_utc": "2027-01-02T02:21:16+00:00",
  "totals": {
   "workers": 22,
   "working": 16,
@@ -189,7 +189,7 @@
    "role": "Upload desk",
    "company": "publishing",
    "state": "working",
-   "wakes": 8,
+   "wakes": 7,
    "expires": null
   },
   {
@@ -261,7 +261,7 @@
    "role": "First sale",
    "company": "sales",
    "state": "working",
-   "wakes": 2,
+   "wakes": 1,
    "expires": null
   },
   {
