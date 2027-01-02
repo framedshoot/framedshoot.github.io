@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2027-01-02T21:55:06+05:45",
- "generated_at_utc": "2027-01-02T16:10:06+00:00",
+ "generated_at": "2027-01-02T22:10:11+05:45",
+ "generated_at_utc": "2027-01-02T16:25:11+00:00",
  "totals": {
   "workers": 25,
   "working": 19,
@@ -221,7 +221,7 @@
    "role": "QA desk",
    "company": "testing",
    "state": "working",
-   "wakes": 0,
+   "wakes": 2,
    "expires": "2027-01-03T12:36:46Z"
   },
   {
