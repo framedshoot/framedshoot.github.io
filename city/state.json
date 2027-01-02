@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_at": "2027-01-02T18:09:08+05:45",
- "generated_at_utc": "2027-01-02T12:24:08+00:00",
+ "generated_at": "2027-01-02T18:24:13+05:45",
+ "generated_at_utc": "2027-01-02T12:39:13+00:00",
  "totals": {
-  "workers": 22,
-  "working": 16,
+  "workers": 24,
+  "working": 18,
   "waiting": 0,
   "idle": 6,
   "blocked": 0
@@ -64,8 +64,8 @@
    "id": "learning",
    "name": "Learning",
    "purpose": "Storytelling and craft",
-   "workers": 1,
-   "working": 1,
+   "workers": 2,
+   "working": 2,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -74,8 +74,8 @@
    "id": "testing",
    "name": "Testing",
    "purpose": "Quality gates and review",
-   "workers": 1,
-   "working": 1,
+   "workers": 2,
+   "working": 2,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -201,12 +201,28 @@
    "expires": null
   },
   {
+   "id": "w0e7f12",
+   "role": "Learning desk",
+   "company": "learning",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-03T12:36:54Z"
+  },
+  {
    "id": "w3ddb18",
    "role": "Script engine",
    "company": "learning",
    "state": "working",
    "wakes": 0,
    "expires": null
+  },
+  {
+   "id": "w3d5333",
+   "role": "QA desk",
+   "company": "testing",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-03T12:36:46Z"
   },
   {
    "id": "w8bf269",
