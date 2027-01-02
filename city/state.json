@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2027-01-02T20:09:37+05:45",
- "generated_at_utc": "2027-01-02T14:24:37+00:00",
+ "generated_at": "2027-01-02T20:24:51+05:45",
+ "generated_at_utc": "2027-01-02T14:39:51+00:00",
  "totals": {
-  "workers": 24,
-  "working": 18,
+  "workers": 27,
+  "working": 20,
   "waiting": 1,
-  "idle": 5,
+  "idle": 6,
   "blocked": 0
  },
  "companies": [
@@ -14,10 +14,10 @@
    "id": "head",
    "name": "Head Office",
    "purpose": "Direction, platform and the founder's room",
-   "workers": 4,
+   "workers": 5,
    "working": 2,
    "waiting": 0,
-   "idle": 2,
+   "idle": 3,
    "blocked": 0
   },
   {
@@ -84,8 +84,8 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 4,
-   "working": 3,
+   "workers": 6,
+   "working": 5,
    "waiting": 0,
    "idle": 1,
    "blocked": 0
@@ -112,6 +112,14 @@
   }
  ],
  "workers": [
+  {
+   "id": "w2b9d63",
+   "role": "Desk",
+   "company": "head",
+   "state": "idle",
+   "wakes": 0,
+   "expires": "2027-01-03T14:25:34Z"
+  },
   {
    "id": "w4781d8",
    "role": "Peer channel",
@@ -241,6 +249,14 @@
    "expires": null
   },
   {
+   "id": "w115941",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-03T14:36:28Z"
+  },
+  {
    "id": "w4fd3ef",
    "role": "Infra desk",
    "company": "infra",
@@ -263,6 +279,14 @@
    "state": "idle",
    "wakes": 0,
    "expires": null
+  },
+  {
+   "id": "wb89296",
+   "role": "Infra desk",
+   "company": "infra",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-03T14:28:51Z"
   },
   {
    "id": "we222d3",
