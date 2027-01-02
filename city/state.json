@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2027-01-02T19:09:25+05:45",
- "generated_at_utc": "2027-01-02T13:24:25+00:00",
+ "generated_at": "2027-01-02T19:24:25+05:45",
+ "generated_at_utc": "2027-01-02T13:39:25+00:00",
  "totals": {
   "workers": 24,
-  "working": 18,
+  "working": 19,
   "waiting": 0,
-  "idle": 6,
+  "idle": 5,
   "blocked": 0
  },
  "companies": [
@@ -74,8 +74,8 @@
    "id": "testing",
    "name": "Testing",
    "purpose": "Quality gates and review",
-   "workers": 2,
-   "working": 2,
+   "workers": 3,
+   "working": 3,
    "waiting": 0,
    "idle": 0,
    "blocked": 0
@@ -84,10 +84,10 @@
    "id": "infra",
    "name": "Security & Infrastructure",
    "purpose": "App, hosting and render farm",
-   "workers": 5,
+   "workers": 4,
    "working": 3,
    "waiting": 0,
-   "idle": 2,
+   "idle": 1,
    "blocked": 0
   },
   {
@@ -217,6 +217,14 @@
    "expires": null
   },
   {
+   "id": "w2cd510",
+   "role": "QA desk",
+   "company": "testing",
+   "state": "working",
+   "wakes": 0,
+   "expires": "2027-01-03T13:28:02Z"
+  },
+  {
    "id": "w3d5333",
    "role": "QA desk",
    "company": "testing",
@@ -263,14 +271,6 @@
    "state": "working",
    "wakes": 0,
    "expires": null
-  },
-  {
-   "id": "wedfde4",
-   "role": "Infra desk",
-   "company": "infra",
-   "state": "idle",
-   "wakes": 0,
-   "expires": "2027-01-02T13:36:29Z"
   },
   {
    "id": "w823887",
