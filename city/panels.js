@@ -84,6 +84,19 @@
   // otherwise ("926"). A total built from rounded labels is approximate, so it is
   // printed with a "≈" instead of as a figure nobody measured.
   function anExact(v) { return /^\d[\d,]*$/.test(String(v === null || v === undefined ? '' : v).trim()); }
+
+  // A count the feed did not carry is neither a zero nor a word in a column of
+  // figures. A row mentions a field only when it has a figure to mention, and a
+  // views cell the feed could not read is a dash - not the feed's own phrasing
+  // ("missing"), which reads on the page as if the page were broken.
+  function anHasCount(v) {
+    var s = (v === null || v === undefined) ? '' : String(v).trim();
+    return /^\d[\d.,]*\s*[kmb]?$/i.test(s);
+  }
+  function anViewsLabel(v) {
+    var s = (v === null || v === undefined) ? '' : String(v).trim();
+    return anHasCount(s) ? s : '\u2013';
+  }
   function anShort(n) {
     if (n >= 1000000) return (n / 1000000).toFixed(n < 10000000 ? 1 : 0).replace(/\.0$/, '') + 'M';
     if (n >= 1000) return (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, '') + 'K';
@@ -199,6 +212,21 @@
   // so the title is printed once instead of once per chart and once per row.
   // colourOf is a colour string, or a function of the video so a mixed list can
   // keep one colour per channel.
+  // The line under a film names what was measured and stays quiet about the rest.
+  // A field the feed did not carry is not a zero and does not need a sentence: the
+  // panel that explains its own gaps on all 137 rows teaches its reader to distrust
+  // the rows that are complete. The tilde on the total carries the one caveat that
+  // matters - the sum is a floor, not a total.
+  function filmMeta(v) {
+    var bits = [];
+    if (v.published) bits.push(esc(anDayLabel(v.published)));
+    if (anHasCount(v.likes)) bits.push('likes ' + esc(String(v.likes).trim()));
+    if (anHasCount(v.comments)) bits.push('comments ' + esc(String(v.comments).trim()));
+    var eng = anEngagement(v);
+    if (/^\d/.test(eng)) bits.push(esc(eng));
+    return bits.join(' · ');
+  }
+
   function anFilms(vids, colourOf) {
     var col = (typeof colourOf === 'function') ? colourOf : function () { return colourOf; };
     var max = 0;
@@ -213,14 +241,9 @@
           '<span class="an-track">' +
             (pct ? '<span class="an-fill" style="width:' + pct.toFixed(1) + '%;background:' + col(v) + '"></span>' : '') +
           '</span>' +
-          '<span class="an-v">' + (v.views == null ? 'unavailable' : esc(String(v.views))) + '</span>' +
+          '<span class="an-v">' + esc(anViewsLabel(v.views)) + '</span>' +
         '</div>' +
-        '<div class="an-film-m">' +
-          (v.published ? esc(anDayLabel(v.published)) + ' · ' : '') +
-          'likes ' + (v.likes == null ? 'unavailable' : esc(String(v.likes))) +
-          ' · comments ' + (v.comments == null ? 'unavailable' : esc(String(v.comments))) +
-          ' · ' + esc(anEngagement(v)) +
-        '</div></div>';
+        '<div class="an-film-m">' + filmMeta(v) + '</div></div>';
     });
     return out;
   }
