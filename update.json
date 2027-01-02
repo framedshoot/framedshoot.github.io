@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 36,
-  "latestVersionName": "3.6.0 (test)",
-  "versionCode": 36,
-  "versionName": "3.6.0 (test)",
+  "latestVersionCode": 37,
+  "latestVersionName": "3.6.1 (test)",
+  "versionCode": 37,
+  "versionName": "3.6.1 (test)",
   "downloadUrl": "https://framedshoot.github.io/app.apk",
   "apkUrl": "https://framedshoot.github.io/app.apk",
-  "releaseNotes": "Test build 3.6.0 (36) - not working yet, nothing here has run on a phone. Paging is in: the roll loads sixty at a time and fetches the next page as you near the end, instead of reading the whole index on open. That finishes item 2 - lazy thumbnails, paging and the image cache. Still in from the last build: a bad index entry can no longer wipe the roll, thumbnails decode at tile size, and the image cache is real. Unmeasured: everything about how it behaves on a real device. Settings -> Measure subject finder runs the benchmark and gives us the one number we do not have.",
+  "releaseNotes": "Test build 3.6.1 (37) - not yet measured on a phone. New: the opening screen now carries the line \"Better photos start before the shutter.\" This is the first build in over a week, so it also carries everything since the last one you ran:\n- The guide box now comes from the new framing engine - a subject finder plus the twelve framing rules - and the take-me hint animates into place.\n- The old detector is gone, so the app is about 4.5 MB smaller.\n- The roll can no longer be wiped by a bad index entry: a damaged entry is skipped, and an unreadable index falls back to the last good copy.\n- The roll is faster: thumbnails decode at tile size, there is a real image cache, and it loads sixty at a time as you scroll.\n- The bottom bar sits clear of the system inset on any phone.\n- The app proves who it is to the server with its own key, and when the server asks it to slow down it waits and tries again instead of giving up.\n- The update bubble stays until you install, and the camera no longer shows a build tag. Unmeasured: how all of this behaves on a real device. Settings -> Measure subject finder runs the benchmark and gives us the one number we do not have.",
   "forceUpdate": false
 }
